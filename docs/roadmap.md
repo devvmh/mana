@@ -16,10 +16,10 @@ Every milestone also gets: engine tests, CI green, a short entry in `CHANGELOG.m
 - Hex map with a gate, wells (shallow/middling/deep), and 2 Lairs. A fixed Food ration per turn.
 - Spawn Delvers and Wardens with Food, and move them. Harvest produces mana each turn.
 - Demons: sense, target, move, catch (corrupted into a Husk if on a well, otherwise devoured). Live **intent arrows**, plus 🔴/🟠/⚪ per-unit danger badges.
-- Heat (per hex), Bloodied units, Gorge on wells → Hellspawn.
+- Heat (per hex), Bloodied units, Sin on wells → Larvae.
 - Wanderers with a one-phase rift-crack telegraph. Gate Seal and overrun (mana burst and the gate closes; no Overworld demon yet).
 - A seeded "sandbox" page with an RNG seed in the URL, for reproducible scenarios.
-- **Sim v0:** Hell-only, with `random-legal` and `greedy` bots. Reports harvest, losses, Husks, Hellspawn, and overruns per tuning file.
+- **Sim v0:** Hell-only, with `random-legal` and `greedy` bots. Reports harvest, losses, Husks, Larvae, and overruns per tuning file.
 - **Demo:** "How much mana can you collect in 15 rounds before the demons eat you?" A solo high-score toy. **Fun check #1:** is poking the demons interesting on its own?
 
 ### M2 — Overworld toy (hot-seat skirmish)
@@ -64,7 +64,7 @@ Every milestone also gets: engine tests, CI green, a short entry in `CHANGELOG.m
 - **Demo:** all four factions playable in 1v1. The sim matchup table covers every pairing.
 
 ### M8 — AI opponent and sim-driven balance
-- Heuristic bots with tunable weights. Overworld: focus fire, retreat when outnumbered, contest Rift Stones, raid Granaries and Anchors. Hell: harvest while keeping out of 🔴, bail on 🟠, manage Gorge.
+- Heuristic bots with tunable weights. Overworld: focus fire, retreat when outnumbered, contest Rift Stones, raid Granaries and Anchors. Hell: harvest while keeping out of 🔴, bail on 🟠, manage Sin.
 - Self-play tournaments and weight tuning in the sim. Easy and Normal difficulties.
 - Play vs AI both offline (in the client) and online (on the server).
 - A balance pass across all four factions, from sim data.
@@ -77,7 +77,7 @@ Every milestone also gets: engine tests, CI green, a short entry in `CHANGELOG.m
 - **Demo:** a late game where a gate falls and a demon storms the Overworld. A Cinder player turns one loose on their opponent.
 
 ### M10 — Juice and onboarding
-- Sprite art pass, animations, sound, the demon "gaze" visual, Heat and Gorge effects.
+- Sprite art pass, animations, sound, the demon "gaze" visual, Heat and Sin effects.
 - A tutorial scenario for each layer. "Demon tutor" overlay explaining targeting decisions.
 - Replay viewer (including sim games).
 - **Demo:** a new player learns the game without being told the rules.
@@ -98,4 +98,4 @@ Every milestone also gets: engine tests, CI green, a short entry in `CHANGELOG.m
 ---
 
 ## Fun checkpoints
-After **M1**, **M2**, and **M3**, we stop and playtest before building further. If a toy isn't interesting, we change its rules (demon behaviour, catch rules, ranges, Gorge) *before* stacking more on it. Those decisions get recorded back into `game-design.md`.
+After **M1**, **M2**, and **M3**, we stop and playtest before building further. If a toy isn't interesting, we change its rules (demon behaviour, catch rules, ranges, Sin) *before* stacking more on it. Those decisions get recorded back into `game-design.md`.

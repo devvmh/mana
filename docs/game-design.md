@@ -76,14 +76,14 @@ Both follow Koster's look → hypothesise → poke → observe → update.
 
 ### Progression spiral (across a match)
 - **Early:** shallow wells only. Demons are mostly far away. Learn the basics, scout.
-- **Mid:** shallow wells can't fund your army, so you have to go deeper. Overworld skirmishes over Rift Stones and Food buildings. Hell fights start. Wells that have been drained hard start spawning Hellspawn (§6.3).
+- **Mid:** shallow wells can't fund your army, so you have to go deeper. Overworld skirmishes over Rift Stones and Food buildings. Hell fights start. Wells that have been drained hard start spawning Larvae (§6.3).
 - **Late:** second Hellgates open closer to the centre. Heat from repeated fights makes Hell volatile. Gates get overrun, which pays out mana bursts but can summon demons into the Overworld. Cinder Throne may unleash its Pact.
 
 ### Progression spiral (across matches)
 Players move up a ladder of heuristics that eventually stop working:
 1. "Stay far from demons." This works until you starve.
 2. "Go deep when the demons are far." This works until the demon phase after your opponent's turn, or a wanderer, arrives.
-3. "Sit on the best well forever." This works until it spawns Hellspawn on you (§6.3).
+3. "Sit on the best well forever." This works until it spawns Larvae on you (§6.3).
 4. "Bait demons with a cheap unit." This works until your opponent learns to counter-bait in the demon phase after their turn.
 5. "Start fights *near the enemy's* harvesters so the heat drags demons onto them." This is the Cinder Throne's playbook, which means everyone has to learn to read it.
 
@@ -95,10 +95,10 @@ Koster's four needs, applied:
 |---|---|---|
 | **What can I do?** | Selected unit shows move ring, attack ring, and buttons for abilities it can use now. Units that can still act glow. | Reachable hexes are highlighted. Wells show their yield. Food available is shown, along with what it buys. |
 | **Did I do it?** | Movement animates along the path. Attacks have hit flashes and floating damage numbers. | Units slide hex to hex. Combat flashes. |
-| **What changed?** | HP bars, "unit lost" toasts, rings that update live. | **Demon intent arrows** for the next phase, recomputed after every action. Heat shows as a glowing overlay on hexes. Well Gorge shows as filling cracks. |
+| **What changed?** | HP bars, "unit lost" toasts, rings that update live. | **Demon intent arrows** for the next phase, recomputed after every action. Heat shows as a glowing overlay on hexes. A well's Sin shows as dark cracks spreading across it. |
 | **Better or worse?** | Damage *and retaliation* previewed before committing. A threat overlay shows areas the enemy can hit next turn. | **Per-unit danger badges:** 🔴 caught in the next demon phase (as shown by the intents), 🟠 in a demon's possible reach after your opponent's turn (within its sense radius and movement), ⚪ safe. Projected income ("+7 mana if nothing dies"). Gate seal pips. |
 
-**There is no global meter.** Hell risk is read entirely off the map: where your units are, and how close they are to the demons and their intents. **Heat** (per hex and per unit, §6.2) and **Gorge** (per well, §6.3) are the only accumulators, and both live on the map where they matter.
+**There is no global meter.** Hell risk is read entirely off the map: where your units are, and how close they are to the demons and their intents. **Heat** (per hex and per unit, §6.2) and **Sin** (per well, §6.3) are the only accumulators, and both live on the map where they matter.
 
 ## 6. Systems detail
 
@@ -139,7 +139,7 @@ Koster's four needs, applied:
   - **Warden:** 3 Food, HP 4, move 2, attack 2 (adjacent).
   - The cap on Hell units is **5 per open gate**.
 - **Spawning:** at any of your open gates during your Hell phase. A unit spawned this turn can't act.
-- **Combat:** Wardens attack adjacent enemy units (including Husks and Hellspawn). Deterministic. No retaliation in Hell. Keep it simple.
+- **Combat:** Wardens attack adjacent enemy units (including Husks and Larvae). Deterministic. No retaliation in Hell. Keep it simple.
 - **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, *closer to the deep wells*, with its own +2 Food ration and +5 unit cap. If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
 
 #### Heat (attraction, per hex and per unit)
@@ -175,8 +175,8 @@ Koster's four needs, applied:
 
 Snowballing is the main risk in a two-economy game, where whoever's richer in Hell builds a bigger army, takes more Rift Stones, and gets richer still. Like creepers turning up wherever the player is busiest, success itself should breed danger. Every mechanism below is local and visible on the map:
 
-1. **Gorge (per well):** each time a well pays out, it gains Gorge equal to its yield. At **12 Gorge** the well hatches a **Hellspawn** on or next to it, and Gorge resets. Gorge drains 1 per round when the well isn't harvested. A deep well that's milked every turn hatches a Hellspawn every 3 turns. A shallow one almost never does.
-   - **Hellspawn:** a lesser demon. HP 3, move 2, attack 2 vs adjacent units. It follows the same sense/target rules as demons (sense radius 3) and acts in demon phases. Unlike demons, it can be killed by Wardens, but that fight creates Heat.
+1. **Sin (per well):** each time a well pays out, it gains Sin equal to its yield. At **12 Sin** the well hatches a **Larva** on or next to it, and Sin resets. Sin drains 1 per round when the well isn't harvested. A deep well that's milked every turn hatches a Larva every 3 turns. A shallow one almost never does.
+   - **Larva** (plural Larvae): a lesser demon. HP 3, move 2, attack 2 vs adjacent units. It follows the same sense/target rules as demons (sense radius 3) and acts in demon phases. Unlike demons, it can be killed by Wardens, but that fight creates Heat.
 2. **Crowds draw demons:** attraction counts units, so the player with the most units in Hell is the most visible.
 3. **Food is fixed:** mana alone can't buy a Hell army. Food comes from buildings, which are capped, and from second gates, which are expensive and fragile.
 4. **Overrun is catch-up:** the player whose gate gets battered gets a mana burst.
@@ -195,15 +195,15 @@ Snowballing is the main risk in a two-economy game, where whoever's richer in He
                 │                                     ▼
  [HELL: harvest wells] ◄── 2nd gate (Rift Anchor) ── [OVERWORLD: hold Rift Stones]
    ▲     │    │                                        ▲        │
- Food  Heat  Gorge→Hellspawn                      units/buildings
+ Food  Heat  Sin→Larvae                      units/buildings
    │     ▼    ▼                                        │        ▼
    │   losses, Husks                             train army ─► kill Sovereign (WIN)
    │                                                   ▲
    └──── Granaries (Overworld buildings) ──────────────┘
    overrun ─► mana burst + Overworld demon
 ```
-- **Stocks:** mana and Food (per player), Hell units, Overworld army, Rift Stones held, Heat (per hex), Gorge (per well), Seal (per gate).
-- **Flows:** wells → mana (risky). Mana → Overworld units and buildings. Granaries → Food → Hell units. Rift Stones → mana trickle, and Anchors → second gate. Fights → Heat → demon attention → losses. Harvest → Gorge → Hellspawn.
+- **Stocks:** mana and Food (per player), Hell units, Overworld army, Rift Stones held, Heat (per hex), Sin (per well), Seal (per gate).
+- **Flows:** wells → mana (risky). Mana → Overworld units and buildings. Granaries → Food → Hell units. Rift Stones → mana trickle, and Anchors → second gate. Fights → Heat → demon attention → losses. Harvest → Sin → Larvae.
 - **Cross-pressure:** winning above (Rift Stones, protecting Granaries and Anchors) expands your Hell economy. Raiding enemy Granaries and Anchors starves their Hell. Each layer is a lever on the other.
 
 ## 8. Factions
@@ -220,7 +220,7 @@ Each faction has an Overworld identity *and* a Hell twist, so the asymmetry reac
 - **Fantasy:** a coral kingdom of tide-priests, leviathan-riders, and amphibious guards.
 - **Overworld:** dominant on water, with amphibious infantry that is strong near shorelines and weaker inland. Healers.
 - **Sample roster:** Sovereign (the Tide Queen, amphibious, Heal), Reef Guard (amphibious, Fortify), Harpooner (anti-air ranged), Tide-Priest (Heal, Stiff), Leviathan (naval siege, Splash), Mist Skiff (Carry), Siren (Convert).
-- **Hell twist (*Cleansing*):** a Tidecourt unit next to a Husk can spend its action to **cleanse** it, removing it with no combat and no Heat. Their Delvers also wash away 1 extra Heat per demon phase from the hex they stand on, and drain 1 Gorge per turn from their well.
+- **Hell twist (*Cleansing*):** a Tidecourt unit next to a Husk can spend its action to **cleanse** it, removing it with no combat and no Heat. Their Delvers also wash away 1 extra Heat per demon phase from the hex they stand on, and drain 1 Sin per turn from their well.
 
 ### Cinder Throne: evil, fire
 - **Fantasy:** a volcanic tyranny. Imps, flame-bound soldiers, fire elementals, pyromancers. They have bargained with Hell before.
@@ -239,16 +239,16 @@ Each faction has an Overworld identity *and* a Hell twist, so the asymmetry reac
 ## 9. Variation and escalation
 
 - **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Hell maps vary the well layout, the number of Lairs, and where gates and rift sites are.
-- **Situation generators:** wanderers (random), Hellspawn (driven by harvesting), opponent faction (four very different pressure patterns), and the match phase (early, mid, late, §4).
-- **Escalation inside a match:** income needs rise faster than shallow wells provide, so everyone is pushed toward the demons over time. Heat accumulates as both sides fight more. Gorge accumulates on the best wells. Second gates move the fight inward.
+- **Situation generators:** wanderers (random), Larvae (driven by harvesting), opponent faction (four very different pressure patterns), and the match phase (early, mid, late, §4).
+- **Escalation inside a match:** income needs rise faster than shallow wells provide, so everyone is pushed toward the demons over time. Heat accumulates as both sides fight more. Sin accumulates on the best wells. Second gates move the fight inward.
 - **Later rule variants** (the "Ms. Pac-Man" levers): more demons, a demon that hunts Bloodied units across the whole map, a Hell that shrinks each round, team games with a shared Hell, simultaneous Hell turns.
 
 ## 10. Pacing and balance
 
-- **Rising sine wave:** quiet early Hell → a first demon scare (a wanderer, a Hellspawn, or a mid-game push) → a breather while you rebuild → bigger late-game fights, overruns, and Overworld demons. Wanderer odds rise when nothing has happened, so long lulls are self-correcting.
+- **Rising sine wave:** quiet early Hell → a first demon scare (a wanderer, a Larva, or a mid-game push) → a breather while you rebuild → bigger late-game fights, overruns, and Overworld demons. Wanderer odds rise when nothing has happened, so long lulls are self-correcting.
 - **Match length target:** 20–30 rounds, about 30–45 minutes hot-seat or online at a brisk pace. Async play is supported, so turns can be hours apart.
 - **Turn length target:** Overworld 1–3 minutes, Hell 20–60 seconds. Hell is intentionally the *smaller* game: a punchy, tense coda to every turn. Demon phases animate quickly (2–4 seconds) and can be skipped.
-- **Balance levers (all data-driven):** well yields, Food ration, unit costs, demon sense radius and speed, Heat amounts, Gorge threshold, Seal, overrun burst, wanderer odds, Rift Stone bonuses.
+- **Balance levers (all data-driven):** well yields, Food ration, unit costs, demon sense radius and speed, Heat amounts, Sin threshold, Seal, overrun burst, wanderer odds, Rift Stone bonuses.
 - **Balance method:** headless simulation of thousands of bot-vs-bot games per tuning change (tech-design §9), followed by human playtests.
 - **Difficulty for newcomers:** AI difficulty levels, and an optional "demon tutor" overlay that explains why a demon chose its target.
 
@@ -271,7 +271,7 @@ Koster: "Steal them." The problems inside this game and where they come from:
 ## 12. Dressing and experience
 
 - **Tone:** heroic fantasy above, oppressive horror below. The Overworld is bright and saturated, with clean ring UI. Hell is dark red and black with smoke, the demons are enormous silhouettes, and the UI sounds are low and heavy.
-- **Consistency check:** dressing must not contradict systems. Demons must *look* like they are sensing (a sweeping eye or a heat-shimmer cone) so their attraction rules feel diegetic. Heat looks like blood and embers seeping into the hex, which reads as "noise demons hear." Gorge looks like a well swelling and cracking.
+- **Consistency check:** dressing must not contradict systems. Demons must *look* like they are sensing (a sweeping eye or a heat-shimmer cone) so their attraction rules feel diegetic. Heat looks like blood and embers seeping into the hex, which reads as "noise demons hear." Sin looks like a well darkening and cracking, with something moving inside.
 - **Stories players tell:** "I baited the demon onto their deep well with a single Offering and they never recovered." "I let my gate fall for the mana, and the demon that came through ate their army instead of mine." The game should generate those, rather than tell a scripted story. Light faction lore only.
 - **Art plan:** start with geometric placeholders (circles, hexes, faction colours, simple icons). Upgrade to sprites later.
 
@@ -293,6 +293,6 @@ Koster: "Steal them." The problems inside this game and where they come from:
 - **Sequential A D B D (default) vs simultaneous `[A+B] D` in Hell:** both are engine options, compared in simulation and playtests.
 - **Demon tempo:** with one demon phase per player turn, is 1 hex per phase right? Should demon speed scale with the number of players?
 - **Catch rule:** is "1 catch per demon per phase, corrupted if on a well, otherwise devoured" too forgiving or too punishing?
-- **Gorge:** is a threshold of 12 right? Should Hellspawn hatch next to the well or target the harvester directly?
+- **Sin:** is a threshold of 12 right? Should Larvae hatch next to the well or target the harvester directly?
 - **Overrun:** how big a burst, and where exactly does the Overworld demon appear?
 - **Snowballing:** target from simulation: a mana lead at round 10 should predict the winner less than ~65% of the time.

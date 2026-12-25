@@ -36,7 +36,7 @@ mana-rts/
 │  │  │  ├─ apply.ts         # applyCommand(state, cmd) → { state, events }
 │  │  │  ├─ rng.ts           # seeded PRNG (sfc32 / mulberry32), state stored in GameState
 │  │  │  ├─ overworld/       # geometry, pathfinding, combat, buildings
-│  │  │  ├─ hell/            # hex math, wells, heat, gorge, gates, demon AI
+│  │  │  ├─ hell/            # hex math, wells, heat, sin, gates, demon AI
 │  │  │  ├─ factions/        # data: unit/building/faction definitions (pure data)
 │  │  │  └─ view.ts          # viewFor(state, playerId): redacts hidden info
 │  │  └─ test/
@@ -68,7 +68,7 @@ type GameState = {
   config: { turnStructure: 'sequential-ADBD' | 'simultaneous'; tuning: Tuning };
   players: Record<PlayerId, PlayerState>;    // mana, food, faction, team, sovereignId…
   overworld: { map: OverworldMapRef; units: Record<UnitId, OwUnit>; buildings: …; riftStones: … };
-  hell: { map: HellMapRef; units: Record<UnitId, HellUnit>; gates: Gate[]; demons: Demon[]; heat: Record<HexKey, number>; gorge: Record<HexKey, number>; wandererOdds: number };
+  hell: { map: HellMapRef; units: Record<UnitId, HellUnit>; gates: Gate[]; demons: Demon[]; heat: Record<HexKey, number>; sin: Record<HexKey, number>; wandererOdds: number };
 };
 
 function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ state: GameState; events: GameEvent[] }, RuleError>;
@@ -77,7 +77,7 @@ function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ 
 - **Commands** are player intent: `OwMove{unitId, path}`, `OwAttack`, `OwBuild`, `OwTrain`, `HellSpawn`, `HellMove`, `HellAttack`, `EndPhase`, and so on. The engine re-validates every command, including recomputing path legality and length.
 - **Events** describe what happened (`UnitMoved`, `DamageDealt`, `UnitDevoured`, `UnitCorrupted`, `ManaCollected`…). Clients animate from events, not from diffing state, which gives feedback for free.
 - **System steps** (income, demon phase) run inside `EndPhase`. Nothing happens off the clock.
-- **Data-driven balance.** All units, buildings, factions, and tuning constants (Heat amounts, Gorge threshold, Food ration, demon sense radius, wanderer odds…) live in `factions/*.ts` and `tuning.ts` as plain objects.
+- **Data-driven balance.** All units, buildings, factions, and tuning constants (Heat amounts, Sin threshold, Food ration, demon sense radius, wanderer odds…) live in `factions/*.ts` and `tuning.ts` as plain objects.
 
 ### 4.2 Overworld geometry (continuous space)
 - World units are floats. Units are circles `{x, y, r}`. Terrain is polygons tagged `water | forest | cliff | lava`.
@@ -92,7 +92,7 @@ function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ 
 - **Demon AI** is a pure function `planDemon(state, demon) → { target, path, reach, tie: boolean }`.
   - Used by the **engine** during the demon phase, with the RNG.
   - Used by the **client** for the live intent preview, *without* the RNG (ties are flagged with "?"). The client never has the seed, so it can't predict hidden randomness.
-- Heat and Gorge are sparse maps: hex → number. Bloodied is a per-unit counter.
+- Heat and Sin are sparse maps: hex → number. Bloodied is a per-unit counter.
 - The demon phase runs after every player turn (`A D B D`) or once per round in `simultaneous` mode, selected by `config.turnStructure`.
 
 ### 4.4 Hidden information
@@ -199,11 +199,11 @@ Simulation is a first-class use of the engine, not something bolted on. The engi
 - Win rate by faction matchup and by seat (first-move advantage).
 - Game length distribution. Stalemates (round cap hit).
 - **Snowball index:** P(win | ahead in cumulative mana at round 10), along with lead-change counts.
-- Hell health: harvest per turn, units lost to demons vs combat, Husks created, Hellspawn hatched, overruns, wanderer encounters.
+- Hell health: harvest per turn, units lost to demons vs combat, Husks created, Larvae hatched, overruns, wanderer encounters.
 - Ability usage, e.g. how often Offering or Pact of Embers is used, and how often it wins the game.
 
 ### 9.3 Uses
-- **Tuning sweeps:** a grid or random search over `tuning.ts` values, e.g. "Gorge threshold 8–16 × demon sense 3–5", reported as a table of metrics.
+- **Tuning sweeps:** a grid or random search over `tuning.ts` values, e.g. "Sin threshold 8–16 × demon sense 3–5", reported as a table of metrics.
 - **AI development:** self-play tournaments between bot versions (Elo). Tuning heuristic weights by evolutionary search or CMA-ES against the current best bot.
 - **Rule variants:** turn structure (`sequential-ADBD` vs `simultaneous`) is a config flag, so the open design questions get data.
 - **Replays:** every sim game is just (seed, config, command log), so any surprising game can be opened in the browser replay viewer.
@@ -218,7 +218,7 @@ Simulation is a first-class use of the engine, not something bolted on. The engi
 - **Engine unit tests:** hex math, geometry, path legality, combat table, demon targeting (golden scenarios: "given this map, the demon goes here").
 - **Determinism test:** play N random legal commands with seed S, record the log, replay it, and assert the final state is identical. (This uses the `random-legal` bot from §9.)
 - **Property tests (light):** no unit overlap after any move, mana never negative, a unit never acts twice in a phase.
-- **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, corrupt vs devour, gate overrun, Gorge hatching). The same fixtures load into a dev "sandbox" page for visual debugging.
+- **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, corrupt vs devour, gate overrun, a well hatching a Larva). The same fixtures load into a dev "sandbox" page for visual debugging.
 - **CI:** typecheck, lint, test, and build on push and PR.
 
 ## 11. Security notes
