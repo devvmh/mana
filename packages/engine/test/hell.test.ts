@@ -13,6 +13,7 @@ import {
   planDemon,
   reflect,
   seedRng,
+  unitAttraction,
   unitDanger,
 } from '../src/index.ts';
 
@@ -269,3 +270,40 @@ describe('determinism', () => {
     expect(applyHellCommand(s, { type: 'endTurn' }).ok).toBe(false);
   });
 });
+
+describe('Hellsworn (Cinder)', () => {
+  const cinder = (s: HellState) => {
+    s.players.p1!.traits = { delverMove: null, hellsworn: true, offering: true };
+  };
+
+  it('half attraction while unhurt, double once Bloodied', () => {
+    const s = blank();
+    const plain = addUnit(s, 'warden', { q: 0, r: 0 });
+    expect(unitAttraction(s, plain)).toBe(1);
+    plain.bloodiedUntil = s.turn;
+    expect(unitAttraction(s, plain)).toBe(3); // 1 + 2 Bloodied
+    cinder(s);
+    expect(unitAttraction(s, plain)).toBe(6); // twice anyone else's
+    plain.bloodiedUntil = 0;
+    s.heat[hexKey(plain.hex)] = 3;
+    expect(unitAttraction(s, plain)).toBe(2); // floor((1 + 3) / 2)
+  });
+
+  it('a demon picks a Bloodied Cinder unit over a Bloodied unit of another faction', () => {
+    const s = blank();
+    s.players.p2 = {
+      ...structuredCloneish(s.players.p1!),
+      traits: { delverMove: null, hellsworn: false, offering: false },
+    };
+    cinder(s);
+    const mine = addUnit(s, 'warden', { q: 2, r: 0 }, { bloodiedUntil: 99 });
+    const theirs = addUnit(s, 'warden', { q: -2, r: 0 }, { bloodiedUntil: 99, owner: 'p2' });
+    addDemon(s, { q: 0, r: 0 });
+    expect(unitAttraction(s, mine)).toBeGreaterThan(unitAttraction(s, theirs));
+    const plan = planDemon(s, s.demons[0]!);
+    expect(plan.target).toEqual(mine.hex);
+    expect(hexDistance(plan.end, mine.hex)).toBeLessThan(hexDistance(plan.end, theirs.hex));
+  });
+});
+
+const structuredCloneish = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;

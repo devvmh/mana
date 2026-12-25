@@ -97,7 +97,7 @@ There's no Overworld income field: **all mana comes from Hell** (harvest and gat
 | Trait           | Effect                                                                                                  |
 | --------------- | ------------------------------------------------------------------------------------------------------- |
 | `delverMove`    | Delvers move this far (Light-footed). `null` is the default of 1.                                       |
-| `hellsworn`     | Units draw half the demons' attraction (rounded down) unless Bloodied.                                  |
+| `hellsworn`     | Units draw half the attraction (rounded down) while unhurt, and double it while Bloodied.               |
 | `offering`      | Wardens can sacrifice themselves to put +5 Heat on a hex up to 3 away.                                  |
 | `wanderingGate` | Gates are Gate-Shades that move 1 hex a turn. An overrun one re-forms at home 2 rounds later.           |
 | `cleansing`     | Cleanse adjacent Husks with no Heat. Delvers wash away 1 Heat per demon phase and drain 1 Sin per turn. |

@@ -87,7 +87,7 @@ describe('asymmetric matches', () => {
     expect(Object.values(s.units)[0]!.movesLeft).toBe(2);
   });
 
-  it('Hellsworn: Cinder units draw half attraction unless Bloodied', () => {
+  it('Hellsworn: Cinder units draw half attraction while unhurt, double while Bloodied', () => {
     const s = match().hell;
     const mk = (owner: string, id: string): HellUnit => ({
       id,
@@ -103,7 +103,7 @@ describe('asymmetric matches', () => {
     s.heat[hexKey({ q: 0, r: 5 })] = 3;
     expect(unitAttraction(s, mk('p1', 'a'))).toBe(4);
     expect(unitAttraction(s, mk('p2', 'b'))).toBe(2);
-    expect(unitAttraction(s, { ...mk('p2', 'c'), bloodiedUntil: 99 })).toBe(6);
+    expect(unitAttraction(s, { ...mk('p2', 'c'), bloodiedUntil: 99 })).toBe(12); // (1 + 2 + 3) × 2
   });
 
   it('Offering: a Cinder warden burns itself to put Heat on a hex within 3', () => {

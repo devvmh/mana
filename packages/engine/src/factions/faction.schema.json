@@ -354,7 +354,7 @@
         },
         "hellsworn": {
           "default": false,
-          "description": "Half demon attraction unless Bloodied.",
+          "description": "Half demon attraction while unhurt, double while Bloodied.",
           "type": "boolean"
         },
         "offering": {

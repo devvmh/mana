@@ -69,7 +69,7 @@ export type HellPlayerStats = {
 export type HellTraits = {
   /** Light-footed (Concord): Delver move override. */
   delverMove: number | null;
-  /** Hellsworn (Cinder): half attraction, rounded down, while not Bloodied. */
+  /** Hellsworn (Cinder): half attraction (rounded down) while not Bloodied, double while Bloodied. */
   hellsworn: boolean;
   /** Offering (Cinder): Wardens can sacrifice themselves to put Heat on a hex. */
   offering: boolean;
