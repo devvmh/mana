@@ -21,6 +21,12 @@ import { Container, Graphics, Text } from 'pixi.js';
 
 export const HEX = 32;
 
+/** Per-player unit colours in Hell (seat 1 blue, seat 2 orange), matching the Overworld. */
+export const OWNER_COLORS: Record<string, { delver: number; warden: number }> = {
+  p1: { delver: 0x8fc8ff, warden: 0xd9ecff },
+  p2: { delver: 0xff8a5f, warden: 0xffc8b0 },
+};
+
 export const COLORS = {
   tileDeep: 0x5a1a14,
   tileEdge: 0x2a0d0a,
@@ -169,9 +175,10 @@ export class HellRenderer {
     for (const gate of s.gates) {
       const p = px(gate.hex);
       const open = isGateOpen(gate);
-      g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? COLORS.player : 0x666666 });
+      const gc = (OWNER_COLORS[gate.owner] ?? OWNER_COLORS.p1!).delver;
+      g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? gc : 0x666666 });
       for (let i = 0; i < s.tuning.gate.seal; i++) {
-        g.circle(p.x - 8 + i * 8, p.y + 20, 3).fill({ color: i < gate.seal ? COLORS.player : 0x333333 });
+        g.circle(p.x - 8 + i * 8, p.y + 20, 3).fill({ color: i < gate.seal ? gc : 0x333333 });
       }
       if (!open) {
         g.moveTo(p.x - 10, p.y - 10)
@@ -267,7 +274,8 @@ export class HellRenderer {
       const p = px(u.hex);
       const fresh = u.spawnedTurn >= s.turn;
       const selected = u.id === ui.selectedId;
-      const color = u.kind === 'warden' ? COLORS.warden : COLORS.player;
+      const palette = OWNER_COLORS[u.owner] ?? OWNER_COLORS.p1!;
+      const color = u.kind === 'warden' ? palette.warden : palette.delver;
       if (selected) g.circle(p.x, p.y, 17).stroke({ width: 3, color: 0xffffff });
       else if (!fresh && (u.movesLeft > 0 || !u.hasAttacked))
         g.circle(p.x, p.y, 16).stroke({ width: 1.5, color: 0xffffff, alpha: 0.5 });

@@ -44,6 +44,14 @@ export const RIVER_CROSSING: OwMap = {
     { x: 260, y: 800 },
     { x: W - 260, y: H - 800 },
   ],
+  // Two safe-ish rifts per side, and one contested at the middle ford.
+  rifts: [
+    { x: 560, y: 1300 },
+    { x: 820, y: 700 },
+    { x: W / 2, y: H / 2 },
+    { x: W - 820, y: H - 700 },
+    { x: W - 560, y: H - 1300 },
+  ],
 };
 
 export const OW_MAPS: Record<string, OwMap> = { [RIVER_CROSSING.id]: RIVER_CROSSING };

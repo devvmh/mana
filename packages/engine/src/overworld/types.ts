@@ -13,6 +13,8 @@ export type OwMap = {
   terrain: TerrainPoly[];
   /** One start point per player seat. */
   starts: Vec[];
+  /** Rift sites: build a Rift Stone here for mana, then anchor it for a second Hellgate. */
+  rifts: Vec[];
 };
 
 export type AttackType = 'melee' | 'ranged' | 'siege' | 'magic' | 'antiair';
@@ -35,7 +37,46 @@ export type UnitDef = {
   air: boolean;
   keywords: Keyword[];
   sovereign: boolean;
+  /** Can construct buildings. */
+  builder: boolean;
+  /** Mana to train. */
+  cost: number;
   blurb: string;
+};
+
+export type BuildingDef = {
+  id: string;
+  name: string;
+  glyph: string;
+  radius: number;
+  hp: number;
+  cost: number;
+  /** Owner turns until finished. */
+  buildTurns: number;
+  /** Unit defs this building can train once finished. */
+  trains: string[];
+  /** Extra Hell Food per turn. */
+  foodBonus: number;
+  /** Mana per turn. */
+  manaIncome: number;
+  /** Must be placed on a rift site. */
+  onRift: boolean;
+  /** Built by upgrading one of your finished buildings of this def in place. */
+  upgradeOf: string | null;
+  /** Opens a second Hellgate while it stands. */
+  anchor: boolean;
+  blurb: string;
+};
+
+export type OwBuilding = {
+  id: string;
+  owner: string;
+  defId: string;
+  pos: Vec;
+  hp: number;
+  /** Owner turns until finished; 0 = finished. */
+  remaining: number;
+  trainedThisTurn: boolean;
 };
 
 export type OwUnit = {
@@ -62,12 +103,17 @@ export type OwState = {
   playerOrder: string[];
   activePlayer: string;
   units: Record<string, OwUnit>;
+  buildings: Record<string, OwBuilding>;
+  /** Treasury per player. Only matches (with Hell) earn and spend it. */
+  mana: Record<string, number>;
   nextId: number;
 };
 
 export type OwCommand =
   | { type: 'move'; unitId: string; to: Vec }
   | { type: 'attack'; unitId: string; targetId: string }
+  | { type: 'build'; unitId: string; defId: string; pos: Vec }
+  | { type: 'train'; buildingId: string; defId: string }
   | { type: 'endTurn' };
 
 export type OwEvent =
@@ -82,6 +128,11 @@ export type OwEvent =
       attackerKilled: boolean;
     }
   | { t: 'splashed'; unitId: string; damage: number; killed: boolean }
+  | { t: 'buildStarted'; buildingId: string; defId: string; owner: string; cost: number }
+  | { t: 'buildingFinished'; buildingId: string; defId: string; owner: string }
+  | { t: 'buildingDestroyed'; buildingId: string; defId: string; owner: string }
+  | { t: 'trained'; unitId: string; defId: string; buildingId: string; cost: number }
+  | { t: 'income'; player: string; amount: number }
   | { t: 'turnStarted'; turn: number; player: string }
   | { t: 'gameEnded'; winner: string };
 

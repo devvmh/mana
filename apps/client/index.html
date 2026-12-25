@@ -14,11 +14,11 @@
       <h1>
         Mana <span class="tag" id="mode-tag"></span> <a id="menu-link" href="./" class="small-link">Menu</a>
       </h1>
-      <p class="seed-row" data-mode="hell">
+      <p class="seed-row solo-only" data-mode="hell">
         Seed <code id="seed"></code>
         <button id="btn-new" type="button" class="small">New seed</button>
       </p>
-      <details id="help" data-mode="hell">
+      <details id="help" class="solo-only" data-mode="hell">
         <summary>How to play</summary>
         <ul>
           <li>
@@ -60,6 +60,12 @@
             Hot-seat: pass the device between Blue and Red. Destroy the enemy <b>Sovereign</b> (the star) to
             win.
           </li>
+          <li class="match-only">
+            Each turn: <b>Overworld</b> (move, fight, build with your Builder, train at buildings), then
+            <b>To Hell</b> to gather mana with Delvers. Demons act after every turn. Rift Stones on the purple
+            rift sites pay mana; upgrade one to a Rift Anchor for a second Hellgate. Granaries give more Food
+            in Hell. <kbd>P</kbd> peeks at the other world.
+          </li>
           <li>
             Tap one of your units. The <b class="accent">blue outline</b> is how far it can move (forests cost
             double, rivers and cliffs block). The <b class="gold">dashed ring</b> is its attack range.
@@ -97,6 +103,10 @@
           <dt>Turn</dt>
           <dd id="stat-turn"></dd>
         </div>
+        <div class="match-only">
+          <dt>Playing</dt>
+          <dd id="stat-player" class="player-name"></dd>
+        </div>
         <div>
           <dt>Mana</dt>
           <dd id="stat-mana" class="gold"></dd>
@@ -129,6 +139,10 @@
           <b>Overworld skirmish</b>
           <span>Hot-seat 1v1 on one device. Kill the enemy Sovereign. (M2)</span>
         </a>
+        <a class="menu-card" href="./?mode=match" id="menu-match">
+          <b>Full match</b>
+          <span>Hot-seat 1v1, both worlds: gather mana in Hell, build and fight in the Overworld. (M3)</span>
+        </a>
       </div>
     </div>
 
@@ -147,6 +161,10 @@
           <dt>Playing</dt>
           <dd id="ow-player" class="player-name"></dd>
         </div>
+        <div class="match-only">
+          <dt>Mana</dt>
+          <dd id="ow-mana" class="gold"></dd>
+        </div>
         <div>
           <dt>Units</dt>
           <dd id="ow-armies" class="small-stat"></dd>
@@ -158,6 +176,7 @@
         <button id="ow-end" type="button" class="primary">End turn</button>
       </div>
       <p id="ow-selection" aria-live="polite"></p>
+      <div id="ow-actions" class="build-actions"></div>
     </footer>
 
     <div id="ow-handoff" class="overlay opaque" data-mode="skirmish" hidden>
@@ -179,9 +198,16 @@
       </div>
     </div>
 
+    <div id="phase-banner" class="panel match-only">
+      <span
+        >Turn <b id="phase-turn"></b> · <b id="phase-player" class="player-name"></b> · <b id="phase-name"></b
+      ></span>
+      <button id="peek" type="button"></button>
+    </div>
+
     <div id="toast" class="panel" role="status" hidden></div>
 
-    <div id="gameover" data-mode="hell" hidden>
+    <div id="gameover" class="solo-only" data-mode="hell" hidden>
       <div class="panel dialog" role="dialog" aria-labelledby="go-title">
         <h2 id="go-title">The descent is over</h2>
         <p class="score">Mana gathered <b id="go-score" class="gold"></b></p>

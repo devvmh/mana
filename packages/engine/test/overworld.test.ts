@@ -15,6 +15,7 @@ import {
   previewAttack,
   reachOutline,
   RIVER_CROSSING,
+  targetOf,
   unitDef,
 } from '../src/index.ts';
 
@@ -123,10 +124,10 @@ describe('combat', () => {
     const s = blank();
     const a = put(s, 'footman', 'p1', 400, 400);
     const b = put(s, 'footman', 'p2', 425, 400);
-    expect(damage(a, b)).toBe(4);
+    expect(damage(a, targetOf(s, b.id)!)).toBe(4);
     b.fortified = true;
-    expect(damage(a, b)).toBe(3);
-    const p = previewAttack(s, a, b);
+    expect(damage(a, targetOf(s, b.id)!)).toBe(3);
+    const p = previewAttack(s, a, b.id)!;
     expect(p.retaliation).toBe(2);
     const { state } = run(s, { type: 'attack', unitId: a.id, targetId: b.id });
     expect(state.units[b.id]!.hp).toBe(11);
@@ -141,7 +142,7 @@ describe('combat', () => {
     expect(attackableTargets(s, foot)).toHaveLength(0);
     const arch = put(s, 'archer', 'p1', 600, 600);
     const cat = put(s, 'catapult', 'p2', 700, 600);
-    expect(previewAttack(s, arch, cat).retaliation).toBe(0);
+    expect(previewAttack(s, arch, cat.id)!.retaliation).toBe(0);
   });
 
   it('dash keeps movement, escape grants a half move', () => {

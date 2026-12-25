@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.3 — M3: Two worlds, one economy (hot-seat full loop) and sim v1
+
+- **Full match** at `/mana/?mode=match`: hot-seat 1v1 across both worlds. Each player's turn is income → Overworld → Hell, and one demon phase runs after every player turn (`A D B D`). A phase banner shows whose turn and which world; **Peek** (`P`) looks at the other world without acting there. Pass-the-device screen between players.
+- **Economy:** the treasury lives in the Overworld; mana harvested in Hell (and gate-overrun bursts) is banked into it as it's earned. Each side starts with a Hall, a Builder, a small force and 10 mana.
+- **Buildings** (raised by Builders, finished over owner turns, attackable): Barracks, Aerie, **Granary** (+2 Hell Food per turn), **Rift Stone** (on a rift site, +2 mana per turn) and **Rift Anchor** (upgrade a Rift Stone: opens a second Hellgate and +5 unit cap while it stands; destroy it and the gate closes). Buildings train one unit per turn.
+- **Hell for two:** both players share one Hell, each with their own gate(s) and colours. Wardens can strike enemy units.
+- **Sim v1:** `npm run sim -- --mode match --bots greedy,rush --games 40` plays bot-vs-bot matches and reports seat win rates, draws, game length, mana earned and a **snowball index** (how often the mid-game mana leader wins). Bots: `greedy`, `rush`, `turtle`. About 0.6 s per match; `costField` now rasterises blockers once per search (5× faster).
+- Tests: 60 unit tests (economy, Rift Anchor gates, Granary Food, banking, PvP in Hell, match flow, sim determinism) and 14 Playwright tests (a full click-through turn and peeking).
+
+**Simulator findings** (30 matches per pairing, 60-round cap):
+
+| Seat 1 vs seat 2 | Seat 1 wins | Seat 2 wins | Draws | Rounds | Snowball |
+| ---------------- | ----------- | ----------- | ----- | ------ | -------- |
+| greedy vs greedy | 17          | 5           | 8     | 52     | 0.83     |
+| rush vs greedy   | 10          | 10          | 10    | 52     | 0.69     |
+| greedy vs rush   | 22          | 2           | 6     | 50     | 0.88     |
+| turtle vs greedy | 16          | 7           | 7     | 52     | 0.81     |
+| greedy vs turtle | 18          | 7           | 5     | 51     | 0.87     |
+
+- **Seat 1 has a big edge** (moving first in both worlds). Candidates for M8: a mana or Food bonus for seat 2, or `simultaneous` mode.
+- **It snowballs**: the mid-game mana leader wins 80–90% of decided games. The backpressure (Heat, Sin) isn't strong enough against a bigger economy yet.
+- Matches run long (~50 rounds) and a fifth end in draws at the cap; armies grow large. Unit costs and income need tightening.
+- The `simultaneous` turn structure is not built yet; moved to M8 with the balance work.
+
 ## v0.2 — M2: Overworld toy (hot-seat skirmish)
 
 - Menu at `/mana/` with two modes: the Hell sandbox (`?mode=hell`) and the Overworld skirmish (`?mode=skirmish`).

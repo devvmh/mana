@@ -4,6 +4,7 @@ import {
   canAct,
   canSpawn,
   type Hex,
+  type ApplyResult,
   type HellCommand,
   type HellEvent,
   type HellState,
@@ -39,6 +40,15 @@ const writeBest = (n: number) => {
   }
 };
 
+/** In a match, Hell is the second half of a player's turn: the match owns state and ending the turn. */
+export type HellHost = {
+  state: HellState;
+  apply: (cmd: HellCommand) => ApplyResult;
+  /** The Overworld treasury, shown instead of Hell's running total. */
+  treasury: () => number;
+  onChanged: (cmd: HellCommand, events: HellEvent[]) => void;
+};
+
 /** Owns the solo Hell game: state, selection, input and the DOM HUD. Rendering is delegated. */
 export class HellController {
   state: HellState;
@@ -52,10 +62,12 @@ export class HellController {
   private log: string[] = [];
 
   private readonly renderer: HellRenderer;
+  private readonly host: HellHost | null;
 
-  constructor(seed: string, renderer: HellRenderer) {
+  constructor(seed: string, renderer: HellRenderer, host: HellHost | null = null) {
     this.renderer = renderer;
-    this.state = newHellGame({ seed });
+    this.host = host;
+    this.state = host ? host.state : newHellGame({ seed });
     this.bindHud();
     this.update();
   }
@@ -73,9 +85,29 @@ export class HellController {
     this.update();
   }
 
+  /** Match mode: take a fresh state from the host. */
+  sync(state: HellState, events: HellEvent[] = []) {
+    const before = this.state;
+    this.state = state;
+    if (events.length) {
+      this.lastEvents = events;
+      this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
+      for (const e of events) {
+        const line = describeEvent(e, before, this.state);
+        if (line) this.log.unshift(line);
+      }
+      this.log = this.log.slice(0, 60);
+    }
+    if (state.activePlayer !== before.activePlayer) {
+      this.selectedId = null;
+      this.spawnKind = null;
+    }
+    this.update();
+  }
+
   dispatch(cmd: HellCommand): DispatchResult {
     const before = this.state;
-    const r = applyHellCommand(before, cmd);
+    const r = this.host ? this.host.apply(cmd) : applyHellCommand(before, cmd);
     if (!r.ok) {
       toast(r.error);
       return r;
@@ -96,7 +128,8 @@ export class HellController {
     if (cmd.type === 'spawn' && !canSpawn(this.state, cmd.kind)) this.spawnKind = null;
     this.pendingTouch = null;
     this.update();
-    if (this.state.status === 'ended') this.showGameOver();
+    if (this.host) this.host.onChanged(cmd, r.events);
+    else if (this.state.status === 'ended') this.showGameOver();
     return { ok: true };
   }
 
@@ -202,9 +235,14 @@ export class HellController {
     const s = this.state;
     const p = s.players[s.activePlayer];
     if (!p) return;
-    const cap = s.tuning.food.ration * s.tuning.food.carryMultiplier;
-    $('stat-turn').textContent = `${s.turn} / ${s.maxTurns}`;
-    $('stat-mana').textContent = String(p.mana);
+    const cap = (s.tuning.food.ration + (p.foodBonus ?? 0)) * s.tuning.food.carryMultiplier;
+    $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
+    $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
+    const who = document.getElementById('stat-player');
+    if (who) {
+      who.textContent = s.activePlayer === 'p2' ? 'Red' : 'Blue';
+      who.dataset.player = s.activePlayer;
+    }
     $('stat-food').textContent = `${p.food} / ${cap}`;
     $('stat-units').textContent = `${playerUnits(s, s.activePlayer).length} / ${unitCap(s, s.activePlayer)}`;
     const dBtn = $<HTMLButtonElement>('btn-delver');
@@ -232,7 +270,9 @@ export class HellController {
         : 'just arrived, can act next turn';
       info.textContent = `${u.kind === 'warden' ? 'Warden' : 'Delver'} · HP ${u.hp}/${s.tuning.units[u.kind].hp} · ${acting} · ${dangerText}`;
     } else {
-      info.textContent = 'Tap a unit to move it, or spawn one at your gate.';
+      info.textContent = this.host
+        ? 'Spawn at your gate, harvest wells, dodge demons. Wardens can strike enemy units. End turn when done.'
+        : 'Tap a unit to move it, or spawn one at your gate.';
     }
     $('log').innerHTML = this.log.map((l) => `<li>${l}</li>`).join('');
   }
@@ -265,9 +305,11 @@ export class HellController {
     $('btn-delver').addEventListener('click', () => this.startSpawn('delver'));
     $('btn-warden').addEventListener('click', () => this.startSpawn('warden'));
     $('btn-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
-    $('btn-new').addEventListener('click', () => this.newGame(randomSeed()));
-    $('go-again').addEventListener('click', () => this.newGame(this.state.seed));
-    $('go-new').addEventListener('click', () => this.newGame(randomSeed()));
+    if (!this.host) {
+      $('btn-new').addEventListener('click', () => this.newGame(randomSeed()));
+      $('go-again').addEventListener('click', () => this.newGame(this.state.seed));
+      $('go-new').addEventListener('click', () => this.newGame(randomSeed()));
+    }
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || document.body.dataset.mode !== 'hell') return;
       if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });

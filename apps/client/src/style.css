@@ -421,3 +421,43 @@ body[data-mode='menu'] #menu-link {
     bottom: 8px;
   }
 }
+
+/* Match mode: both worlds' HUDs, minus solo-only bits. */
+body:not([data-match]) .match-only,
+body[data-match] .solo-only {
+  display: none !important;
+}
+#phase-banner {
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+  padding: 6px 10px;
+}
+#phase-banner[data-peeking='true'] {
+  outline: 2px dashed var(--gold, #ffd76a);
+}
+.build-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.build-actions:empty {
+  display: none;
+}
+.build-actions button {
+  font-size: 13px;
+  padding: 4px 8px;
+}
+.build-actions .cost {
+  color: var(--gold, #ffd76a);
+  font-weight: bold;
+  margin-left: 4px;
+}
+.build-actions button[aria-pressed='true'] {
+  outline: 2px solid var(--accent);
+}

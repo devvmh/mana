@@ -2,7 +2,10 @@ import type { HellEvent, HellState } from '@mana/engine';
 
 const unitName = (s: HellState, id: string) => {
   const u = s.units[id];
-  return u ? (u.kind === 'warden' ? 'Warden' : 'Delver') : 'unit';
+  if (!u) return 'unit';
+  const kind = u.kind === 'warden' ? 'Warden' : 'Delver';
+  // Two-player matches name the owner too.
+  return s.playerOrder.length > 1 ? `${u.owner === 'p2' ? 'Red' : 'Blue'} ${kind}` : kind;
 };
 
 /** One readable log line per event (null for events not worth logging). `before` is the state the command ran on. */
@@ -13,7 +16,7 @@ export function describeEvent(e: HellEvent, before: HellState, after: HellState)
     case 'harvested':
       return `<b class="gold">+${e.amount}</b> mana harvested.`;
     case 'attacked':
-      return `${unitName(before, e.attackerId)} hit for ${e.damage}${e.killed ? ' and destroyed it' : ''}. Heat rises.`;
+      return `${unitName(before, e.attackerId)} hit ${before.units[e.targetId] ? unitName(before, e.targetId) : 'it'} for ${e.damage}${e.killed ? ' and destroyed it' : ''}. Heat rises.`;
     case 'larvaHatched':
       return `<b class="sin">A Larva hatched</b> from an over-harvested well.`;
     case 'demonPhase':

@@ -56,15 +56,27 @@ export type HellPlayerStats = {
   husksCleared: number;
   overruns: number;
   spawned: number;
+  /** Enemy player units killed in Hell combat (two-player matches). */
+  unitsKilled: number;
 };
 
-export type HellPlayer = { id: PlayerId; food: number; mana: number; stats: HellPlayerStats };
+export type HellPlayer = {
+  id: PlayerId;
+  food: number;
+  /** Total mana gathered in Hell (harvest + bursts). In matches the treasury lives in the Overworld. */
+  mana: number;
+  /** Extra Food per turn from Overworld investment (Granaries). */
+  foodBonus: number;
+  stats: HellPlayerStats;
+};
 
 export type HellMap = {
   radius: number;
   wells: Record<HexKey, Well>;
   lairs: Hex[];
   gateHexes: Hex[];
+  /** Per seat: where a Rift Anchor opens that player's second Hellgate. */
+  anchorHexes: Hex[];
 };
 
 export type HellState = {

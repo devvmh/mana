@@ -81,10 +81,12 @@ export function reachableForUnit(s: HellState, u: HellUnit): Map<string, Hex[]> 
   return walkablePaths(s, u.hex, u.movesLeft);
 }
 
-export function attackTargets(s: HellState, u: HellUnit): (Husk | Larva)[] {
+/** Adjacent things a unit may strike: Larvae, Husks, and enemy players' units. */
+export function attackTargets(s: HellState, u: HellUnit): (Husk | Larva | HellUnit)[] {
   const stats = s.tuning.units[u.kind];
   if (!canAct(s, u) || u.hasAttacked || stats.attack <= 0) return [];
-  return [...Object.values(s.larvae), ...Object.values(s.husks)].filter(
+  const enemies = Object.values(s.units).filter((o) => o.owner !== u.owner);
+  return [...Object.values(s.larvae), ...Object.values(s.husks), ...enemies].filter(
     (t) => hexDistance(t.hex, u.hex) === 1,
   );
 }

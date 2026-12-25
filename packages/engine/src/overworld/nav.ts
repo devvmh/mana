@@ -169,12 +169,26 @@ export function costField(map: OwMap, q: MoveQuery): CostField {
   const sr = Math.min(rows - 1, Math.max(0, Math.floor(q.from.y / CELL)));
   const start = sr * cols + sc;
   const limit = q.budget + CELL * 2;
-  const passable = (i: number) => {
-    if (q.air) return true;
-    if ((nav.clearance[i] ?? -1) < q.radius) return false;
-    const p = { x: ((i % cols) + 0.5) * CELL, y: (Math.floor(i / cols) + 0.5) * CELL };
-    return q.blockers.every((b) => dist(b.pos, p) >= b.r + q.radius);
-  };
+  // Rasterise blocking bodies once, so the search does array lookups only.
+  const blocked = new Uint8Array(n);
+  if (!q.air) {
+    for (let i = 0; i < n; i++) if ((nav.clearance[i] ?? -1) < q.radius) blocked[i] = 1;
+    for (const b of q.blockers) {
+      const rr = b.r + q.radius;
+      const c0 = Math.max(0, Math.floor((b.pos.x - rr) / CELL));
+      const c1 = Math.min(cols - 1, Math.floor((b.pos.x + rr) / CELL));
+      const r0 = Math.max(0, Math.floor((b.pos.y - rr) / CELL));
+      const r1 = Math.min(rows - 1, Math.floor((b.pos.y + rr) / CELL));
+      for (let r = r0; r <= r1; r++) {
+        for (let c = c0; c <= c1; c++) {
+          const dx = (c + 0.5) * CELL - b.pos.x;
+          const dy = (r + 0.5) * CELL - b.pos.y;
+          if (dx * dx + dy * dy < rr * rr) blocked[r * cols + c] = 1;
+        }
+      }
+    }
+  }
+  const passable = (i: number) => blocked[i] === 0;
   const center = { x: (sc + 0.5) * CELL, y: (sr + 0.5) * CELL };
   cost[start] = dist(q.from, center) * (q.air ? 1 : (nav.mult[start] ?? 1));
   const heap = new MinHeap();
