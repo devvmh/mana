@@ -36,7 +36,8 @@ export const DEFAULT_HELL_TUNING = {
   gate: { seal: 3, overrunBurst: 25, reopenTurns: 2 },
   /** Cinder's Offering: a Warden burns itself to put this much Heat on a hex within range. */
   offering: { heat: 5, range: 3 },
-  wanderer: { baseOdds: 0.05, oddsStep: 0.01 },
+  /** Only one wanderer at a time; one that can't move for `fadeAfter` phases in a row leaves. */
+  wanderer: { baseOdds: 0.05, oddsStep: 0.01, fadeAfter: 2 },
 };
 
 export type HellTuning = typeof DEFAULT_HELL_TUNING;

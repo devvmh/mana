@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   applyHellCommand,
   type HellCommand,
+  type HellEvent,
   type HellState,
   type HellUnit,
   hex,
@@ -12,6 +13,8 @@ import {
   nextInt,
   planDemon,
   reflect,
+  runDemonPhase,
+  hexNeighbors,
   seedRng,
   unitAttraction,
   unitDanger,
@@ -307,3 +310,37 @@ describe('Hellsworn (Cinder)', () => {
 });
 
 const structuredCloneish = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+
+describe('wanderers', () => {
+  const wanderer = (s: HellState, at: { q: number; r: number }) => {
+    s.demons.push({
+      id: 'w1',
+      kind: 'wanderer',
+      hex: hex(at.q, at.r),
+      lair: null,
+      exit: reflect(hex(at.q, at.r)),
+    });
+  };
+
+  it('only one at a time: no rift cracks while a wanderer is crossing', () => {
+    const s = blank();
+    wanderer(s, { q: 2, r: 0 });
+    s.wanderer.odds = 1; // would certainly crack, if allowed
+    const events: HellEvent[] = [];
+    runDemonPhase(s, 0, events);
+    expect(events.some((e) => e.t === 'riftCrack')).toBe(false);
+    expect(s.wanderer.crack).toBeNull();
+  });
+
+  it('a boxed-in wanderer fades back out after 2 phases instead of staying forever (regression)', () => {
+    const s = blank();
+    wanderer(s, { q: 2, r: 0 });
+    for (const [i, n] of hexNeighbors(hex(2, 0)).entries()) s.husks[`h${i}`] = { id: `h${i}`, hex: n, hp: 3 };
+    const events: HellEvent[] = [];
+    runDemonPhase(s, 0, events);
+    expect(s.demons.map((d) => d.id)).toEqual(['w1']);
+    runDemonPhase(s, 1, events);
+    expect(s.demons).toHaveLength(0);
+    expect(events).toContainEqual({ t: 'wandererLeft', demonId: 'w1' });
+  });
+});

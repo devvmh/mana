@@ -332,9 +332,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       }
     }
     const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450) : [];
+    // Attack early when clearly stronger (by unit cost), so a side that's ahead but broke still
+    // finishes the game instead of waiting forever to reach `attackAt`.
+    const value = (us: OwUnit[]) => us.reduce((t, o) => t + unitDef(o).cost * (o.hp / unitDef(o).hp), 0);
+    const enemyArmy = enemies.filter((o) => !unitDef(o).sovereign && !unitDef(o).builder);
+    const ahead = army.length >= 3 && value(army) >= 1.5 * value(enemyArmy) + 6;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
-    else if (army.length >= attackAt) {
+    else if (army.length >= attackAt || ahead) {
       const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
       goal = (near.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0] ?? enemySov)?.pos;
     } else if (factionOf(s.factions?.[me]).claimsRifts && !d.air) {
