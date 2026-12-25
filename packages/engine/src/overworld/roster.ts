@@ -1,4 +1,4 @@
-import type { ArmorType, AttackType, UnitDef } from './types.ts';
+import type { ArmorType, AttackType, BuildingDef, UnitDef } from './types.ts';
 
 /** Damage multiplier by attack type vs armor. 0 = can't hit at all (e.g. melee vs air). */
 export const DAMAGE_TABLE: Record<AttackType, Record<ArmorType, number>> = {
@@ -14,9 +14,10 @@ export const FORTIFY_FACTOR = 1 / 1.5;
 export const SPLASH_RADIUS = 70;
 export const SPLASH_FACTOR = 0.5;
 
-const def = (d: Omit<UnitDef, 'air' | 'sovereign' | 'keywords'> & Partial<UnitDef>): UnitDef => ({
+const def = (d: Omit<UnitDef, 'air' | 'sovereign' | 'keywords' | 'builder'> & Partial<UnitDef>): UnitDef => ({
   air: false,
   sovereign: false,
+  builder: false,
   keywords: [],
   ...d,
 });
@@ -25,6 +26,7 @@ const def = (d: Omit<UnitDef, 'air' | 'sovereign' | 'keywords'> & Partial<UnitDe
 export const GENERIC_ROSTER: Record<string, UnitDef> = {
   sovereign: def({
     id: 'sovereign',
+    cost: 0,
     name: 'Sovereign',
     glyph: 'S',
     radius: 18,
@@ -40,6 +42,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   footman: def({
     id: 'footman',
+    cost: 5,
     name: 'Footman',
     glyph: 'F',
     radius: 12,
@@ -54,6 +57,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   archer: def({
     id: 'archer',
+    cost: 6,
     name: 'Archer',
     glyph: 'A',
     radius: 11,
@@ -67,6 +71,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   rider: def({
     id: 'rider',
+    cost: 8,
     name: 'Rider',
     glyph: 'R',
     radius: 13,
@@ -81,6 +86,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   gryphon: def({
     id: 'gryphon',
+    cost: 10,
     name: 'Gryphon',
     glyph: 'G',
     radius: 14,
@@ -94,8 +100,24 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
     keywords: ['escape'],
     blurb: 'Flier. Ignores terrain and cannot be hit by melee.',
   }),
+  builder: def({
+    id: 'builder',
+    name: 'Builder',
+    glyph: 'B',
+    cost: 4,
+    radius: 11,
+    hp: 8,
+    move: 170,
+    range: 6,
+    attack: 2,
+    attackType: 'melee',
+    armor: 'light',
+    builder: true,
+    blurb: 'Raises buildings: select it, pick a building, tap the ground nearby.',
+  }),
   catapult: def({
     id: 'catapult',
+    cost: 10,
     name: 'Catapult',
     glyph: 'C',
     radius: 15,
@@ -107,6 +129,93 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
     armor: 'heavy',
     keywords: ['splash', 'stiff'],
     blurb: 'Long-range siege. Splashes nearby units; never strikes back.',
+  }),
+};
+
+const bdef = (
+  d: Omit<BuildingDef, 'trains' | 'foodBonus' | 'manaIncome' | 'onRift' | 'upgradeOf' | 'anchor'> &
+    Partial<BuildingDef>,
+): BuildingDef => ({
+  trains: [],
+  foodBonus: 0,
+  manaIncome: 0,
+  onRift: false,
+  upgradeOf: null,
+  anchor: false,
+  ...d,
+});
+
+/** M3's generic buildings, shared by both sides until factions arrive. */
+export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
+  hall: bdef({
+    id: 'hall',
+    name: 'Hall',
+    glyph: 'H',
+    radius: 34,
+    hp: 40,
+    cost: 0,
+    buildTurns: 0,
+    trains: ['builder', 'footman', 'archer'],
+    blurb: 'Your seat of power. Trains builders and basic troops.',
+  }),
+  barracks: bdef({
+    id: 'barracks',
+    name: 'Barracks',
+    glyph: 'K',
+    radius: 26,
+    hp: 25,
+    cost: 8,
+    buildTurns: 2,
+    trains: ['footman', 'archer', 'rider', 'catapult'],
+    blurb: 'Trains the full line: footmen, archers, riders, catapults.',
+  }),
+  aerie: bdef({
+    id: 'aerie',
+    name: 'Aerie',
+    glyph: 'Æ',
+    radius: 24,
+    hp: 20,
+    cost: 12,
+    buildTurns: 3,
+    trains: ['gryphon'],
+    blurb: 'Trains gryphons.',
+  }),
+  granary: bdef({
+    id: 'granary',
+    name: 'Granary',
+    glyph: 'G',
+    radius: 20,
+    hp: 15,
+    cost: 6,
+    buildTurns: 2,
+    foodBonus: 2,
+    blurb: '+2 Food per turn in Hell: more units through the gate.',
+  }),
+  riftStone: bdef({
+    id: 'riftStone',
+    name: 'Rift Stone',
+    glyph: '◎',
+    radius: 18,
+    hp: 15,
+    cost: 6,
+    buildTurns: 2,
+    manaIncome: 2,
+    onRift: true,
+    blurb: '+2 mana per turn. Must sit on a rift site.',
+  }),
+  riftAnchor: bdef({
+    id: 'riftAnchor',
+    name: 'Rift Anchor',
+    glyph: '⚓',
+    radius: 18,
+    hp: 22,
+    cost: 12,
+    buildTurns: 3,
+    manaIncome: 2,
+    onRift: true,
+    upgradeOf: 'riftStone',
+    anchor: true,
+    blurb: 'Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap) while it stands.',
   }),
 };
 
@@ -122,3 +231,16 @@ export const SKIRMISH_ARMY: { defId: string; dx: number; dy: number }[] = [
   { defId: 'gryphon', dx: -110, dy: -90 },
   { defId: 'catapult', dx: -120, dy: 60 },
 ];
+
+/** Starting position in a full match: a Hall and a small force (offsets face east for seat 0). */
+export const MATCH_START = {
+  mana: 10,
+  hall: { dx: -150, dy: 0 },
+  army: [
+    { defId: 'sovereign', dx: -60, dy: 0 },
+    { defId: 'builder', dx: -90, dy: -80 },
+    { defId: 'footman', dx: 40, dy: -50 },
+    { defId: 'footman', dx: 40, dy: 50 },
+    { defId: 'archer', dx: -10, dy: 110 },
+  ],
+};

@@ -7,7 +7,7 @@ A turn-based fantasy strategy game for the browser. Four elemental factions figh
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
-Status: **M2**: the Hell sandbox (solo) and a hot-seat Overworld skirmish. Play them at https://medusa.devinhoward.ca/mana/.
+Status: **M3**: a hot-seat full match across both worlds, plus the Hell sandbox (solo) and an Overworld-only skirmish. Play at https://medusa.devinhoward.ca/mana/.
 
 ## Development
 

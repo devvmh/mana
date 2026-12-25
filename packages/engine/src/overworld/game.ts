@@ -1,31 +1,61 @@
 import { seedRng } from '../rng.ts';
 import { dist, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
-import { type CostField, costField, findPath, type MoveQuery, type PathResult } from './nav.ts';
+import {
+  type CostField,
+  costField,
+  exactClearance,
+  findPath,
+  type MoveQuery,
+  type PathResult,
+} from './nav.ts';
 import {
   DAMAGE_TABLE,
   FORTIFY_FACTOR,
+  GENERIC_BUILDINGS,
   GENERIC_ROSTER,
+  MATCH_START,
   RETALIATION_FACTOR,
   SKIRMISH_ARMY,
   SPLASH_FACTOR,
   SPLASH_RADIUS,
 } from './roster.ts';
-import type { OwApplyResult, OwCommand, OwEvent, OwMap, OwState, OwUnit, UnitDef, Vec } from './types.ts';
+import type {
+  ArmorType,
+  BuildingDef,
+  OwApplyResult,
+  OwBuilding,
+  OwCommand,
+  OwEvent,
+  OwMap,
+  OwState,
+  OwUnit,
+  UnitDef,
+  Vec,
+} from './types.ts';
 
-export const unitDef = (u: OwUnit): UnitDef => {
+export const unitDef = (u: Pick<OwUnit, 'defId'>): UnitDef => {
   const d = GENERIC_ROSTER[u.defId];
   if (!d) throw new Error(`unknown unit def ${u.defId}`);
   return d;
 };
 
-export function newSkirmish(opts: { seed: string; map?: OwMap; players?: string[] }): OwState {
-  const map = opts.map ?? RIVER_CROSSING;
-  const playerOrder = opts.players ?? ['p1', 'p2'];
-  const s: OwState = {
+export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
+  const d = GENERIC_BUILDINGS[b.defId];
+  if (!d) throw new Error(`unknown building def ${b.defId}`);
+  return d;
+};
+
+/** How far from a builder's edge it can lay a foundation's edge. */
+export const BUILD_REACH = 50;
+/** A rift-site building snaps to a rift within this distance of where you tap. */
+export const RIFT_SNAP = 40;
+
+function baseState(seed: string, map: OwMap, playerOrder: string[]): OwState {
+  return {
     version: 0,
-    seed: opts.seed,
-    rng: seedRng(opts.seed),
+    seed,
+    rng: seedRng(seed),
     map,
     turn: 1,
     status: 'playing',
@@ -33,46 +63,88 @@ export function newSkirmish(opts: { seed: string; map?: OwMap; players?: string[
     playerOrder,
     activePlayer: playerOrder[0] ?? 'p1',
     units: {},
+    buildings: {},
+    mana: Object.fromEntries(playerOrder.map((p) => [p, 0])),
     nextId: 1,
   };
-  playerOrder.forEach((owner, seat) => {
+}
+
+function addUnit(s: OwState, owner: string, defId: string, pos: Vec, fresh = false): OwUnit {
+  const d = GENERIC_ROSTER[defId]!;
+  const id = `o${s.nextId++}`;
+  const u: OwUnit = {
+    id,
+    owner,
+    defId,
+    pos: roundVec(pos),
+    hp: d.hp,
+    movesLeft: fresh ? 0 : d.move,
+    hasAttacked: fresh,
+    movedThisTurn: fresh,
+    fortified: false,
+  };
+  s.units[id] = u;
+  return u;
+}
+
+function addBuilding(s: OwState, owner: string, defId: string, pos: Vec, remaining: number): OwBuilding {
+  const d = GENERIC_BUILDINGS[defId]!;
+  const id = `b${s.nextId++}`;
+  const b: OwBuilding = { id, owner, defId, pos: roundVec(pos), hp: d.hp, remaining, trainedThisTurn: false };
+  s.buildings[id] = b;
+  return b;
+}
+
+const seatFacing = (map: OwMap, start: Vec) => (start.x < map.width / 2 ? 1 : -1);
+
+/** M2: armies only, no economy. */
+export function newSkirmish(opts: { seed: string; map?: OwMap; players?: string[] }): OwState {
+  const map = opts.map ?? RIVER_CROSSING;
+  const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
+  s.playerOrder.forEach((owner, seat) => {
     const start = map.starts[seat];
     if (!start) return;
-    const facing = start.x < map.width / 2 ? 1 : -1;
-    for (const slot of SKIRMISH_ARMY) {
-      const d = GENERIC_ROSTER[slot.defId]!;
-      const id = `o${s.nextId++}`;
-      s.units[id] = {
-        id,
-        owner,
-        defId: d.id,
-        pos: roundVec({ x: start.x + slot.dx * facing, y: start.y + slot.dy * facing }),
-        hp: d.hp,
-        movesLeft: d.move,
-        hasAttacked: false,
-        movedThisTurn: false,
-        fortified: false,
-      };
-    }
+    const f = seatFacing(map, start);
+    for (const slot of SKIRMISH_ARMY)
+      addUnit(s, owner, slot.defId, { x: start.x + slot.dx * f, y: start.y + slot.dy * f });
+  });
+  return s;
+}
+
+/** M3: a Hall, a builder and a small force each, plus starting mana. */
+export function newMatchOverworld(opts: { seed: string; map?: OwMap; players?: string[] }): OwState {
+  const map = opts.map ?? RIVER_CROSSING;
+  const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
+  s.playerOrder.forEach((owner, seat) => {
+    const start = map.starts[seat];
+    if (!start) return;
+    const f = seatFacing(map, start);
+    const at = (dx: number, dy: number) => ({ x: start.x + dx * f, y: start.y + dy * f });
+    addBuilding(s, owner, 'hall', at(MATCH_START.hall.dx, MATCH_START.hall.dy), 0);
+    for (const slot of MATCH_START.army) addUnit(s, owner, slot.defId, at(slot.dx, slot.dy));
+    s.mana[owner] = MATCH_START.mana;
   });
   return s;
 }
 
 export const cloneOwState = (s: OwState): OwState => JSON.parse(JSON.stringify(s)) as OwState;
 
-/** Movement query for a unit: enemies block; friends can be passed but not stopped on. */
+/** Movement query for a unit: enemies and buildings block; friends can be passed but not stopped on. */
 export function moveQuery(s: OwState, u: OwUnit, budget = u.movesLeft): MoveQuery {
   const d = unitDef(u);
   const others = Object.values(s.units).filter((o) => o.id !== u.id);
   const body = (o: OwUnit) => ({ pos: o.pos, r: unitDef(o).radius });
   // Fliers and ground units share no space: air passes over everything and only avoids other fliers at rest.
   const sameLayer = others.filter((o) => unitDef(o).air === d.air);
+  const structures = d.air
+    ? []
+    : Object.values(s.buildings).map((b) => ({ pos: b.pos, r: buildingDef(b).radius }));
   return {
     from: u.pos,
     radius: d.radius,
     air: d.air,
     budget,
-    blockers: d.air ? [] : sameLayer.filter((o) => o.owner !== u.owner).map(body),
+    blockers: d.air ? [] : [...sameLayer.filter((o) => o.owner !== u.owner).map(body), ...structures],
     occupants: d.air ? sameLayer.map(body) : sameLayer.filter((o) => o.owner === u.owner).map(body),
   };
 }
@@ -88,25 +160,72 @@ export function planMove(s: OwState, u: OwUnit, to: Vec, field?: CostField): Pat
   return findPath(s.map, moveQuery(s, u), to, field);
 }
 
-/** Edge-to-edge distance between two units. */
-export const gap = (a: OwUnit, b: OwUnit): number =>
-  dist(a.pos, b.pos) - unitDef(a).radius - unitDef(b).radius;
+/** Anything that can be attacked: a unit or a building, seen through one lens. */
+export type Target = {
+  id: string;
+  owner: string;
+  pos: Vec;
+  radius: number;
+  hp: number;
+  armor: ArmorType;
+  fortified: boolean;
+  building: boolean;
+};
 
-export const canHit = (attacker: UnitDef, target: UnitDef): boolean =>
-  DAMAGE_TABLE[attacker.attackType][target.armor] > 0;
+export function targetOf(s: OwState, id: string): Target | null {
+  const u = s.units[id];
+  if (u) {
+    const d = unitDef(u);
+    return {
+      id,
+      owner: u.owner,
+      pos: u.pos,
+      radius: d.radius,
+      hp: u.hp,
+      armor: d.armor,
+      fortified: u.fortified && d.keywords.includes('fortify'),
+      building: false,
+    };
+  }
+  const b = s.buildings[id];
+  if (b) {
+    const d = buildingDef(b);
+    return {
+      id,
+      owner: b.owner,
+      pos: b.pos,
+      radius: d.radius,
+      hp: b.hp,
+      armor: 'structure',
+      fortified: false,
+      building: true,
+    };
+  }
+  return null;
+}
 
-export function inRange(a: OwUnit, b: OwUnit): boolean {
+const allTargets = (s: OwState): Target[] =>
+  [...Object.keys(s.units), ...Object.keys(s.buildings)].map((id) => targetOf(s, id)!).filter(Boolean);
+
+/** Edge-to-edge distance between a unit and a target. */
+export const gap = (a: OwUnit, b: Target | OwUnit): number => {
+  const rb = 'radius' in b ? b.radius : unitDef(b).radius;
+  return dist(a.pos, b.pos) - unitDef(a).radius - rb;
+};
+
+export const canHit = (attacker: UnitDef, armor: ArmorType): boolean =>
+  DAMAGE_TABLE[attacker.attackType][armor] > 0;
+
+export function inRange(a: OwUnit, b: Target): boolean {
   return gap(a, b) <= unitDef(a).range + 0.01;
 }
 
-/** Damage `a` deals to `b`, before any retaliation. Deterministic. */
-export function damage(a: OwUnit, b: OwUnit, factor = 1): number {
-  const da = unitDef(a);
-  const db = unitDef(b);
-  const mult = DAMAGE_TABLE[da.attackType][db.armor];
+/** Damage unit `a` deals to target `b`, before any retaliation. Deterministic. */
+export function damage(a: OwUnit, b: Target, factor = 1): number {
+  const mult = DAMAGE_TABLE[unitDef(a).attackType][b.armor];
   if (mult <= 0) return 0;
-  const fort = b.fortified && db.keywords.includes('fortify') ? FORTIFY_FACTOR : 1;
-  return Math.max(1, Math.round(da.attack * mult * fort * factor));
+  const fort = b.fortified ? FORTIFY_FACTOR : 1;
+  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor));
 }
 
 export type AttackPreview = {
@@ -117,41 +236,181 @@ export type AttackPreview = {
   splash: number;
 };
 
-export function previewAttack(s: OwState, a: OwUnit, b: OwUnit): AttackPreview {
+export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPreview | null {
+  const b = targetOf(s, targetId);
+  if (!b) return null;
   const dmg = damage(a, b);
   const kills = dmg >= b.hp;
-  const db = unitDef(b);
-  const canRetaliate =
-    !kills && !db.keywords.includes('stiff') && canHit(db, unitDef(a)) && gap(a, b) <= db.range + 0.01;
-  const ret = canRetaliate ? damage(b, a, RETALIATION_FACTOR) : 0;
+  const bu = s.units[targetId];
+  let ret = 0;
+  if (bu && !kills) {
+    const db = unitDef(bu);
+    const aTarget = targetOf(s, a.id)!;
+    if (!db.keywords.includes('stiff') && canHit(db, aTarget.armor) && gap(bu, aTarget) <= db.range + 0.01) {
+      ret = damage(bu, aTarget, RETALIATION_FACTOR);
+    }
+  }
   const splash = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b).length : 0;
   return { damage: dmg, kills, retaliation: ret, attackerDies: ret >= a.hp, splash };
 }
 
-function splashTargets(s: OwState, a: OwUnit, target: OwUnit): OwUnit[] {
-  return Object.values(s.units).filter(
+function splashTargets(s: OwState, a: OwUnit, target: Target): Target[] {
+  const d = unitDef(a);
+  return allTargets(s).filter(
     (o) =>
       o.id !== target.id &&
       o.owner !== a.owner &&
-      canHit(unitDef(a), unitDef(o)) &&
-      dist(o.pos, target.pos) - unitDef(o).radius <= SPLASH_RADIUS,
+      canHit(d, o.armor) &&
+      dist(o.pos, target.pos) - o.radius <= SPLASH_RADIUS,
   );
 }
 
-export function attackableTargets(s: OwState, u: OwUnit): OwUnit[] {
+export function attackableTargets(s: OwState, u: OwUnit): Target[] {
   if (!canActOw(s, u) || u.hasAttacked) return [];
   const d = unitDef(u);
-  return Object.values(s.units).filter((o) => o.owner !== u.owner && canHit(d, unitDef(o)) && inRange(u, o));
+  return allTargets(s).filter((o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o));
 }
 
-function kill(s: OwState, u: OwUnit, events: OwEvent[]) {
-  delete s.units[u.id];
-  if (unitDef(u).sovereign && s.status === 'playing') {
-    const winner = s.playerOrder.find((p) => p !== u.owner) ?? null;
-    s.status = 'ended';
-    s.winner = winner;
-    if (winner) events.push({ t: 'gameEnded', winner });
+function removeTarget(s: OwState, id: string, events: OwEvent[]) {
+  const u = s.units[id];
+  if (u) {
+    delete s.units[id];
+    if (unitDef(u).sovereign && s.status === 'playing') {
+      const winner = s.playerOrder.find((p) => p !== u.owner) ?? null;
+      s.status = 'ended';
+      s.winner = winner;
+      if (winner) events.push({ t: 'gameEnded', winner });
+    }
+    return;
   }
+  const b = s.buildings[id];
+  if (b) {
+    delete s.buildings[id];
+    events.push({ t: 'buildingDestroyed', buildingId: id, defId: b.defId, owner: b.owner });
+  }
+}
+
+function hurt(s: OwState, id: string, amount: number) {
+  const u = s.units[id];
+  if (u) u.hp -= amount;
+  const b = s.buildings[id];
+  if (b) b.hp -= amount;
+}
+
+const hpOf = (s: OwState, id: string) => s.units[id]?.hp ?? s.buildings[id]?.hp ?? 0;
+
+/** Is there room for a body of radius r at p (terrain, units, buildings)? */
+function siteClear(s: OwState, p: Vec, r: number, ignoreBuildingId?: string): boolean {
+  if (p.x < r || p.y < r || p.x > s.map.width - r || p.y > s.map.height - r) return false;
+  if (exactClearance(s.map, p) < r) return false;
+  if (Object.values(s.units).some((u) => !unitDef(u).air && dist(u.pos, p) < unitDef(u).radius + r))
+    return false;
+  return Object.values(s.buildings).every(
+    (b) => b.id === ignoreBuildingId || dist(b.pos, p) >= buildingDef(b).radius + r + 4,
+  );
+}
+
+export type BuildPlan = { ok: true; pos: Vec; upgradeId: string | null } | { ok: false; error: string };
+
+/** Validate a build order and resolve where it lands (rift snapping, in-place upgrades). */
+export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): BuildPlan {
+  const u = s.units[unitId];
+  const d = GENERIC_BUILDINGS[defId];
+  if (!d || d.buildTurns === 0) return { ok: false, error: 'unknown building' };
+  if (!u || u.owner !== s.activePlayer || s.status !== 'playing')
+    return { ok: false, error: 'not your unit' };
+  if (!unitDef(u).builder) return { ok: false, error: 'only builders can build' };
+  if (u.hasAttacked) return { ok: false, error: 'this builder already acted this turn' };
+  if ((s.mana[u.owner] ?? 0) < d.cost) return { ok: false, error: `needs ${d.cost} mana` };
+  const reach = (pos: Vec, r: number) => dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
+  if (d.upgradeOf) {
+    const base = Object.values(s.buildings).find(
+      (b) =>
+        b.owner === u.owner &&
+        b.defId === d.upgradeOf &&
+        b.remaining === 0 &&
+        dist(b.pos, at) <= buildingDef(b).radius + 10,
+    );
+    if (!base)
+      return {
+        ok: false,
+        error: `tap one of your finished ${GENERIC_BUILDINGS[d.upgradeOf]?.name ?? d.upgradeOf}s`,
+      };
+    if (d.anchor && Object.values(s.buildings).some((b) => b.owner === u.owner && buildingDef(b).anchor)) {
+      return { ok: false, error: 'you can only have one Rift Anchor' };
+    }
+    if (!reach(base.pos, buildingDef(base).radius)) return { ok: false, error: 'too far from the builder' };
+    return { ok: true, pos: base.pos, upgradeId: base.id };
+  }
+  let pos = roundVec(at);
+  if (d.onRift) {
+    const rift = s.map.rifts.find((r) => dist(r, at) <= RIFT_SNAP);
+    if (!rift) return { ok: false, error: 'must be built on a rift site' };
+    if (Object.values(s.buildings).some((b) => dist(b.pos, rift) < 1))
+      return { ok: false, error: 'that rift is taken' };
+    pos = rift;
+  }
+  if (!reach(pos, d.radius)) return { ok: false, error: 'too far from the builder' };
+  if (!siteClear(s, pos, d.radius)) return { ok: false, error: 'no room there' };
+  return { ok: true, pos, upgradeId: null };
+}
+
+/** Where a freshly trained unit appears: the first clear spot on a ring around the building. */
+export function trainSpot(s: OwState, b: OwBuilding, defId: string): Vec | null {
+  const d = GENERIC_ROSTER[defId];
+  if (!d) return null;
+  const r = buildingDef(b).radius + d.radius + 6;
+  const facing = b.pos.x < s.map.width / 2 ? 0 : Math.PI;
+  for (const ring of [r, r + d.radius * 2 + 6]) {
+    for (let i = 0; i < 18; i++) {
+      // Alternate either side of "towards the enemy" so new troops step forward first.
+      const k = i % 2 === 0 ? i / 2 : -(i + 1) / 2;
+      const a = facing + (k * Math.PI) / 9;
+      const p = roundVec({ x: b.pos.x + ring * Math.cos(a), y: b.pos.y + ring * Math.sin(a) });
+      const okTerrain = d.air || exactClearance(s.map, p) >= d.radius;
+      const inMap =
+        p.x > d.radius && p.y > d.radius && p.x < s.map.width - d.radius && p.y < s.map.height - d.radius;
+      const free =
+        Object.values(s.units).every(
+          (o) => unitDef(o).air !== d.air || dist(o.pos, p) >= unitDef(o).radius + d.radius,
+        ) &&
+        (d.air ||
+          Object.values(s.buildings).every((o) => dist(o.pos, p) >= buildingDef(o).radius + d.radius));
+      if (okTerrain && inMap && free) return p;
+    }
+  }
+  return null;
+}
+
+export function canTrain(s: OwState, buildingId: string, defId: string): string | null {
+  const b = s.buildings[buildingId];
+  if (!b || b.owner !== s.activePlayer || s.status !== 'playing') return 'not your building';
+  const bd = buildingDef(b);
+  if (b.remaining > 0) return 'still under construction';
+  if (!bd.trains.includes(defId)) return `${bd.name} can't train that`;
+  if (b.trainedThisTurn) return 'already trained this turn';
+  const cost = GENERIC_ROSTER[defId]?.cost ?? Infinity;
+  if ((s.mana[b.owner] ?? 0) < cost) return `needs ${cost} mana`;
+  if (!trainSpot(s, b, defId)) return 'no room to place the unit';
+  return null;
+}
+
+/** Totals from a player's finished buildings, read by the match layer to drive Hell. */
+export function economyOf(
+  s: OwState,
+  player: string,
+): { foodBonus: number; manaIncome: number; anchor: boolean } {
+  let foodBonus = 0;
+  let manaIncome = 0;
+  let anchor = false;
+  for (const b of Object.values(s.buildings)) {
+    if (b.owner !== player || b.remaining > 0) continue;
+    const d = buildingDef(b);
+    foodBonus += d.foodBonus;
+    manaIncome += d.manaIncome;
+    anchor ||= d.anchor;
+  }
+  return { foodBonus, manaIncome, anchor };
 }
 
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
@@ -180,14 +439,14 @@ export function applyOwCommand(
     }
     case 'attack': {
       const a = s.units[cmd.unitId];
-      const b = s.units[cmd.targetId];
       if (!a || a.owner !== s.activePlayer) return fail('not your unit');
+      const b = targetOf(s, cmd.targetId);
       if (!b || b.owner === a.owner) return fail('no such enemy');
       if (a.hasAttacked) return fail('already attacked this turn');
       if (!attackableTargets(s, a).some((t) => t.id === b.id)) return fail('target out of range');
-      const p = previewAttack(s, a, b);
+      const p = previewAttack(s, a, b.id)!;
       const splashed = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b) : [];
-      b.hp -= p.damage;
+      hurt(s, b.id, p.damage);
       a.hp -= p.retaliation;
       a.hasAttacked = true;
       const kw = unitDef(a).keywords;
@@ -199,18 +458,51 @@ export function applyOwCommand(
         attackerId: a.id,
         targetId: b.id,
         damage: p.damage,
-        killed: b.hp <= 0,
+        killed: hpOf(s, b.id) <= 0,
         retaliation: p.retaliation,
         attackerKilled: a.hp <= 0,
       });
       for (const o of splashed) {
         const dmg = damage(a, o, SPLASH_FACTOR);
-        o.hp -= dmg;
-        events.push({ t: 'splashed', unitId: o.id, damage: dmg, killed: o.hp <= 0 });
-        if (o.hp <= 0) kill(s, o, events);
+        hurt(s, o.id, dmg);
+        const killed = hpOf(s, o.id) <= 0;
+        events.push({ t: 'splashed', unitId: o.id, damage: dmg, killed });
+        if (killed) removeTarget(s, o.id, events);
       }
-      if (b.hp <= 0) kill(s, b, events);
-      if (a.hp <= 0) kill(s, a, events);
+      if (hpOf(s, b.id) <= 0) removeTarget(s, b.id, events);
+      if (a.hp <= 0) removeTarget(s, a.id, events);
+      break;
+    }
+    case 'build': {
+      const plan = planBuild(s, cmd.unitId, cmd.defId, cmd.pos);
+      if (!plan.ok) return fail(plan.error);
+      const u = s.units[cmd.unitId]!;
+      const d = GENERIC_BUILDINGS[cmd.defId]!;
+      s.mana[u.owner] = (s.mana[u.owner] ?? 0) - d.cost;
+      let b: OwBuilding;
+      if (plan.upgradeId) {
+        b = s.buildings[plan.upgradeId]!;
+        b.defId = d.id;
+        b.remaining = d.buildTurns;
+        b.hp = Math.min(d.hp, b.hp + (d.hp - buildingDef({ defId: d.upgradeOf ?? d.id }).hp));
+      } else {
+        b = addBuilding(s, u.owner, d.id, plan.pos, d.buildTurns);
+      }
+      u.hasAttacked = true;
+      u.movesLeft = 0;
+      events.push({ t: 'buildStarted', buildingId: b.id, defId: d.id, owner: u.owner, cost: d.cost });
+      break;
+    }
+    case 'train': {
+      const why = canTrain(s, cmd.buildingId, cmd.defId);
+      if (why) return fail(why);
+      const b = s.buildings[cmd.buildingId]!;
+      const cost = GENERIC_ROSTER[cmd.defId]!.cost;
+      const spot = trainSpot(s, b, cmd.defId)!;
+      s.mana[b.owner] = (s.mana[b.owner] ?? 0) - cost;
+      b.trainedThisTurn = true;
+      const u = addUnit(s, b.owner, cmd.defId, spot, true);
+      events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost });
       break;
     }
     case 'endTurn': {
@@ -222,13 +514,28 @@ export function applyOwCommand(
       const next = (idx + 1) % s.playerOrder.length;
       s.activePlayer = s.playerOrder[next] ?? s.activePlayer;
       if (next === 0) s.turn++;
+      const pid = s.activePlayer;
+      events.push({ t: 'turnStarted', turn: s.turn, player: pid });
       for (const u of Object.values(s.units)) {
-        if (u.owner !== s.activePlayer) continue;
+        if (u.owner !== pid) continue;
         u.movesLeft = unitDef(u).move;
         u.hasAttacked = false;
         u.movedThisTurn = false;
       }
-      events.push({ t: 'turnStarted', turn: s.turn, player: s.activePlayer });
+      for (const b of Object.values(s.buildings)) {
+        if (b.owner !== pid) continue;
+        b.trainedThisTurn = false;
+        if (b.remaining > 0) {
+          b.remaining--;
+          if (b.remaining === 0)
+            events.push({ t: 'buildingFinished', buildingId: b.id, defId: b.defId, owner: pid });
+        }
+      }
+      const income = economyOf(s, pid).manaIncome;
+      if (income > 0) {
+        s.mana[pid] = (s.mana[pid] ?? 0) + income;
+        events.push({ t: 'income', player: pid, amount: income });
+      }
       break;
     }
     default:
@@ -241,7 +548,7 @@ export function applyOwCommand(
 /** Rough "where can the enemy hit next turn" zones: move + range around each enemy unit. */
 export function threatZones(s: OwState, viewer: string): { pos: Vec; r: number }[] {
   return Object.values(s.units)
-    .filter((u) => u.owner !== viewer)
+    .filter((u) => u.owner !== viewer && unitDef(u).attack > 0)
     .map((u) => {
       const d = unitDef(u);
       return { pos: u.pos, r: d.move + d.range + d.radius };

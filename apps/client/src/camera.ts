@@ -40,6 +40,12 @@ export class Camera {
     return { x: this.world.position.x, y: this.world.position.y, scale: this.world.scale.x };
   }
 
+  /** Restore a saved view (e.g. when switching between Overworld and Hell). */
+  restore(st: CameraState): void {
+    this.world.scale.set(st.scale);
+    this.world.position.set(st.x, st.y);
+  }
+
   /** Centre the given world-space box on screen. */
   fit(width: number, height: number, screenW: number, screenH: number, margin = 40): void {
     const scale = clampScale(Math.min((screenW - margin * 2) / width, (screenH - margin * 2) / height));

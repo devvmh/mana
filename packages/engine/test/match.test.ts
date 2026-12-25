@@ -1,0 +1,233 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyMatchCommand,
+  applyOwCommand,
+  economyOf,
+  GENERIC_BUILDINGS,
+  type MatchCommand,
+  type MatchState,
+  newMatch,
+  newMatchOverworld,
+  type OwCommand,
+  type OwState,
+  planBuild,
+  spawnHexes,
+  unitCap,
+} from '../src/index.ts';
+
+function ow(s: OwState, ...cmds: OwCommand[]): OwState {
+  let state = s;
+  for (const cmd of cmds) {
+    const r = applyOwCommand(state, cmd);
+    if (!r.ok) throw new Error(`${cmd.type}: ${r.error}`);
+    state = r.state;
+  }
+  return state;
+}
+
+function m(s: MatchState, ...cmds: MatchCommand[]) {
+  let state = s;
+  for (const cmd of cmds) {
+    const r = applyMatchCommand(state, cmd);
+    if (!r.ok) throw new Error(`${cmd.type}: ${r.error}`);
+    state = r.state;
+  }
+  return state;
+}
+
+const mine = (s: OwState, defId: string, owner = 'p1') =>
+  Object.values(s.units).find((u) => u.owner === owner && u.defId === defId)!;
+const hall = (s: OwState, owner = 'p1') =>
+  Object.values(s.buildings).find((b) => b.owner === owner && b.defId === 'hall')!;
+
+/** End both players' turns n times. */
+const rounds = (s: OwState, n: number) => {
+  let st = s;
+  for (let i = 0; i < n * 2; i++) st = ow(st, { type: 'endTurn' });
+  return st;
+};
+
+describe('overworld economy', () => {
+  it('starts each side with a hall, a builder and mana', () => {
+    const s = newMatchOverworld({ seed: 'eco' });
+    expect(hall(s)).toBeDefined();
+    expect(hall(s, 'p2')).toBeDefined();
+    expect(mine(s, 'builder')).toBeDefined();
+    expect(s.mana.p1).toBe(10);
+  });
+
+  it('trains a unit next to a building, once per turn, for mana', () => {
+    let s = newMatchOverworld({ seed: 'eco' });
+    const h = hall(s);
+    s = ow(s, { type: 'train', buildingId: h.id, defId: 'footman' });
+    expect(s.mana.p1).toBe(5);
+    const fresh = Object.values(s.units).filter((u) => u.owner === 'p1' && u.defId === 'footman');
+    expect(fresh).toHaveLength(3);
+    expect(applyOwCommand(s, { type: 'train', buildingId: h.id, defId: 'archer' }).ok).toBe(false);
+    expect(applyOwCommand(s, { type: 'train', buildingId: h.id, defId: 'gryphon' }).ok).toBe(false);
+  });
+
+  it('builders raise buildings that finish over owner turns', () => {
+    let s = newMatchOverworld({ seed: 'eco' });
+    const b = mine(s, 'builder');
+    const site = { x: b.pos.x + 30, y: b.pos.y - 60 };
+    expect(planBuild(s, b.id, 'barracks', site).ok).toBe(true);
+    expect(planBuild(s, b.id, 'barracks', { x: b.pos.x + 400, y: b.pos.y }).ok).toBe(false);
+    s = ow(s, { type: 'build', unitId: b.id, defId: 'barracks', pos: site });
+    expect(s.mana.p1).toBe(10 - GENERIC_BUILDINGS.barracks!.cost);
+    const barracks = Object.values(s.buildings).find((x) => x.defId === 'barracks')!;
+    expect(barracks.remaining).toBe(2);
+    expect(applyOwCommand(s, { type: 'train', buildingId: barracks.id, defId: 'rider' }).ok).toBe(false);
+    s = rounds(s, 2);
+    expect(s.buildings[barracks.id]!.remaining).toBe(0);
+  });
+
+  it('rift stones must sit on rifts and pay mana each turn; anchors upgrade them', () => {
+    let s = newMatchOverworld({ seed: 'eco' });
+    const b = mine(s, 'builder');
+    const rift = s.map.rifts[1]!;
+    s.units[b.id]!.pos = { x: rift.x - 60, y: rift.y };
+    expect(planBuild(s, b.id, 'riftStone', { x: rift.x - 200, y: rift.y }).ok).toBe(false);
+    s = ow(s, { type: 'build', unitId: b.id, defId: 'riftStone', pos: { x: rift.x + 10, y: rift.y } });
+    const stone = Object.values(s.buildings).find((x) => x.defId === 'riftStone')!;
+    expect(stone.pos).toEqual(rift);
+    s = rounds(s, 2);
+    expect(economyOf(s, 'p1').manaIncome).toBe(2);
+    const before = s.mana.p1!;
+    s = rounds(s, 1);
+    expect(s.mana.p1).toBe(before + 2);
+    s.mana.p1 = 50;
+    s = ow(s, { type: 'build', unitId: b.id, defId: 'riftAnchor', pos: rift });
+    expect(s.buildings[stone.id]!.defId).toBe('riftAnchor');
+    expect(economyOf(s, 'p1').anchor).toBe(false);
+    s = rounds(s, 3);
+    expect(economyOf(s, 'p1').anchor).toBe(true);
+  });
+
+  it('units can attack and destroy buildings', () => {
+    let s = newMatchOverworld({ seed: 'eco' });
+    const cat = mine(s, 'archer');
+    const target = hall(s, 'p2');
+    s.units[cat.id]!.pos = { x: target.pos.x - 34 - 11 - 100, y: target.pos.y };
+    s.buildings[target.id]!.hp = 1;
+    s = ow(s, { type: 'attack', unitId: cat.id, targetId: target.id });
+    expect(s.buildings[target.id]).toBeUndefined();
+  });
+});
+
+describe('match', () => {
+  it('runs income → Overworld → Hell for each player, with A D B D demon phases', () => {
+    let s = newMatch({ seed: 'match' });
+    expect(s.phase).toBe('overworld');
+    expect(s.hell.tuning.demonPhasesPerTurn).toBe(1);
+    expect(
+      applyMatchCommand(s, {
+        type: 'hell',
+        cmd: { type: 'spawn', kind: 'delver', hex: spawnHexes(s.hell)[0]! },
+      }).ok,
+    ).toBe(false);
+    s = m(s, { type: 'enterHell' });
+    s = m(s, { type: 'hell', cmd: { type: 'spawn', kind: 'delver', hex: spawnHexes(s.hell)[0]! } });
+    expect(applyMatchCommand(s, { type: 'ow', cmd: { type: 'endTurn' } as never }).ok).toBe(false);
+    const r = applyMatchCommand(s, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.hellEvents.filter((e) => e.t === 'demonPhase')).toHaveLength(1);
+    s = r.state;
+    expect(s.ow.activePlayer).toBe('p2');
+    expect(s.hell.activePlayer).toBe('p2');
+    expect(s.phase).toBe('overworld');
+  });
+
+  it('banks Hell harvest into the Overworld treasury', () => {
+    let s = newMatch({ seed: 'bank' });
+    // A shallow well, far from the lairs, so no demon interferes.
+    const well = Object.values(s.hell.map.wells).sort((a, b) => a.yield - b.yield)[0]!;
+    s.hell.units.x = {
+      id: 'x',
+      owner: 'p2',
+      kind: 'delver',
+      hex: well.hex,
+      hp: 2,
+      movesLeft: 0,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    };
+    const before = s.ow.mana.p2!;
+    s = m(s, { type: 'endTurn' });
+    expect(s.ow.mana.p2).toBe(before + well.yield);
+    expect(s.earned.p2).toBe(well.yield);
+  });
+
+  it('a finished Rift Anchor opens a second gate; Granaries add Food', () => {
+    let s = newMatch({ seed: 'anchor' });
+    const rift = s.ow.map.rifts[1]!;
+    s.ow.buildings.ra = {
+      id: 'ra',
+      owner: 'p1',
+      defId: 'riftAnchor',
+      pos: rift,
+      hp: 22,
+      remaining: 1,
+      trainedThisTurn: false,
+    };
+    s.ow.buildings.gr = {
+      id: 'gr',
+      owner: 'p1',
+      defId: 'granary',
+      pos: { x: 300, y: 1100 },
+      hp: 15,
+      remaining: 0,
+      trainedThisTurn: false,
+    };
+    expect(unitCap(s.hell, 'p1')).toBe(5);
+    s = m(s, { type: 'endTurn' }, { type: 'endTurn' });
+    expect(s.hell.gates.filter((g) => g.owner === 'p1')).toHaveLength(2);
+    expect(unitCap(s.hell, 'p1')).toBe(10);
+    expect(s.hell.players.p1!.foodBonus).toBe(2);
+    // Destroy the anchor: the gate closes.
+    delete s.ow.buildings.ra;
+    s = m(s, { type: 'endTurn' });
+    expect(s.hell.gates.filter((g) => g.owner === 'p1')).toHaveLength(1);
+  });
+
+  it('wardens can strike enemy units in Hell', () => {
+    let s = newMatch({ seed: 'pvp' });
+    s.hell.units.w = {
+      id: 'w',
+      owner: 'p1',
+      kind: 'warden',
+      hex: { q: 0, r: 4 },
+      hp: 4,
+      movesLeft: 2,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    };
+    s.hell.units.e = {
+      id: 'e',
+      owner: 'p2',
+      kind: 'delver',
+      hex: { q: 1, r: 4 },
+      hp: 2,
+      movesLeft: 1,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    };
+    s = m(s, { type: 'enterHell' }, { type: 'hell', cmd: { type: 'attack', unitId: 'w', targetId: 'e' } });
+    expect(s.hell.units.e).toBeUndefined();
+    expect(s.hell.players.p1!.stats.unitsKilled).toBe(1);
+  });
+
+  it('killing the Sovereign ends the match', () => {
+    let s = newMatch({ seed: 'end' });
+    const sov = Object.values(s.ow.units).find((u) => u.owner === 'p2' && u.defId === 'sovereign')!;
+    const archer = Object.values(s.ow.units).find((u) => u.owner === 'p1' && u.defId === 'archer')!;
+    s.ow.units[archer.id]!.pos = { x: sov.pos.x - 150, y: sov.pos.y + 150 };
+    s.ow.units[sov.id]!.hp = 1;
+    s = m(s, { type: 'ow', cmd: { type: 'attack', unitId: archer.id, targetId: sov.id } });
+    expect(s.status).toBe('ended');
+    expect(s.winner).toBe('p1');
+  });
+});

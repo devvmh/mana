@@ -4,7 +4,11 @@ import {
   type OwUnit,
   type PathResult,
   type Vec,
+  buildingDef,
+  GENERIC_BUILDINGS,
+  type OwBuilding,
   previewAttack,
+  targetOf,
   threatZones,
   unitDef,
 } from '@mana/engine';
@@ -31,6 +35,9 @@ const C = {
 
 export type OwRenderUi = {
   selectedId: string | null;
+  selectedBuildingId: string | null;
+  /** Placing a building: its def and whether the hovered spot is legal (and where it would snap). */
+  ghost: { defId: string; pos: Vec; ok: boolean } | null;
   outline: [Vec, Vec][];
   attackable: string[];
   hoverPath: PathResult | null;
@@ -109,22 +116,73 @@ export class OwRenderer {
     }
 
     this.drawFx(s, ui);
+    for (const r of s.map.rifts) this.drawRift(r);
+    for (const b of Object.values(s.buildings)) this.drawBuilding(s, b, ui);
+    if (ui.ghost) {
+      const d = GENERIC_BUILDINGS[ui.ghost.defId];
+      if (d) {
+        this.overlay
+          .circle(ui.ghost.pos.x, ui.ghost.pos.y, d.radius)
+          .fill({ color: ui.ghost.ok ? C.good : C.bad, alpha: 0.3 })
+          .stroke({ width: 2, color: ui.ghost.ok ? C.good : C.bad });
+      }
+    }
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
       this.drawUnit(s, u, ui);
     }
     if (sel && ui.hoverTargetId && ui.attackable.includes(ui.hoverTargetId)) {
-      const target = s.units[ui.hoverTargetId];
-      if (target) {
-        const p = previewAttack(s, sel, target);
+      const target = targetOf(s, ui.hoverTargetId);
+      const p = previewAttack(s, sel, ui.hoverTargetId);
+      if (target && p) {
         const t = label(
           `−${p.damage}${p.kills ? ' ✝' : ''}${p.splash ? ` +${p.splash} splash` : ''}${p.retaliation ? `   ↩ −${p.retaliation}${p.attackerDies ? ' ✝' : ''}` : ''}`,
           14,
           p.attackerDies ? C.bad : 0xffffff,
         );
-        t.position.set(target.pos.x, target.pos.y - unitDef(target).radius - 22);
+        t.position.set(target.pos.x, target.pos.y - target.radius - 22);
         this.texts.addChild(t);
       }
     }
+  }
+
+  private drawRift(p: Vec) {
+    const g = this.overlay;
+    g.circle(p.x, p.y, 22)
+      .fill({ color: 0x8a3cff, alpha: 0.18 })
+      .stroke({ width: 2, color: 0xc070ff, alpha: 0.8 });
+    for (let i = 0; i < 3; i++) {
+      const a = (i * Math.PI * 2) / 3;
+      g.moveTo(p.x + 6 * Math.cos(a), p.y + 6 * Math.sin(a))
+        .arc(p.x, p.y, 14, a, a + 1.6)
+        .stroke({ width: 2, color: 0xd9a0ff, alpha: 0.8 });
+    }
+  }
+
+  private drawBuilding(s: OwState, b: OwBuilding, ui: OwRenderUi) {
+    const g = this.bodies;
+    const d = buildingDef(b);
+    const color = PLAYER_COLORS[b.owner] ?? 0xffffff;
+    const r = d.radius;
+    const { x, y } = b.pos;
+    const building = b.remaining > 0;
+    if (b.id === ui.selectedBuildingId) g.circle(x, y, r + 6).stroke({ width: 3, color: 0xffffff });
+    if (ui.attackable.includes(b.id)) g.circle(x, y, r + 6).stroke({ width: 3, color: C.bad });
+    g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3)
+      .fill({ color: building ? 0x2a2a2a : 0x3a3530, alpha: building ? 0.6 : 1 })
+      .stroke({ width: 4, color, alpha: building ? 0.5 : 1 });
+    if (d.anchor && !building) g.circle(x, y, r + 10).stroke({ width: 2, color: 0xff5a2a, alpha: 0.7 });
+    const t = label(
+      building ? `${d.glyph} ${b.remaining}` : d.glyph,
+      Math.max(12, r * 0.7),
+      building ? 0xaaaaaa : color,
+    );
+    t.position.set(x, y);
+    this.texts.addChild(t);
+    const w = r * 2;
+    g.rect(x - r, y - r - 9, w, 4).fill({ color: 0x000000, alpha: 0.6 });
+    g.rect(x - r, y - r - 9, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
+      color: b.hp / d.hp > 0.5 ? C.good : C.bad,
+    });
   }
 
   private dashedCircle(c: Vec, r: number, color: number, alpha = 0.8) {

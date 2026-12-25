@@ -1,14 +1,20 @@
 import {
   applyOwCommand,
   attackableTargets,
+  buildingDef,
+  canTrain,
   type CostField,
   dist,
+  GENERIC_BUILDINGS,
+  GENERIC_ROSTER,
   newSkirmish,
+  type OwApplyResult,
   type OwCommand,
   type OwEvent,
   type OwState,
   type OwUnit,
   type PathResult,
+  planBuild,
   planMove,
   reachOutline,
   unitCostField,
@@ -27,11 +33,23 @@ const KEYWORD_TEXT: Record<string, string> = {
   splash: 'Splash: half damage to enemies near the target',
 };
 
-/** Hot-seat Overworld skirmish: selection, move/attack input, previews, hand-off screen and HUD. */
+/** In a match the Overworld is one half of the turn: the match owns state and the end-of-phase step. */
+export type OwHost = {
+  state: OwState;
+  apply: (cmd: OwCommand) => OwApplyResult;
+  /** Label for the end button ("To Hell →"). */
+  endLabel: string;
+  onChanged: (cmd: OwCommand, events: OwEvent[]) => void;
+};
+
+/** Overworld input and HUD: selection, move/attack, build and train, previews and log. */
 export class OwController {
   state: OwState;
   private readonly renderer: OwRenderer;
+  private readonly host: OwHost | null;
   private selectedId: string | null = null;
+  private selectedBuildingId: string | null = null;
+  private placing: string | null = null;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
@@ -42,16 +60,17 @@ export class OwController {
   private movedFrom: Record<string, Vec> = {};
   private log: string[] = [];
 
-  constructor(seed: string, renderer: OwRenderer) {
+  constructor(seed: string, renderer: OwRenderer, host: OwHost | null = null) {
     this.renderer = renderer;
-    this.state = newSkirmish({ seed });
+    this.host = host;
+    this.state = host ? host.state : newSkirmish({ seed });
     this.bindHud();
     this.update();
   }
 
   newGame(seed: string) {
     this.state = newSkirmish({ seed });
-    this.selectedId = null;
+    this.clearSelection();
     this.lastEvents = [];
     this.log = [];
     $('ow-gameover').hidden = true;
@@ -59,23 +78,43 @@ export class OwController {
     this.update();
   }
 
+  /** Match mode: take a fresh state from the host (after Hell or the other player acted). */
+  sync(state: OwState, events: OwEvent[] = []) {
+    const before = this.state;
+    this.state = state;
+    if (events.length) {
+      this.lastEvents = events;
+      this.logEvents(events, before);
+    }
+    if (events.some((e) => e.t === 'turnStarted')) this.clearSelection();
+    this.update();
+  }
+
+  private clearSelection() {
+    this.selectedId = null;
+    this.selectedBuildingId = null;
+    this.placing = null;
+    this.pendingTouch = null;
+    this.hoverPath = null;
+  }
+
   dispatch(cmd: OwCommand): DispatchResult {
     const before = this.state;
-    const r = applyOwCommand(before, cmd);
+    const r = this.host ? this.host.apply(cmd) : applyOwCommand(before, cmd);
     if (!r.ok) {
       toast(r.error);
       return r;
     }
     this.state = r.state;
     this.lastEvents = r.events;
-    this.movedFrom = Object.fromEntries(Object.values(before.units).map((u) => [u.id, u.pos]));
-    for (const e of r.events) {
-      const line = this.describe(e, before);
-      if (line) this.log.unshift(line);
-    }
-    this.log = this.log.slice(0, 60);
+    this.movedFrom = Object.fromEntries([
+      ...Object.values(before.units).map((u) => [u.id, u.pos] as const),
+      ...Object.values(before.buildings).map((b) => [b.id, b.pos] as const),
+    ]);
+    this.logEvents(r.events, before);
     this.hoverPath = null;
     this.pendingTouch = null;
+    this.placing = null;
     const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
     if (
       cmd.type === 'endTurn' ||
@@ -84,30 +123,53 @@ export class OwController {
     ) {
       this.selectedId = null;
     }
+    if (cmd.type === 'endTurn') this.selectedBuildingId = null;
     this.update();
-    if (this.state.status === 'ended') this.showGameOver();
+    if (this.host) this.host.onChanged(cmd, r.events);
+    else if (this.state.status === 'ended') this.showGameOver();
     else if (cmd.type === 'endTurn') this.showHandoff();
     return { ok: true };
   }
 
+  private logEvents(events: OwEvent[], before: OwState) {
+    for (const e of events) {
+      const line = this.describe(e, before);
+      if (line) this.log.unshift(line);
+    }
+    this.log = this.log.slice(0, 80);
+  }
+
   private describe(e: OwEvent, before: OwState): string | null {
+    const who = (p: string) => PLAYER_NAMES[p] ?? p;
     const name = (id: string) => {
-      const u = before.units[id];
-      return u ? `${PLAYER_NAMES[u.owner] ?? u.owner} ${unitDef(u).name}` : 'unit';
+      const u = before.units[id] ?? this.state.units[id];
+      if (u) return `${who(u.owner)} ${unitDef(u).name}`;
+      const b = before.buildings[id] ?? this.state.buildings[id];
+      return b ? `${who(b.owner)} ${buildingDef(b).name}` : 'unit';
     };
     switch (e.t) {
       case 'attacked':
-        return `${name(e.attackerId)} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">killing it</b>' : ''}${
+        return `${name(e.attackerId)} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}${
           e.retaliation
             ? `; takes ${e.retaliation} back${e.attackerKilled ? ' and <b class="red">dies</b>' : ''}`
             : ''
         }.`;
       case 'splashed':
-        return `Splash hits ${name(e.unitId)} for ${e.damage}${e.killed ? ', <b class="red">killing it</b>' : ''}.`;
+        return `Splash hits ${name(e.unitId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}.`;
+      case 'buildStarted':
+        return `${who(e.owner)} starts a ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
+      case 'buildingFinished':
+        return `${who(e.owner)}'s ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} is finished.`;
+      case 'buildingDestroyed':
+        return `<b class="red">${who(e.owner)}'s ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
+      case 'trained':
+        return `${name(e.unitId)} trained (−${e.cost} mana).`;
+      case 'income':
+        return `${who(e.player)} gets <b class="gold">+${e.amount}</b> mana from rifts.`;
       case 'turnStarted':
-        return `<b>Turn ${e.turn}: ${PLAYER_NAMES[e.player] ?? e.player}</b>`;
+        return `<b>Turn ${e.turn}: ${who(e.player)}</b>`;
       case 'gameEnded':
-        return `<b class="gold">${PLAYER_NAMES[e.winner] ?? e.winner} wins!</b>`;
+        return `<b class="gold">${who(e.winner)} wins!</b>`;
       default:
         return null;
     }
@@ -121,24 +183,45 @@ export class OwController {
     )[0];
   }
 
+  buildingAt(p: Vec) {
+    return Object.values(this.state.buildings).find((b) => dist(b.pos, p) <= buildingDef(b).radius + 2);
+  }
+
   tap(p: Vec, pointerType: string) {
     const s = this.state;
     if (s.status !== 'playing') return;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
+    if (sel && this.placing) {
+      const plan = planBuild(s, sel.id, this.placing, p);
+      if (plan.ok) this.dispatch({ type: 'build', unitId: sel.id, defId: this.placing, pos: p });
+      else toast(plan.error);
+      return;
+    }
     const hit = this.unitAt(p);
-    if (sel && hit && hit.owner !== sel.owner) {
-      if (attackableTargets(s, sel).some((t) => t.id === hit.id))
-        this.dispatch({ type: 'attack', unitId: sel.id, targetId: hit.id });
+    const hitB = hit ? undefined : this.buildingAt(p);
+    const enemy =
+      (hit && hit.owner !== s.activePlayer ? hit.id : null) ??
+      (hitB && hitB.owner !== s.activePlayer ? hitB.id : null);
+    if (sel && enemy) {
+      if (attackableTargets(s, sel).some((t) => t.id === enemy))
+        this.dispatch({ type: 'attack', unitId: sel.id, targetId: enemy });
       else toast(sel.hasAttacked ? 'Already attacked this turn.' : 'Out of range.');
       return;
     }
     if (hit && hit.owner === s.activePlayer) {
       this.selectedId = hit.id === this.selectedId ? null : hit.id;
+      this.selectedBuildingId = null;
       this.pendingTouch = null;
       this.update();
       return;
     }
-    if (sel && !hit) {
+    if (hitB && hitB.owner === s.activePlayer) {
+      this.selectedBuildingId = hitB.id === this.selectedBuildingId ? null : hitB.id;
+      this.selectedId = null;
+      this.update();
+      return;
+    }
+    if (sel && !hit && !hitB) {
       const plan = planMove(s, sel, p, this.fieldFor(sel)?.field);
       if (plan) {
         if (pointerType === 'touch' && (!this.pendingTouch || dist(this.pendingTouch, p) > 20)) {
@@ -154,7 +237,7 @@ export class OwController {
         return;
       }
     }
-    this.selectedId = null;
+    this.clearSelection();
     this.update();
   }
 
@@ -163,9 +246,18 @@ export class OwController {
     this.hoverPoint = p;
     const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
     const hit = p ? this.unitAt(p) : undefined;
-    this.hoverTargetId = hit && sel && hit.owner !== sel.owner ? hit.id : null;
+    const hitB = p && !hit ? this.buildingAt(p) : undefined;
+    const enemyId =
+      hit && sel && hit.owner !== sel.owner
+        ? hit.id
+        : hitB && sel && hitB.owner !== sel.owner
+          ? hitB.id
+          : null;
+    this.hoverTargetId = enemyId;
     this.hoverPath =
-      sel && p && !hit && sel.movesLeft > 0 ? planMove(this.state, sel, p, this.fieldFor(sel)?.field) : null;
+      sel && p && !hit && !hitB && !this.placing && sel.movesLeft > 0
+        ? planMove(this.state, sel, p, this.fieldFor(sel)?.field)
+        : null;
     this.update();
   }
 
@@ -183,6 +275,17 @@ export class OwController {
     this.update();
   }
 
+  startPlacing(defId: string) {
+    const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
+    if (!sel || !unitDef(sel).builder) return;
+    this.placing = this.placing === defId ? null : defId;
+    this.update();
+  }
+
+  train(defId: string) {
+    if (this.selectedBuildingId) this.dispatch({ type: 'train', buildingId: this.selectedBuildingId, defId });
+  }
+
   selectNext() {
     const s = this.state;
     const ready = Object.values(s.units).filter(
@@ -191,22 +294,31 @@ export class OwController {
     if (ready.length === 0) return;
     const i = ready.findIndex((u) => u.id === this.selectedId);
     this.selectedId = ready[(i + 1) % ready.length]?.id ?? null;
+    this.selectedBuildingId = null;
+    this.placing = null;
     this.update();
   }
 
   cancel() {
-    this.selectedId = null;
-    this.pendingTouch = null;
-    this.hoverPath = null;
+    if (this.placing) this.placing = null;
+    else this.clearSelection();
     this.update();
+  }
+
+  private ghost(sel: OwUnit | undefined) {
+    if (!sel || !this.placing || !this.hoverPoint) return null;
+    const plan = planBuild(this.state, sel.id, this.placing, this.hoverPoint);
+    return { defId: this.placing, pos: plan.ok ? plan.pos : this.hoverPoint, ok: plan.ok };
   }
 
   update() {
     const s = this.state;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
-    const f = sel ? this.fieldFor(sel) : null;
+    const f = sel && !this.placing ? this.fieldFor(sel) : null;
     this.renderer.render(s, {
       selectedId: this.selectedId,
+      selectedBuildingId: this.selectedBuildingId,
+      ghost: this.ghost(sel),
       outline: f?.outline ?? [],
       attackable: sel ? attackableTargets(s, sel).map((u) => u.id) : [],
       hoverPath: this.hoverPath,
@@ -221,24 +333,59 @@ export class OwController {
 
   private renderHud(sel: OwUnit | undefined) {
     const s = this.state;
-    const player = PLAYER_NAMES[s.activePlayer] ?? s.activePlayer;
+    const me = s.activePlayer;
+    const player = PLAYER_NAMES[me] ?? me;
     $('ow-turn').textContent = String(s.turn);
     const who = $('ow-player');
     who.textContent = player;
-    who.dataset.player = s.activePlayer;
+    who.dataset.player = me;
+    $('ow-mana').textContent = String(s.mana[me] ?? 0);
     const count = (p: string) => Object.values(s.units).filter((u) => u.owner === p).length;
     $('ow-armies').textContent = s.playerOrder.map((p) => `${PLAYER_NAMES[p] ?? p} ${count(p)}`).join(' · ');
     $<HTMLButtonElement>('ow-threats').setAttribute('aria-pressed', String(this.showThreats));
-    $<HTMLButtonElement>('ow-end').disabled = s.status !== 'playing';
+    const end = $<HTMLButtonElement>('ow-end');
+    end.disabled = s.status !== 'playing';
+    end.textContent = this.host?.endLabel ?? 'End turn';
     const info = $('ow-selection');
+    const actions = $('ow-actions');
+    const b = this.selectedBuildingId ? s.buildings[this.selectedBuildingId] : undefined;
+    const mana = s.mana[me] ?? 0;
+    let buttons = '';
     if (sel) {
       const d = unitDef(sel);
       const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
-        sel.hasAttacked ? ' · <span class="muted">attacked</span>' : ''
-      }<br><span class="muted">${d.blurb}${kws ? ` ${kws}.` : ''}</span>`;
+        sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
+      }<br><span class="muted">${this.placing ? `Placing ${GENERIC_BUILDINGS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      if (d.builder && this.host) {
+        buttons = Object.values(GENERIC_BUILDINGS)
+          .filter((bd) => bd.buildTurns > 0)
+          .map(
+            (bd) =>
+              `<button type="button" data-build="${bd.id}" aria-pressed="${this.placing === bd.id}" ${mana < bd.cost || sel.hasAttacked ? 'disabled' : ''} title="${bd.blurb}">${bd.name} <span class="cost">${bd.cost}</span></button>`,
+          )
+          .join('');
+      }
+    } else if (b) {
+      const d = buildingDef(b);
+      info.innerHTML = `<b>${d.name}</b> · HP ${b.hp}/${d.hp}${b.remaining > 0 ? ` · <span class="gold">finished in ${b.remaining} turn${b.remaining === 1 ? '' : 's'}</span>` : ''}${
+        b.trainedThisTurn ? ' · <span class="muted">trained this turn</span>' : ''
+      }<br><span class="muted">${d.blurb}</span>`;
+      buttons = d.trains
+        .map((id) => {
+          const u = GENERIC_ROSTER[id]!;
+          const why = canTrain(s, b.id, id);
+          return `<button type="button" data-train="${id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
+        })
+        .join('');
     } else {
-      info.textContent = `${player}: tap one of your units. Blue outline = how far it can go, dashed gold ring = attack range.`;
+      info.textContent = this.host
+        ? `${player}: move and fight, build with your Builder, train at buildings. Then go to Hell to gather mana.`
+        : `${player}: tap one of your units. Blue outline = how far it can go, dashed gold ring = attack range.`;
+    }
+    if (actions.dataset.html !== buttons) {
+      actions.innerHTML = buttons;
+      actions.dataset.html = buttons;
     }
     $('ow-log').innerHTML = this.log.map((l) => `<li>${l}</li>`).join('');
   }
@@ -260,12 +407,20 @@ export class OwController {
     $('ow-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
     $('ow-threats').addEventListener('click', () => this.toggleThreats());
     $('ow-next').addEventListener('click', () => this.selectNext());
-    $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));
-    $('ow-again').addEventListener('click', () => this.newGame(`${this.state.seed}+`));
+    $('ow-actions').addEventListener('click', (e) => {
+      const btn = (e.target as HTMLElement).closest('button');
+      if (!btn) return;
+      if (btn.dataset.build) this.startPlacing(btn.dataset.build);
+      if (btn.dataset.train) this.train(btn.dataset.train);
+    });
+    if (!this.host) {
+      $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));
+      $('ow-again').addEventListener('click', () => this.newGame(`${this.state.seed}+`));
+    }
     window.addEventListener('keydown', (e) => {
       if (document.body.dataset.mode !== 'skirmish') return;
       if (!$('ow-handoff').hidden) {
-        if (e.key === 'Enter' || e.key === ' ') $('ow-handoff').hidden = true;
+        if (e.key === 'Enter' || e.key === ' ') $('ow-handoff-go').click();
         return;
       }
       if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });

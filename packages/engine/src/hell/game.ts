@@ -1,4 +1,4 @@
-import { hexDistance, hexEquals, hexKey, hexNeighbors } from '../hex.ts';
+import { type Hex, hexDistance, hexEquals, hexKey, hexNeighbors } from '../hex.ts';
 import { seedRng } from '../rng.ts';
 import { combatHeat, newId, runDemonPhase } from './demons.ts';
 import { generateHellMap } from './map.ts';
@@ -33,6 +33,7 @@ const emptyStats = (): HellPlayer['stats'] => ({
   husksCleared: 0,
   overruns: 0,
   spawned: 0,
+  unitsKilled: 0,
 });
 
 export function newHellGame(opts: NewHellGameOptions): HellState {
@@ -55,7 +56,10 @@ export function newHellGame(opts: NewHellGameOptions): HellState {
     playerOrder,
     activePlayer: playerOrder[0] ?? 'p1',
     players: Object.fromEntries(
-      playerOrder.map((id) => [id, { id, food: tuning.food.ration, mana: 0, stats: emptyStats() }]),
+      playerOrder.map((id) => [
+        id,
+        { id, food: tuning.food.ration, mana: 0, foodBonus: 0, stats: emptyStats() },
+      ]),
     ),
     units: {},
     husks: {},
@@ -124,7 +128,8 @@ function startTurn(s: HellState, events: HellEvent[]) {
     else delete s.sin[k];
   }
 
-  p.food = Math.min(s.tuning.food.ration * s.tuning.food.carryMultiplier, p.food + s.tuning.food.ration);
+  const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
+  p.food = Math.min(ration * s.tuning.food.carryMultiplier, p.food + ration);
   for (const u of Object.values(s.units)) {
     if (u.owner !== pid) continue;
     u.movesLeft = s.tuning.units[u.kind].move;
@@ -151,6 +156,17 @@ function endTurn(s: HellState, events: HellEvent[]) {
 }
 
 const fail = (error: string): ApplyResult => ({ ok: false, error });
+
+/** Open an extra Hellgate for a player (a Rift Anchor). No-op if they already have a gate there. */
+export function addGate(s: HellState, owner: string, at: Hex): void {
+  if (s.gates.some((g) => hexEquals(g.hex, at))) return;
+  s.gates.push({ id: newId(s, 'g'), owner, hex: at, seal: s.tuning.gate.seal, reopenTurn: null });
+}
+
+/** Close a player's gate at a hex (its Rift Anchor was destroyed). Units already in Hell stay. */
+export function removeGate(s: HellState, owner: string, at: Hex): void {
+  s.gates = s.gates.filter((g) => !(g.owner === owner && hexEquals(g.hex, at)));
+}
 
 /** Deep copy. HellState is plain JSON by design (no classes, Maps or undefined values). */
 export const cloneHellState = (s: HellState): HellState => JSON.parse(JSON.stringify(s)) as HellState;
@@ -218,7 +234,10 @@ export function applyHellCommand(
       combatHeat(s, target.hex);
       const killed = target.hp <= 0;
       if (killed) {
-        if (s.larvae[target.id]) {
+        if (s.units[target.id]) {
+          delete s.units[target.id];
+          p.stats.unitsKilled++;
+        } else if (s.larvae[target.id]) {
           delete s.larvae[target.id];
           p.stats.larvaeKilled++;
         } else {

@@ -1,0 +1,74 @@
+import { expect, type Page, test } from '@playwright/test';
+
+type Vec = { x: number; y: number };
+type Hex = { q: number; r: number };
+type Match = {
+  phase: 'overworld' | 'hell';
+  ow: {
+    activePlayer: string;
+    mana: Record<string, number>;
+    units: Record<string, { id: string; owner: string; defId: string; pos: Vec }>;
+    buildings: Record<string, { id: string; owner: string; defId: string; pos: Vec; remaining: number }>;
+  };
+  hell: {
+    activePlayer: string;
+    units: Record<string, { owner: string }>;
+    gates: { owner: string; hex: Hex }[];
+  };
+};
+
+async function open(page: Page, seed = 'e2e-match') {
+  await page.goto(`./?mode=match&seed=${seed}`);
+  await page.evaluate(() => window.__mana!.ready);
+}
+const state = (page: Page) => page.evaluate(() => window.__mana!.state() as Match);
+const toScreen = (page: Page, p: Vec) => page.evaluate((v) => window.__mana!.worldToScreen(v), p);
+
+test('a full turn: build in the Overworld, spawn in Hell, hand over to Red', async ({ page }) => {
+  await open(page);
+  await expect(page.locator('#phase-name')).toHaveText('Overworld');
+  let s = await state(page);
+  const builder = Object.values(s.ow.units).find((u) => u.owner === 'p1' && u.defId === 'builder')!;
+
+  // Build a Barracks by clicking: select the builder, pick the building, click a spot nearby.
+  const b = await toScreen(page, builder.pos);
+  await page.mouse.click(b.x, b.y);
+  await page.locator('[data-build="barracks"]').click();
+  const site = await toScreen(page, { x: builder.pos.x + 20, y: builder.pos.y - 70 });
+  await page.mouse.click(site.x, site.y);
+  s = await state(page);
+  expect(Object.values(s.ow.buildings).some((x) => x.owner === 'p1' && x.defId === 'barracks')).toBe(true);
+  expect(s.ow.mana.p1).toBe(2);
+
+  // To Hell, spawn a delver by clicking.
+  await page.locator('#ow-end').click();
+  await expect(page.locator('#phase-name')).toHaveText('Hell');
+  expect(await page.evaluate(() => window.__mana!.view())).toBe('hell');
+  await page.locator('#btn-delver').click();
+  const gate = s.hell.gates.find((g) => g.owner === 'p1')!;
+  const g = await page.evaluate((h) => window.__mana!.hexToScreen(h), gate.hex);
+  await page.mouse.click(g.x, g.y);
+  s = await state(page);
+  expect(Object.values(s.hell.units).filter((u) => u.owner === 'p1')).toHaveLength(1);
+
+  // End the turn: pass-the-device screen for Red, and Red starts in the Overworld.
+  await page.locator('#btn-end').click();
+  await expect(page.locator('#ow-handoff')).toBeVisible();
+  await expect(page.locator('#ow-handoff-name')).toHaveText('Red');
+  await page.locator('#ow-handoff-go').click();
+  s = await state(page);
+  expect(s.phase).toBe('overworld');
+  expect(s.ow.activePlayer).toBe('p2');
+  expect(s.hell.activePlayer).toBe('p2');
+  await expect(page.locator('#phase-player')).toHaveText('Red');
+});
+
+test('peek at the other world without acting in it', async ({ page }) => {
+  await open(page);
+  await page.locator('#peek').click();
+  expect(await page.evaluate(() => window.__mana!.view())).toBe('hell');
+  await expect(page.locator('#bar')).toBeVisible();
+  await expect(page.locator('#peek')).toHaveText('Back to Overworld');
+  await page.locator('#peek').click();
+  expect(await page.evaluate(() => window.__mana!.view())).toBe('overworld');
+});

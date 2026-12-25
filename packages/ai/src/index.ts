@@ -133,3 +133,4 @@ export const BOTS: Record<string, () => HellBot> = {
   greedy: () => greedyBot(),
   bold: () => ({ ...greedyBot({ orangePenalty: 0 }), name: 'bold' }),
 };
+export * from './match.ts';

@@ -38,12 +38,12 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### M3 — Two worlds, one economy (hot-seat full loop) and sim v1
 
-- The full turn structure, `A D B D`: income → Overworld → Hell, then a demon phase after every player turn. `simultaneous` mode as an engine flag.
+- The full turn structure, `A D B D`: income → Overworld → Hell, then a demon phase after every player turn. `simultaneous` mode as an engine flag. _(Deferred to M8: the sim shows a big seat-1 edge, and simultaneous mode is one candidate fix.)_
 - Hell is shared between both players, with a gate each. Hell combat between players.
 - Mana from Hell pays for Overworld units. Buildings (builder, construction over turns, training), including Granaries (+Food).
 - Rift Stones (+mana) and Rift Anchors (a second Hellgate at the linked rift site).
 - "Pass the device" screen between turns.
-- **Sim v1:** full games with greedy bots. Win rate by seat, game length, **snowball index**. Comparison of `A D B D` vs `simultaneous`.
+- **Sim v1:** full games with greedy bots. Win rate by seat, game length, **snowball index**. Comparison of `A D B D` vs `simultaneous`. _(Built with greedy, rush and turtle bots; findings in CHANGELOG v0.3.)_
 - **Demo:** a complete hot-seat 1v1 match, start to victory, with the mirror generic faction, plus a sim report. **Fun check #3:** do the two layers pull on each other, and is the backpressure working?
 
 ### M4 — Online 1v1
@@ -82,6 +82,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - Self-play tournaments and weight tuning in the sim. Easy and Normal difficulties.
 - Play vs AI both offline (in the client) and online (on the server).
 - A balance pass across all four factions, from sim data.
+- From M3's sim: fix the seat-1 advantage (seat-2 bonus or the `simultaneous` turn structure, built here and compared in the sim), weaken snowballing, and shorten matches.
 - **Demo:** a solo match against the AI with any faction, plus the published balance report.
 
 ### M9 — Demons rise (Overworld demons)

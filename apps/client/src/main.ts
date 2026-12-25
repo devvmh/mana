@@ -4,11 +4,12 @@ import { Camera, type CameraState } from './camera.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
 import { checkHealth, connectSocket } from './net.ts';
+import { MatchController } from './match/controller.ts';
 import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
 
 type Status = 'pending' | 'ok' | 'error';
-export type Mode = 'menu' | 'hell' | 'skirmish';
+export type Mode = 'menu' | 'hell' | 'skirmish' | 'match';
 
 /**
  * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
@@ -27,6 +28,8 @@ export type ManaTestHook = {
   hexToScreen: (h: Hex) => { x: number; y: number };
   /** Screen position of an Overworld point. */
   worldToScreen: (p: Vec) => { x: number; y: number };
+  /** Match mode: which world is on screen. */
+  view: () => string;
 };
 
 declare global {
@@ -35,7 +38,12 @@ declare global {
   }
 }
 
-const MODE_TAGS: Record<Mode, string> = { menu: 'M2', hell: 'Hell sandbox', skirmish: 'Skirmish' };
+const MODE_TAGS: Record<Mode, string> = {
+  menu: 'M3',
+  hell: 'Hell sandbox',
+  skirmish: 'Skirmish',
+  match: 'Match',
+};
 
 function setStatus(id: string, state: Status, text: string) {
   const el = document.getElementById(id);
@@ -46,7 +54,7 @@ function setStatus(id: string, state: Status, text: string) {
 
 function pickMode(url: URL): Mode {
   const m = url.searchParams.get('mode');
-  if (m === 'hell' || m === 'skirmish' || m === 'menu') return m;
+  if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match') return m;
   return url.searchParams.has('seed') ? 'hell' : 'menu';
 }
 
@@ -57,6 +65,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   const mode = pickMode(url);
   hook.mode = mode;
   document.body.dataset.mode = mode;
+  if (mode === 'match') document.body.dataset.match = '1';
   const tag = document.getElementById('mode-tag');
   if (tag) tag.textContent = MODE_TAGS[mode];
 
@@ -117,6 +126,51 @@ async function start(hook: ManaTestHook): Promise<void> {
     };
   }
 
+  if (mode === 'match') {
+    const owRenderer = new OwRenderer();
+    const hellRenderer = new HellRenderer();
+    const match = new MatchController(seed ?? randomSeed(), {
+      world,
+      camera,
+      screen: () => app.screen,
+      owRenderer,
+      hellRenderer,
+    });
+    const toWorld = (p: { x: number; y: number }): Vec => {
+      const l = owRenderer.root.toLocal(new Point(p.x, p.y));
+      return { x: l.x, y: l.y };
+    };
+    const toHex = (p: { x: number; y: number }): Hex | null => {
+      const h = pixelToHex(world.toLocal(new Point(p.x, p.y)), HEX);
+      return inMap(match.state.hell, h) ? h : null;
+    };
+    camera.onTap = (p, pointerType) => {
+      if (!match.acting) return;
+      if (match.view === 'overworld') match.ow.tap(toWorld(p), pointerType);
+      else {
+        const h = toHex(p);
+        if (h) match.hell.tap(h, pointerType);
+        else match.hell.cancel();
+      }
+    };
+    camera.onHover = (p) => {
+      if (match.view === 'overworld') match.ow.setHover(p ? toWorld(p) : null);
+      else match.hell.setHover(p ? toHex(p) : null);
+    };
+    hook.state = () => match.state;
+    hook.dispatch = (cmd) => match.dispatch(cmd as Parameters<MatchController['dispatch']>[0]);
+    hook.worldToScreen = (p) => {
+      const g = owRenderer.root.toGlobal(new Point(p.x, p.y));
+      return { x: g.x, y: g.y };
+    };
+    hook.hexToScreen = (h) => {
+      const px = hexToPixel(h, HEX);
+      const g = world.toGlobal(new Point(px.x, px.y));
+      return { x: g.x, y: g.y };
+    };
+    hook.view = () => match.view;
+  }
+
   checkHealth()
     .then((h) => {
       hook.status.server = 'ok';
@@ -155,6 +209,7 @@ const hook: ManaTestHook = {
   dispatch: notReady,
   hexToScreen: notReady,
   worldToScreen: notReady,
+  view: () => hook.mode,
 };
 window.__mana = hook;
 
