@@ -1,0 +1,58 @@
+/**
+ * Every Hell balance number lives here, as plain data, so the simulator can sweep them
+ * and mods can override them. See docs/game-design.md §6.2–6.3.
+ */
+export const DEFAULT_HELL_TUNING = {
+  mapRadius: 7,
+  /** Demon phases after each player turn. Solo play uses 2: the second stands in for an opponent's turn. */
+  demonPhasesPerTurn: 2,
+  food: { ration: 4, carryMultiplier: 2 },
+  unitCapPerGate: 5,
+  units: {
+    delver: { food: 2, hp: 2, move: 1, attack: 0 },
+    warden: { food: 3, hp: 4, move: 2, attack: 2 },
+  },
+  wells: { shallow: 1, middling: 2, deep: 4 },
+  heat: {
+    combatHex: 4,
+    combatAdjacent: 1,
+    bloodiedBonus: 2,
+    /** Bloodied lasts until the end of the owner's next turn. */
+    bloodiedTurns: 1,
+    huskEmission: 1,
+    decayPerPhase: 1,
+  },
+  /** huntRange: residents only chase hexes within this distance of their lair (territorial). */
+  demon: { sense: 4, move: 1, catchesPerPhase: 1, leash: 3, huntRange: 5 },
+  larva: { hp: 3, move: 2, attack: 2, sense: 3 },
+  husk: { hp: 3 },
+  sin: { threshold: 12, drainPerTurn: 1 },
+  gate: { seal: 3, overrunBurst: 25, reopenTurns: 2 },
+  wanderer: { baseOdds: 0.05, oddsStep: 0.01 },
+};
+
+export type HellTuning = typeof DEFAULT_HELL_TUNING;
+
+export type DeepPartial<T> = { [K in keyof T]?: T[K] extends object ? DeepPartial<T[K]> : T[K] };
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+/** Merge overrides onto the defaults. Unknown keys are rejected so typos in tuning files fail loudly. */
+export function resolveTuning(overrides: DeepPartial<HellTuning> = {}): HellTuning {
+  const merge = (base: Record<string, unknown>, over: Record<string, unknown>, path: string) => {
+    const out: Record<string, unknown> = { ...base };
+    for (const [k, v] of Object.entries(over)) {
+      if (!(k in base)) throw new Error(`Unknown tuning key: ${path}${k}`);
+      const b = base[k];
+      out[k] = isPlainObject(b) && isPlainObject(v) ? merge(b, v, `${path}${k}.`) : v;
+    }
+    return out;
+  };
+  return merge(
+    DEFAULT_HELL_TUNING as unknown as Record<string, unknown>,
+    overrides as Record<string, unknown>,
+    '',
+  ) as unknown as HellTuning;
+}

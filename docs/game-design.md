@@ -162,9 +162,11 @@ Koster's four needs, applied:
 #### Demons
 
 - 2 **Resident** demons in a 1v1 (one per Lair) plus the occasional **Wanderer**.
+- **Residents are territorial:** they only chase hexes within 5 of their Lair (`huntRange`). That's what makes the deep wells dangerous and the edges safe-ish, and it stops residents from camping a gate. Wanderers are what threaten gates. (Added in M1: without it, simulated residents followed units to the gate and ate every spawn.)
+- **Solo play (the M1 sandbox)** runs 2 demon phases after each turn, the second standing in for the opponent's turn.
 - **Demon phase, per demon** (this runs after _every_ player turn):
   1. **Sense:** look at all hexes within sense radius 4.
-  2. **Choose a target:** the hex with the highest attraction, with ties broken by distance and then by hidden seeded RNG. If nothing is sensed, a resident drifts around its Lair (random walk, leashed to 3 hexes from it). A wanderer keeps heading for its exit edge.
+  2. **Choose a target:** within its hunting range, the hex with the highest attraction, with ties broken by distance and then by hidden seeded RNG. If nothing is sensed, a resident drifts around its Lair (random walk, leashed to 3 hexes from it). A wanderer keeps heading for its exit edge.
   3. **Move** 1 hex toward the target (so 2 hexes per round in a 1v1).
   4. **Catch:** the demon grabs **the single most attractive unit within its reach** (its own hex and the adjacent hexes). Every other unit in reach gets away this time.
      - If that unit is standing **on a well**, it's **corrupted**: it becomes a neutral **Husk** on that hex. A Husk blocks the well's harvest, emits Heat, and has to be killed (HP 3) by a Warden, which generates more Heat. Tidecourt can cleanse it instead.

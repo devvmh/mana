@@ -1,0 +1,319 @@
+import {
+  applyHellCommand,
+  attackTargets,
+  canAct,
+  canSpawn,
+  type Hex,
+  type HellCommand,
+  type HellEvent,
+  type HellState,
+  hexKey,
+  newHellGame,
+  playerUnits,
+  reachableForUnit,
+  spawnHexes,
+  unitAt,
+  unitCap,
+  unitDanger,
+  type UnitKind,
+} from '@mana/engine';
+import { describeEvent } from './describe.ts';
+import { HellRenderer, type RenderUi } from './render.ts';
+
+export type DispatchResult = { ok: true } | { ok: false; error: string };
+
+const BEST_KEY = 'mana.hell.best';
+const readBest = (): number => {
+  try {
+    return Number(localStorage.getItem(BEST_KEY) ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+};
+const writeBest = (n: number) => {
+  try {
+    localStorage.setItem(BEST_KEY, String(n));
+  } catch {
+    /* private mode: best score just isn't remembered */
+  }
+};
+
+const $ = <T extends HTMLElement>(id: string) => {
+  const el = document.getElementById(id);
+  if (!el) throw new Error(`missing #${id}`);
+  return el as T;
+};
+
+/** Owns the solo Hell game: state, selection, input and the DOM HUD. Rendering is delegated. */
+export class HellController {
+  state: HellState;
+  private selectedId: string | null = null;
+  private spawnKind: UnitKind | null = null;
+  private hover: Hex | null = null;
+  /** Touch has no hover: the first tap on a reachable hex previews, the second commits. */
+  private pendingTouch: Hex | null = null;
+  private lastEvents: HellEvent[] = [];
+  private trailFrom: Record<string, Hex> = {};
+  private log: string[] = [];
+
+  private readonly renderer: HellRenderer;
+
+  constructor(seed: string, renderer: HellRenderer) {
+    this.renderer = renderer;
+    this.state = newHellGame({ seed });
+    this.bindHud();
+    this.update();
+  }
+
+  newGame(seed: string) {
+    this.state = newHellGame({ seed });
+    this.selectedId = null;
+    this.spawnKind = null;
+    this.lastEvents = [];
+    this.log = [];
+    $('gameover').hidden = true;
+    const url = new URL(location.href);
+    url.searchParams.set('seed', seed);
+    history.replaceState(null, '', url);
+    this.update();
+  }
+
+  dispatch(cmd: HellCommand): DispatchResult {
+    const before = this.state;
+    const r = applyHellCommand(before, cmd);
+    if (!r.ok) {
+      this.toast(r.error);
+      return r;
+    }
+    this.state = r.state;
+    this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
+    this.lastEvents = r.events;
+    for (const e of r.events) {
+      const line = describeEvent(e, before, this.state);
+      if (line) this.log.unshift(line);
+    }
+    this.log = this.log.slice(0, 60);
+    if (cmd.type !== 'move' && cmd.type !== 'attack') this.selectedId = null;
+    const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
+    if (sel && reachableForUnit(this.state, sel).size === 0 && attackTargets(this.state, sel).length === 0) {
+      this.selectedId = null;
+    }
+    if (cmd.type === 'spawn' && !canSpawn(this.state, cmd.kind)) this.spawnKind = null;
+    this.pendingTouch = null;
+    this.update();
+    if (this.state.status === 'ended') this.showGameOver();
+    return { ok: true };
+  }
+
+  tap(h: Hex, pointerType: string) {
+    const s = this.state;
+    if (s.status !== 'playing') return;
+    if (this.spawnKind) {
+      if (spawnHexes(s).some((x) => hexKey(x) === hexKey(h))) {
+        this.dispatch({ type: 'spawn', kind: this.spawnKind, hex: h });
+      } else {
+        this.spawnKind = null;
+        this.update();
+      }
+      return;
+    }
+    const sel = this.selectedId ? s.units[this.selectedId] : undefined;
+    if (sel) {
+      const target = attackTargets(s, sel).find((t) => hexKey(t.hex) === hexKey(h));
+      if (target) {
+        this.dispatch({ type: 'attack', unitId: sel.id, targetId: target.id });
+        return;
+      }
+      if (reachableForUnit(s, sel).has(hexKey(h))) {
+        if (pointerType === 'touch' && (!this.pendingTouch || hexKey(this.pendingTouch) !== hexKey(h))) {
+          this.pendingTouch = h;
+          this.hover = h;
+          this.update();
+          return;
+        }
+        this.dispatch({ type: 'move', unitId: sel.id, to: h });
+        return;
+      }
+    }
+    const u = unitAt(s, h);
+    this.selectedId = u && u.owner === s.activePlayer ? u.id : null;
+    this.pendingTouch = null;
+    this.update();
+  }
+
+  setHover(h: Hex | null) {
+    const k = (x: Hex | null) => (x ? hexKey(x) : '');
+    if (k(h) === k(this.hover) || this.pendingTouch) return;
+    this.hover = h;
+    this.update();
+  }
+
+  startSpawn(kind: UnitKind) {
+    if (!canSpawn(this.state, kind)) {
+      this.toast(`Can't spawn a ${kind}: not enough Food, unit cap reached, or the gate is closed.`);
+      return;
+    }
+    this.spawnKind = this.spawnKind === kind ? null : kind;
+    this.selectedId = null;
+    this.update();
+  }
+
+  cancel() {
+    this.spawnKind = null;
+    this.selectedId = null;
+    this.pendingTouch = null;
+    this.update();
+  }
+
+  selectNext() {
+    const units = playerUnits(this.state, this.state.activePlayer).filter(
+      (u) => reachableForUnit(this.state, u).size > 0 || attackTargets(this.state, u).length > 0,
+    );
+    if (units.length === 0) return;
+    const i = units.findIndex((u) => u.id === this.selectedId);
+    this.selectedId = units[(i + 1) % units.length]?.id ?? null;
+    this.spawnKind = null;
+    this.update();
+  }
+
+  private previewState(sel: { id: string } | undefined): HellState | null {
+    if (!sel || !this.hover) return null;
+    const unit = this.state.units[sel.id];
+    if (!unit || !reachableForUnit(this.state, unit).has(hexKey(this.hover))) return null;
+    const r = applyHellCommand(this.state, { type: 'move', unitId: sel.id, to: this.hover });
+    return r.ok ? r.state : null;
+  }
+
+  update() {
+    const s = this.state;
+    const sel = this.selectedId ? s.units[this.selectedId] : undefined;
+    const ui: RenderUi = {
+      selectedId: this.selectedId,
+      reachable: sel
+        ? [...reachableForUnit(s, sel).values()].map((p) => p[p.length - 1]!).filter(Boolean)
+        : [],
+      attackable: sel ? attackTargets(s, sel).map((t) => t.hex) : [],
+      spawnable: this.spawnKind ? spawnHexes(s) : [],
+      hover: this.hover,
+      preview: this.previewState(sel),
+      lastEvents: this.lastEvents,
+      trailFrom: this.trailFrom,
+    };
+    this.renderer.render(s, ui);
+    this.renderHud(sel?.id ?? null);
+  }
+
+  private renderHud(selectedId: string | null) {
+    const s = this.state;
+    const p = s.players[s.activePlayer];
+    if (!p) return;
+    const cap = s.tuning.food.ration * s.tuning.food.carryMultiplier;
+    $('stat-turn').textContent = `${s.turn} / ${s.maxTurns}`;
+    $('stat-mana').textContent = String(p.mana);
+    $('stat-food').textContent = `${p.food} / ${cap}`;
+    $('stat-units').textContent = `${playerUnits(s, s.activePlayer).length} / ${unitCap(s, s.activePlayer)}`;
+    const dBtn = $<HTMLButtonElement>('btn-delver');
+    const wBtn = $<HTMLButtonElement>('btn-warden');
+    dBtn.disabled = !canSpawn(s, 'delver');
+    wBtn.disabled = !canSpawn(s, 'warden');
+    dBtn.setAttribute('aria-pressed', String(this.spawnKind === 'delver'));
+    wBtn.setAttribute('aria-pressed', String(this.spawnKind === 'warden'));
+    $<HTMLButtonElement>('btn-end').disabled = s.status !== 'playing';
+    $('seed').textContent = s.seed;
+
+    const info = $('selection');
+    const u = selectedId ? s.units[selectedId] : undefined;
+    if (this.spawnKind) {
+      info.textContent = `Place a ${this.spawnKind}: tap a green hex by your gate. Esc to cancel.`;
+    } else if (u) {
+      const danger = unitDanger(s, u.id);
+      const dangerText = {
+        red: 'RED: a demon or larva gets it next phase',
+        orange: 'orange: could be reached after that',
+        safe: 'safe for now',
+      }[danger];
+      const acting = canAct(s, u)
+        ? `${u.movesLeft} move${u.movesLeft === 1 ? '' : 's'} left`
+        : 'just arrived, can act next turn';
+      info.textContent = `${u.kind === 'warden' ? 'Warden' : 'Delver'} · HP ${u.hp}/${s.tuning.units[u.kind].hp} · ${acting} · ${dangerText}`;
+    } else {
+      info.textContent = 'Tap a unit to move it, or spawn one at your gate.';
+    }
+    $('log').innerHTML = this.log.map((l) => `<li>${l}</li>`).join('');
+  }
+
+  private showGameOver() {
+    const s = this.state;
+    const p = s.players[s.playerOrder[0] ?? 'p1'];
+    if (!p) return;
+    const best = readBest();
+    const isBest = p.mana > best;
+    if (isBest) writeBest(p.mana);
+    $('go-score').textContent = String(p.mana);
+    $('go-best').textContent = isBest ? 'New best!' : `Best: ${best}`;
+    const st = p.stats;
+    $('go-stats').innerHTML = [
+      ['Harvested', st.harvested],
+      ['Overrun bursts', st.burst],
+      ['Devoured', st.devoured],
+      ['Corrupted into Husks', st.corrupted],
+      ['Killed by Larvae', st.killedByLarvae],
+      ['Larvae killed', st.larvaeKilled],
+      ['Husks cleared', st.husksCleared],
+    ]
+      .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`)
+      .join('');
+    $('gameover').hidden = false;
+  }
+
+  private toast(msg: string) {
+    const el = $('toast');
+    el.textContent = msg;
+    el.hidden = false;
+    clearTimeout(Number(el.dataset.timer));
+    el.dataset.timer = String(setTimeout(() => (el.hidden = true), 2500));
+  }
+
+  private bindHud() {
+    $('btn-delver').addEventListener('click', () => this.startSpawn('delver'));
+    $('btn-warden').addEventListener('click', () => this.startSpawn('warden'));
+    $('btn-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
+    $('btn-new').addEventListener('click', () => this.newGame(randomSeed()));
+    $('go-again').addEventListener('click', () => this.newGame(this.state.seed));
+    $('go-new').addEventListener('click', () => this.newGame(randomSeed()));
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement) return;
+      if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });
+      else if (e.key === 'd' || e.key === 'D') this.startSpawn('delver');
+      else if (e.key === 'w' || e.key === 'W') this.startSpawn('warden');
+      else if (e.key === 'Escape') this.cancel();
+      else if (e.key === 'Tab') {
+        e.preventDefault();
+        this.selectNext();
+      } else return;
+    });
+  }
+}
+
+export function randomSeed(): string {
+  const words = [
+    'ash',
+    'brim',
+    'cinder',
+    'dread',
+    'ember',
+    'fang',
+    'gloom',
+    'husk',
+    'ichor',
+    'maw',
+    'pyre',
+    'rift',
+    'soot',
+    'thorn',
+    'vile',
+    'wail',
+  ];
+  const w = () => words[Math.floor(Math.random() * words.length)];
+  return `${w()}-${w()}-${Math.floor(Math.random() * 1000)}`;
+}

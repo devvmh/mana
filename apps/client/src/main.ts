@@ -1,18 +1,24 @@
-import { Application, Container } from 'pixi.js';
+import { type HellCommand, type HellState, type Hex, hexToPixel, pixelToHex, inMap } from '@mana/engine';
+import { Application, Container, Point } from 'pixi.js';
 import { Camera, type CameraState } from './camera.ts';
+import { HellController, type DispatchResult, randomSeed } from './hell/controller.ts';
+import { HEX, HellRenderer } from './hell/render.ts';
 import { checkHealth, connectSocket } from './net.ts';
-import { buildHellPreview } from './scene.ts';
 
 type Status = 'pending' | 'ok' | 'error';
 
 /**
- * Test hook (see docs/tech-design.md §10). Playwright reads game and camera state through this
- * instead of pixel-matching the canvas. It only exposes what the client already has.
+ * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
+ * of pixel-matching the canvas. It only exposes what the client already has.
  */
 export type ManaTestHook = {
   ready: Promise<void>;
   camera: () => CameraState;
   status: { server: Status; socket: Status; rttMs?: number };
+  state: () => HellState;
+  dispatch: (cmd: HellCommand) => DispatchResult;
+  /** Screen (CSS pixel) position of a hex centre, for clicking on it. */
+  hexToScreen: (h: Hex) => { x: number; y: number };
 };
 
 declare global {
@@ -38,12 +44,41 @@ async function start(hook: ManaTestHook): Promise<void> {
 
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
-  const scene = buildHellPreview();
-  world.addChild(scene.root);
+  const renderer = new HellRenderer();
+  world.addChild(renderer.root);
+
+  const url = new URL(location.href);
+  let seed = url.searchParams.get('seed');
+  if (!seed) {
+    seed = randomSeed();
+    url.searchParams.set('seed', seed);
+    history.replaceState(null, '', url);
+  }
+  const game = new HellController(seed, renderer);
 
   const camera = new Camera(world, app.canvas);
-  camera.fit(scene.width, scene.height, app.screen.width, app.screen.height);
+  const { width, height } = renderer.extent(game.state);
+  camera.fit(width, height, app.screen.width, app.screen.height, 60);
+
+  const toHex = (p: { x: number; y: number }): Hex | null => {
+    const local = world.toLocal(new Point(p.x, p.y));
+    const h = pixelToHex(local, HEX);
+    return inMap(game.state, h) ? h : null;
+  };
+  camera.onTap = (p, pointerType) => {
+    const h = toHex(p);
+    if (h) game.tap(h, pointerType);
+    else game.cancel();
+  };
+  camera.onHover = (p) => game.setHover(p ? toHex(p) : null);
+
   hook.camera = () => camera.state;
+  hook.state = () => game.state;
+  hook.dispatch = (cmd) => game.dispatch(cmd);
+  hook.hexToScreen = (h) => {
+    const g = world.toGlobal(new Point(hexToPixel(h, HEX).x, hexToPixel(h, HEX).y));
+    return { x: g.x, y: g.y };
+  };
 
   checkHealth()
     .then((h) => {
@@ -68,6 +103,9 @@ async function start(hook: ManaTestHook): Promise<void> {
 
 let resolveReady!: () => void;
 let rejectReady!: (err: unknown) => void;
+const notReady = () => {
+  throw new Error('game not started');
+};
 const hook: ManaTestHook = {
   ready: new Promise<void>((res, rej) => {
     resolveReady = res;
@@ -75,6 +113,9 @@ const hook: ManaTestHook = {
   }),
   camera: () => ({ x: 0, y: 0, scale: 1 }),
   status: { server: 'pending', socket: 'pending' },
+  state: notReady,
+  dispatch: notReady,
+  hexToScreen: notReady,
 };
 window.__mana = hook;
 

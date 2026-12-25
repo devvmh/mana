@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Bots used by the simulator, offline play and server-side AI. Real bots arrive in M1.",
+  "description": "Bots for the simulator, offline play and server-side AI.",
   "exports": {
     ".": "./src/index.ts"
   },

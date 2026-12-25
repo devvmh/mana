@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.1 — M1: Hell toy (single player) and sim v0
+
+- Engine: the full solo Hell ruleset in `packages/engine/src/hell/`. It covers seeded point-symmetric maps (gate, lairs, shallow/middling/deep wells), Food, Delvers and Wardens, demons (sense, territorial hunting, catch: corrupt on a well or devour), Heat and Bloodied, Sin and Larvae, Husks, gate Seal and overrun bursts, and telegraphed wanderers. Every number is in `tuning.ts`.
+- Pure demon intent planning, shared by the engine (with hidden RNG) and the client preview (ties shown as "?").
+- Client: the Hell sandbox at `/mana/?seed=…`. It has live intent arrows and reach outlines, a faint orange second-phase zone, 🔴/🟠 danger badges, move previews that update demon intent as you hover, last-turn trails and catch markers, an event log, spawn buttons, keyboard shortcuts, a 15-turn score and a best score.
+- Bots (`@mana/ai`): `random`, `greedy` and `bold`. Simulator CLI: `npm run sim -- --bot greedy --games 300 --tuning file.json`.
+- Tests: 36 unit tests (including a seed and command-log replay determinism test) and 9 Playwright tests.
+
+**Simulator findings that shaped M1** (300 games each, greedy bot):
+
+- With residents hunting anywhere, they followed units to the gate and camped it. 11 of 16 spawned units were devoured, and overrun bursts (45) outweighed harvest (15). Adding territorial hunting (`huntRange: 5`) cut that to about 1 devoured, a harvest of about 23, and rare overruns.
+- Open for the fun check: cautious and bold bots now score about the same (25 vs 24), so going deep doesn't pay yet. Larvae kill about 4 units a game, more than demons do.
+
 ## v0.0 — M0: Skeleton on the web
 
 - npm workspaces monorepo: `@mana/engine`, `@mana/shared`, `@mana/ai`, `@mana/sim`, `@mana/client`, `@mana/server`.
