@@ -1,20 +1,20 @@
-# Mana RTS — Game Design
+# Mana — Game Design
 
-Working title: **Mana RTS** (rename freely). Turn-based strategy inspired by the *feel* of classic fantasy RTS — four elemental factions, a single magical resource, monarch-kill victory — with an original twist: **every turn, you also play a short, dangerous game in Hell to harvest the mana you spend above.**
+Working title: **Mana** (rename freely). Turn-based strategy inspired by the _feel_ of classic fantasy RTS — four elemental factions, a single magical resource, monarch-kill victory — with an original twist: **every turn, you also play a short, dangerous game in Hell to harvest the mana you spend above.**
 
-This document is structured around Raph Koster's "Game design is simple, actually" (2025): we define the *problems* the player solves, the *toys* they're built from, the *loops*, the *feedback*, how situations *vary and escalate*, how the loops *chain into an economy*, and only then the *dressing* and *audience*.
+This document is structured around Raph Koster's "Game design is simple, actually" (2025): we define the _problems_ the player solves, the _toys_ they're built from, the _loops_, the _feedback_, how situations _vary and escalate_, how the loops _chain into an economy_, and only then the _dressing_ and _audience_.
 
 ---
 
 ## 1. The fun: what are players learning to predict?
 
-Koster: fun is "making progress on prediction." So the design question is: *what does a player get better at predicting over many matches?*
+Koster: fun is "making progress on prediction." So the design question is: _what does a player get better at predicting over many matches?_
 
-| Layer | What the player learns to predict |
-|---|---|
-| **Overworld** | Where the opponent will be next turn, given their unit ranges and movement. Which engagements trade favourably. When the opponent's economy will let them strike. |
-| **Hell** | Where the demons will go, both on the demon phase right after your turn (which you can see) and on the one after your opponent's turn (which you can't). How far you can push before the risk catches up. How to make the demons hurt your opponent instead of you. |
-| **Between them** | How much to invest below vs. above. When your opponent's Hell economy is about to collapse, or boom. |
+| Layer            | What the player learns to predict                                                                                                                                                                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Overworld**    | Where the opponent will be next turn, given their unit ranges and movement. Which engagements trade favourably. When the opponent's economy will let them strike.                                                                                                   |
+| **Hell**         | Where the demons will go, both on the demon phase right after your turn (which you can see) and on the one after your opponent's turn (which you can't). How far you can push before the risk catches up. How to make the demons hurt your opponent instead of you. |
+| **Between them** | How much to invest below vs. above. When your opponent's Hell economy is about to collapse, or boom.                                                                                                                                                                |
 
 The distinctive skill, the one no other game teaches exactly, is **reading demons**: semi-predictable monsters driven by visible rules, plus a bit of hidden randomness, that every player can see and manipulate.
 
@@ -23,6 +23,7 @@ The distinctive skill, the one no other game teaches exactly, is **reading demon
 A toy is rules with no goal. We build each layer as a toy first and add goals second. That's also the roadmap order (see `roadmap.md`).
 
 ### Toy A: The Overworld (continuous space, no grid)
+
 - Units are circles on an open 2D field. No squares and no hexes.
 - Each unit has a **move radius**, an **attack range**, and a **footprint**. Both radii are drawn as rings when selected.
 - Terrain is polygons: open ground, water, forest (slows ground units), cliffs (block ground units). Air units ignore terrain.
@@ -30,6 +31,7 @@ A toy is rules with no goal. We build each layer as a toy first and add goals se
 - The toy is satisfying on its own: you're positioning circles relative to other circles' rings. The core verb ("where do I stand?") meets endless situations, which passes Koster's test for a non-shallow core loop.
 
 ### Toy B: Hell (hex grid)
+
 - A small hex map (radius ~7, ~170 hexes) shared by all players. Each player has a **Hellgate** near the edge.
 - **Mana wells** sit on hexes. Shallow wells near the gates are weak; deep wells toward the centre are rich.
 - **Demons** are huge, slow, unkillable monsters that roam the map following visible rules.
@@ -37,6 +39,7 @@ A toy is rules with no goal. We build each layer as a toy first and add goals se
 - The toy on its own: place units, watch demons react, adjust. Even with no opponent and no goal, poking the demons is interesting. That's the test for M1.
 
 ### Goals added on top
+
 - **Match goal:** destroy the enemy **Sovereign**, your faction's monarch unit in the Overworld.
 - **Sub-goals:** income (mana per turn), map control (Rift Stones), army value, a second Hellgate.
 
@@ -44,59 +47,65 @@ A toy is rules with no goal. We build each layer as a toy first and add goals se
 
 Koster: "the more uncertainty, indeterminacy, ambiguity in your game, the more depth it will have." We place uncertainty deliberately:
 
-| Source | Where | Kind |
-|---|---|---|
-| Opponent intent | Overworld and Hell | Human: "figuring out how other humans think." |
-| **The second demon phase** | Hell | You see exactly where demons are going on the phase right after your turn. The phase after your opponent's turn depends on what they do, so you only see the risk zone (§6.2). |
-| Demon tie-breaks, wandering, and random arrivals | Hell | Seeded randomness the clients never see. |
-| Fog of war (later milestone) | Overworld | Hidden information. |
+| Source                                           | Where              | Kind                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Opponent intent                                  | Overworld and Hell | Human: "figuring out how other humans think."                                                                                                                                  |
+| **The second demon phase**                       | Hell               | You see exactly where demons are going on the phase right after your turn. The phase after your opponent's turn depends on what they do, so you only see the risk zone (§6.2). |
+| Demon tie-breaks, wandering, and random arrivals | Hell               | Seeded randomness the clients never see.                                                                                                                                       |
+| Fog of war (later milestone)                     | Overworld          | Hidden information.                                                                                                                                                            |
 
 What is **not** uncertain: combat math. Overworld damage is deterministic and previewed before you commit. Players should lose because they misread the opponent or the demons, never because of a dice roll on a sure hit. This keeps the feedback clean (§5).
 
 ## 4. Loops
 
 ### Turn structure: demons act after every player turn
+
 ```
 Round N:   A's turn → Demon phase → B's turn → Demon phase
 Round N+1: A's turn → Demon phase → B's turn → Demon phase …
 
 A player's turn = collect income → Overworld phase → Hell phase
 ```
+
 - In 4-player games this becomes `A D B D C D E D`. Demons get one phase per player turn, so the pace stays the same as you look around the table.
-- **The prediction game this creates:** when you end your Hell phase, you know exactly what the next demon phase will do (apart from hidden tie-breaks). Then your opponent acts and changes the board, and a second demon phase runs before you act again. Your units have to survive *both*: the one you can see, and the one you can only estimate.
+- **The prediction game this creates:** when you end your Hell phase, you know exactly what the next demon phase will do (apart from hidden tie-breaks). Then your opponent acts and changes the board, and a second demon phase runs before you act again. Your units have to survive _both_: the one you can see, and the one you can only estimate.
 - Income is collected at the **start** of your turn, from each Delver still alive on a (non-corrupted) well. You place harvesters, two demon phases go by, then you get paid.
 - Player B gets a small starting-mana bonus to offset first-move advantage.
 - **Hell is sequential**, not simultaneous. The A D B D rhythm only works with sequential turns, and it gives us the property we want ("I see what the demon will do, but not what my opponent will do"). Simultaneous Hell orders (`[A+B] D`) are kept as an engine option, so we can compare the two in simulation and playtests.
 
 ### Operational loops (moment to moment)
+
 - **Overworld:** select unit → see move and attack rings → hover a destination to preview threats (enemy rings that would cover you), damage, and retaliation → commit → watch the result.
-- **Hell:** select Delver → hover a hex to preview *how that move changes demon intent* (intent arrows update live) → commit → repeat → end turn → watch the demons move.
+- **Hell:** select Delver → hover a hex to preview _how that move changes demon intent_ (intent arrows update live) → commit → repeat → end turn → watch the demons move.
 
 Both follow Koster's look → hypothesise → poke → observe → update.
 
 ### Progression spiral (across a match)
+
 - **Early:** shallow wells only. Demons are mostly far away. Learn the basics, scout.
 - **Mid:** shallow wells can't fund your army, so you have to go deeper. Overworld skirmishes over Rift Stones and Food buildings. Hell fights start. Wells that have been drained hard start spawning Larvae (§6.3).
 - **Late:** second Hellgates open closer to the centre. Heat from repeated fights makes Hell volatile. Gates get overrun, which pays out mana bursts but can summon demons into the Overworld. Cinder Throne may unleash its Pact.
 
 ### Progression spiral (across matches)
+
 Players move up a ladder of heuristics that eventually stop working:
+
 1. "Stay far from demons." This works until you starve.
 2. "Go deep when the demons are far." This works until the demon phase after your opponent's turn, or a wanderer, arrives.
 3. "Sit on the best well forever." This works until it spawns Larvae on you (§6.3).
 4. "Bait demons with a cheap unit." This works until your opponent learns to counter-bait in the demon phase after their turn.
-5. "Start fights *near the enemy's* harvesters so the heat drags demons onto them." This is the Cinder Throne's playbook, which means everyone has to learn to read it.
+5. "Start fights _near the enemy's_ harvesters so the heat drags demons onto them." This is the Cinder Throne's playbook, which means everyone has to learn to read it.
 
 ## 5. Feedback
 
 Koster's four needs, applied:
 
-| Need | Overworld | Hell |
-|---|---|---|
-| **What can I do?** | Selected unit shows move ring, attack ring, and buttons for abilities it can use now. Units that can still act glow. | Reachable hexes are highlighted. Wells show their yield. Food available is shown, along with what it buys. |
-| **Did I do it?** | Movement animates along the path. Attacks have hit flashes and floating damage numbers. | Units slide hex to hex. Combat flashes. |
-| **What changed?** | HP bars, "unit lost" toasts, rings that update live. | **Demon intent arrows** for the next phase, recomputed after every action. Heat shows as a glowing overlay on hexes. A well's Sin shows as dark cracks spreading across it. |
-| **Better or worse?** | Damage *and retaliation* previewed before committing. A threat overlay shows areas the enemy can hit next turn. | **Per-unit danger badges:** 🔴 caught in the next demon phase (as shown by the intents), 🟠 in a demon's possible reach after your opponent's turn (within its sense radius and movement), ⚪ safe. Projected income ("+7 mana if nothing dies"). Gate seal pips. |
+| Need                 | Overworld                                                                                                            | Hell                                                                                                                                                                                                                                                              |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **What can I do?**   | Selected unit shows move ring, attack ring, and buttons for abilities it can use now. Units that can still act glow. | Reachable hexes are highlighted. Wells show their yield. Food available is shown, along with what it buys.                                                                                                                                                        |
+| **Did I do it?**     | Movement animates along the path. Attacks have hit flashes and floating damage numbers.                              | Units slide hex to hex. Combat flashes.                                                                                                                                                                                                                           |
+| **What changed?**    | HP bars, "unit lost" toasts, rings that update live.                                                                 | **Demon intent arrows** for the next phase, recomputed after every action. Heat shows as a glowing overlay on hexes. A well's Sin shows as dark cracks spreading across it.                                                                                       |
+| **Better or worse?** | Damage _and retaliation_ previewed before committing. A threat overlay shows areas the enemy can hit next turn.      | **Per-unit danger badges:** 🔴 caught in the next demon phase (as shown by the intents), 🟠 in a demon's possible reach after your opponent's turn (within its sense radius and movement), ⚪ safe. Projected income ("+7 mana if nothing dies"). Gate seal pips. |
 
 **There is no global meter.** Hell risk is read entirely off the map: where your units are, and how close they are to the demons and their intents. **Heat** (per hex and per unit, §6.2) and **Sin** (per well, §6.3) are the only accumulators, and both live on the map where they matter.
 
@@ -111,7 +120,7 @@ Koster's four needs, applied:
   - **Retaliation** (Polytopia-style): if the defender survives and the attacker is within the defender's attack range, the defender strikes back at reduced strength (×0.5). This makes the trade worth thinking about.
 - **Attack types:** melee, ranged, siege, magic, anti-air. **Armor types:** light, heavy, structure, air, ethereal.
 - **Unit keywords** (a small shared vocabulary, borrowed in spirit from Polytopia's unit skills; each unit has 0–3):
-  - **Dash:** may attack *then* move with any movement it has left.
+  - **Dash:** may attack _then_ move with any movement it has left.
   - **Escape:** after attacking, may move again (half move).
   - **Persist:** may attack again after a kill.
   - **Fortify:** +50% defence if it didn't move this turn.
@@ -133,16 +142,17 @@ Koster's four needs, applied:
 ### 6.2 Hell
 
 - **Map:** hex, axial coordinates, radius ~7. Main Hellgates are at the edge, one per player and spaced evenly. **Wells:** shallow (1 mana, near gates), middling (2), deep (4, near the centre and near **Demon Lairs**). **Rift sites** are hexes partway in, each linked to one Overworld Rift Stone.
-- **Food:** each of your gates receives a fixed Food ration at the start of your turn. Your main gate gets **4**, and each Granary adds +1. Unspent Food carries over, up to 2× your ration. Food is the *only* cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
+- **Food:** each of your gates receives a fixed Food ration at the start of your turn. Your main gate gets **4**, and each Granary adds +1. Unspent Food carries over, up to 2× your ration. Food is the _only_ cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
 - **Units** (common to all factions, with faction twists in §8):
   - **Delver:** 2 Food, HP 2, move 1. Harvests the well it stands on. Can't attack.
   - **Warden:** 3 Food, HP 4, move 2, attack 2 (adjacent).
   - The cap on Hell units is **5 per open gate**.
 - **Spawning:** at any of your open gates during your Hell phase. A unit spawned this turn can't act.
 - **Combat:** Wardens attack adjacent enemy units (including Husks and Larvae). Deterministic. No retaliation in Hell. Keep it simple.
-- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, *closer to the deep wells*, with its own +2 Food ration and +5 unit cap. If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
+- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, _closer to the deep wells_, with its own +2 Food ration and +5 unit cap. If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
 
 #### Heat (attraction, per hex and per unit)
+
 - A combat on a hex adds **+4 Heat** to that hex and **+1** to each adjacent hex.
 - A unit that attacked or was attacked becomes **Bloodied** until the end of its owner's next turn: +2 attraction wherever it goes.
 - Husks (corrupted units) emit +1 Heat per demon phase on their hex.
@@ -150,8 +160,9 @@ Koster's four needs, applied:
 - **Attraction(hex) = (number of units on hex) + hex Heat + Bloodied bonuses.** That's all of it. It's visible, local, and readable.
 
 #### Demons
+
 - 2 **Resident** demons in a 1v1 (one per Lair) plus the occasional **Wanderer**.
-- **Demon phase, per demon** (this runs after *every* player turn):
+- **Demon phase, per demon** (this runs after _every_ player turn):
   1. **Sense:** look at all hexes within sense radius 4.
   2. **Choose a target:** the hex with the highest attraction, with ties broken by distance and then by hidden seeded RNG. If nothing is sensed, a resident drifts around its Lair (random walk, leashed to 3 hexes from it). A wanderer keeps heading for its exit edge.
   3. **Move** 1 hex toward the target (so 2 hexes per round in a 1v1).
@@ -160,16 +171,17 @@ Koster's four needs, applied:
      - If it is **not on a well**, it's **devoured** (destroyed).
   5. **Batter gates:** if a gate is within the demon's reach, the gate loses 1 Seal (see below).
 - **Wanderers:** each demon phase there's a 5% chance (rising 1% per phase with no wanderer, reset on arrival) that a wanderer tears in at a random edge hex, crosses the map toward the opposite edge, and leaves. Wanderers telegraph one phase ahead (a "rift crack" on the entry hex).
-- **Intent display:** each demon's projected move and reach for the *next* demon phase is drawn as an arrow plus a red reach outline. It's recomputed after every action. Hidden RNG means a tie can resolve differently from what's shown, and ties are marked with a "?". For the phase after that one, the client shows only a softer orange "possible reach" (sense radius + movement), because it depends on the opponent.
+- **Intent display:** each demon's projected move and reach for the _next_ demon phase is drawn as an arrow plus a red reach outline. It's recomputed after every action. Hidden RNG means a tie can resolve differently from what's shown, and ties are marked with a "?". For the phase after that one, the client shows only a softer orange "possible reach" (sense radius + movement), because it depends on the opponent.
 - **Demons can't be fought in Hell.** Later (long-term roadmap): very expensive faction abilities to repel or banish one for a round.
 
 #### Gate Seal and overrun
+
 - Each gate has **3 Seal**. It regains 1 Seal at the start of your turn if no demon is adjacent to it.
 - At 0 Seal the gate is **overrun**:
   - You immediately gain a **big mana burst** (~25 mana: the energy of the breach).
   - The gate is closed. A main gate reforms after 2 rounds. A Rift Anchor gate is destroyed and its Anchor shatters.
-  - *(Later milestone)* **A demon breaks into the Overworld** at the matching location: the Rift Stone nearest your start for a main gate, or the Anchor's Rift Stone. See §6.4.
-- This is a deliberate dilemma: a player who's losing may *let* a gate fall for the mana, at the cost of unleashing a demon near their own territory.
+  - _(Later milestone)_ **A demon breaks into the Overworld** at the matching location: the Rift Stone nearest your start for a main gate, or the Anchor's Rift Stone. See §6.4.
+- This is a deliberate dilemma: a player who's losing may _let_ a gate fall for the mana, at the cost of unleashing a demon near their own territory.
 
 ### 6.3 Backpressure: success attracts trouble
 
@@ -202,39 +214,44 @@ Snowballing is the main risk in a two-economy game, where whoever's richer in He
    └──── Granaries (Overworld buildings) ──────────────┘
    overrun ─► mana burst + Overworld demon
 ```
+
 - **Stocks:** mana and Food (per player), Hell units, Overworld army, Rift Stones held, Heat (per hex), Sin (per well), Seal (per gate).
 - **Flows:** wells → mana (risky). Mana → Overworld units and buildings. Granaries → Food → Hell units. Rift Stones → mana trickle, and Anchors → second gate. Fights → Heat → demon attention → losses. Harvest → Sin → Larvae.
 - **Cross-pressure:** winning above (Rift Stones, protecting Granaries and Anchors) expands your Hell economy. Raiding enemy Granaries and Anchors starves their Hell. Each layer is a lever on the other.
 
 ## 8. Factions
 
-Each faction has an Overworld identity *and* a Hell twist, so the asymmetry reaches the novel layer as well.
+Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reaches the novel layer as well.
 
 ### Skyhold Concord: good, air-first, with solid support
+
 - **Fantasy:** knights of the high cliffs: griffon riders, wind-callers, sky barges. Their ground and river troops are reliable, if unremarkable.
 - **Overworld:** the best air in the game (fast, long move radius, fragile vs. anti-air). Solid line infantry and archers. River galleys are competent but not specialists.
 - **Sample roster:** Sovereign (the High Warden: Fortify, can fly briefly), Spearman (Fortify), Longbow, Griffon Rider (Dash, Escape), Wind-Caller (pushes units back), Sky Barge (Carry, air), River Galley.
-- **Hell twist (*Light-footed*):** Delvers move 2 instead of 1. Concord can scramble away from demon intent and reach deep wells for a single turn, then retreat.
+- **Hell twist (_Light-footed_):** Delvers move 2 instead of 1. Concord can scramble away from demon intent and reach deep wells for a single turn, then retreat.
 
 ### Tidecourt: good, water
+
 - **Fantasy:** a coral kingdom of tide-priests, leviathan-riders, and amphibious guards.
 - **Overworld:** dominant on water, with amphibious infantry that is strong near shorelines and weaker inland. Healers.
 - **Sample roster:** Sovereign (the Tide Queen, amphibious, Heal), Reef Guard (amphibious, Fortify), Harpooner (anti-air ranged), Tide-Priest (Heal, Stiff), Leviathan (naval siege, Splash), Mist Skiff (Carry), Siren (Convert).
-- **Hell twist (*Cleansing*):** a Tidecourt unit next to a Husk can spend its action to **cleanse** it, removing it with no combat and no Heat. Their Delvers also wash away 1 extra Heat per demon phase from the hex they stand on, and drain 1 Sin per turn from their well.
+- **Hell twist (_Cleansing_):** a Tidecourt unit next to a Husk can spend its action to **cleanse** it, removing it with no combat and no Heat. Their Delvers also wash away 1 extra Heat per demon phase from the hex they stand on, and drain 1 Sin per turn from their well.
 
 ### Cinder Throne: evil, fire
+
 - **Fantasy:** a volcanic tyranny. Imps, flame-bound soldiers, fire elementals, pyromancers. They have bargained with Hell before.
 - **Overworld:** aggressive and short-ranged. **Burn:** ground fire zones that damage units ending their turn inside them, which shapes the continuous-space battlefield. Imps give fragile, fast air harassment.
 - **Sample roster:** Sovereign (the Ash Tyrant), Cinder Thrall (cheap melee, Persist), Pyromancer (area burn, Splash, Stiff), Imp (fast air, Ambush), Magma Brute (heavy), Salamander (amphibious via lava-steam).
-- **Hell twist (*Hellsworn*):** Cinder units count as half attraction (rounded down) when they aren't Bloodied, so demons notice them less. Their Warden ability, **Offering**, sacrifices the Warden to put **+5 Heat** on a hex within 3. This is a lure. Weaponising demons against the opponent is the Cinder skill ceiling.
-- **Endgame power (*Pact of Embers*)** (later milestone): needs the top-tier building (the Obsidian Spire) and a demon within 2 hexes of one of Cinder's Hellgates. For a large mana cost, that demon is dragged out of Hell. It disappears from the Hell map, clearing the way for Cinder harvesters, and appears in the Overworld at the Spire **under Cinder control for 3 turns**. After that it breaks free and becomes a hostile Overworld demon (§6.4) that will happily turn on Cinder's own army. Getting a demon close to your own gate (and risking an overrun) is the setup, and aiming the 3 turns is the payoff.
+- **Hell twist (_Hellsworn_):** Cinder units count as half attraction (rounded down) when they aren't Bloodied, so demons notice them less. Their Warden ability, **Offering**, sacrifices the Warden to put **+5 Heat** on a hex within 3. This is a lure. Weaponising demons against the opponent is the Cinder skill ceiling.
+- **Endgame power (_Pact of Embers_)** (later milestone): needs the top-tier building (the Obsidian Spire) and a demon within 2 hexes of one of Cinder's Hellgates. For a large mana cost, that demon is dragged out of Hell. It disappears from the Hell map, clearing the way for Cinder harvesters, and appears in the Overworld at the Spire **under Cinder control for 3 turns**. After that it breaks free and becomes a hostile Overworld demon (§6.4) that will happily turn on Cinder's own army. Getting a demon close to your own gate (and risking an overrun) is the setup, and aiming the 3 turns is the payoff.
 
 ### Thornwild: chaotic, wilderness, no buildings
+
 - **Fantasy:** feral clans, beast-shapers, walking groves. Nothing they make stays in one place.
 - **Overworld:** **no buildings at all.** Units are trained by mobile **Elders**: wandering trainer units that can each train one unit per turn within a short radius, at a 25% mana premium, but anywhere on the map. Thornwild has no base to raid, but losing an Elder hurts badly.
 - **No-building economy:** instead of Granaries, an Elder can spend its action to **Forage** in a forest (+1 Food next turn). Instead of a Rift Anchor, the Elder Mother can perform a costly **Rite** at a held Rift Stone that raises a second Gate-Shade.
 - **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, Hide), Stormcrow (air scout, Escape).
-- **Hell twist (*Wandering Gate*):** the Thornwild Hellgate is a **Gate-Shade** unit that moves 1 hex per turn. It can follow the good wells, but demons can batter it too. If it's overrun, it reforms at the edge after 2 rounds.
+- **Hell twist (_Wandering Gate_):** the Thornwild Hellgate is a **Gate-Shade** unit that moves 1 hex per turn. It can follow the good wells, but demons can batter it too. If it's overrun, it reforms at the edge after 2 rounds.
 
 ## 9. Variation and escalation
 
@@ -247,7 +264,7 @@ Each faction has an Overworld identity *and* a Hell twist, so the asymmetry reac
 
 - **Rising sine wave:** quiet early Hell → a first demon scare (a wanderer, a Larva, or a mid-game push) → a breather while you rebuild → bigger late-game fights, overruns, and Overworld demons. Wanderer odds rise when nothing has happened, so long lulls are self-correcting.
 - **Match length target:** 20–30 rounds, about 30–45 minutes hot-seat or online at a brisk pace. Async play is supported, so turns can be hours apart.
-- **Turn length target:** Overworld 1–3 minutes, Hell 20–60 seconds. Hell is intentionally the *smaller* game: a punchy, tense coda to every turn. Demon phases animate quickly (2–4 seconds) and can be skipped.
+- **Turn length target:** Overworld 1–3 minutes, Hell 20–60 seconds. Hell is intentionally the _smaller_ game: a punchy, tense coda to every turn. Demon phases animate quickly (2–4 seconds) and can be skipped.
 - **Balance levers (all data-driven):** well yields, Food ration, unit costs, demon sense radius and speed, Heat amounts, Sin threshold, Seal, overrun burst, wanderer odds, Rift Stone bonuses.
 - **Balance method:** headless simulation of thousands of bot-vs-bot games per tuning change (tech-design §9), followed by human playtests.
 - **Difficulty for newcomers:** AI difficulty levels, and an optional "demon tutor" overlay that explains why a demon chose its target.
@@ -256,22 +273,22 @@ Each faction has an Overworld identity *and* a Hell twist, so the asymmetry reac
 
 Koster: "Steal them." The problems inside this game and where they come from:
 
-| Problem | Borrowed from |
-|---|---|
-| Positioning relative to ranges in continuous space | Tabletop wargames (Warhammer-style measuring), skirmish games |
-| Retaliation-aware attacks, unit keyword abilities | The Battle of Polytopia |
-| Telegraphed enemy intent you can manipulate | Into the Breach |
-| Push-your-luck harvesting | Push-your-luck board games (Can't Stop, Incan Gold) |
-| Success spawns danger near you | Minecraft's creepers and mob spawning, the "director" in Left 4 Dead |
-| Shared hostile neutral that everyone steers | Lure mechanics in board games and the AI "aggro" of MMOs |
-| Mobile production base | Nomadic factions in strategy games, mobile HQ units |
-| Monarch-kill victory | Chess, classic fantasy RTS |
-| Two linked economies | Value chains (Lost Garden), dual-board games |
+| Problem                                            | Borrowed from                                                        |
+| -------------------------------------------------- | -------------------------------------------------------------------- |
+| Positioning relative to ranges in continuous space | Tabletop wargames (Warhammer-style measuring), skirmish games        |
+| Retaliation-aware attacks, unit keyword abilities  | The Battle of Polytopia                                              |
+| Telegraphed enemy intent you can manipulate        | Into the Breach                                                      |
+| Push-your-luck harvesting                          | Push-your-luck board games (Can't Stop, Incan Gold)                  |
+| Success spawns danger near you                     | Minecraft's creepers and mob spawning, the "director" in Left 4 Dead |
+| Shared hostile neutral that everyone steers        | Lure mechanics in board games and the AI "aggro" of MMOs             |
+| Mobile production base                             | Nomadic factions in strategy games, mobile HQ units                  |
+| Monarch-kill victory                               | Chess, classic fantasy RTS                                           |
+| Two linked economies                               | Value chains (Lost Garden), dual-board games                         |
 
 ## 12. Dressing and experience
 
 - **Tone:** heroic fantasy above, oppressive horror below. The Overworld is bright and saturated, with clean ring UI. Hell is dark red and black with smoke, the demons are enormous silhouettes, and the UI sounds are low and heavy.
-- **Consistency check:** dressing must not contradict systems. Demons must *look* like they are sensing (a sweeping eye or a heat-shimmer cone) so their attraction rules feel diegetic. Heat looks like blood and embers seeping into the hex, which reads as "noise demons hear." Sin looks like a well darkening and cracking, with something moving inside.
+- **Consistency check:** dressing must not contradict systems. Demons must _look_ like they are sensing (a sweeping eye or a heat-shimmer cone) so their attraction rules feel diegetic. Heat looks like blood and embers seeping into the hex, which reads as "noise demons hear." Sin looks like a well darkening and cracking, with something moving inside.
 - **Stories players tell:** "I baited the demon onto their deep well with a single Offering and they never recovered." "I let my gate fall for the mana, and the demon that came through ate their army instead of mine." The game should generate those, rather than tell a scripted story. Light faction lore only.
 - **Art plan:** start with geometric placeholders (circles, hexes, faction colours, simple icons). Upgrade to sprites later.
 
@@ -280,6 +297,7 @@ Koster: "Steal them." The problems inside this game and where they come from:
 **Audience:** strategy players who like readable, deterministic tactics (Into the Breach, Polytopia, chess-like games, classic RTS fans who'd like to play at a slower pace), and friends who play async over days.
 
 **Pillars:**
+
 1. **Read the map, not a meter.** All risk is visible in positions, rings, intents, and on-map accumulators.
 2. **Two worlds, one economy.** Every decision above or below changes the other.
 3. **Demons are a shared weapon.** Nobody controls them (except Cinder, briefly). Everyone can steer them.
@@ -290,6 +308,7 @@ Koster: "Steal them." The problems inside this game and where they come from:
 **Out of scope (for now):** real-time play, campaigns and story mode, unit veterancy, tech trees deeper than buildings that unlock units, and more than 4 players.
 
 ## 14. Open questions to playtest and simulate
+
 - **Sequential A D B D (default) vs simultaneous `[A+B] D` in Hell:** both are engine options, compared in simulation and playtests.
 - **Demon tempo:** with one demon phase per player turn, is 1 hex per phase right? Should demon speed scale with the number of players?
 - **Catch rule:** is "1 catch per demon per phase, corrupted if on a well, otherwise devoured" too forgiving or too punishing?

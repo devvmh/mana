@@ -1,21 +1,23 @@
-# Mana RTS — Roadmap
+# Mana — Roadmap
 
-Each milestone ends in something you can **open in a browser and play or poke**, at `https://medusa.devinhoward.ca/mana-rts/`. Following Koster, we build **toys first** and then add goals. The novel, riskiest piece (Hell and its demons) comes first so we can find out early whether it's fun. The **headless simulator** grows alongside the game from M1 on, so balance questions get data, not guesses.
+Each milestone ends in something you can **open in a browser and play or poke**, at `https://medusa.devinhoward.ca/mana/`. Following Koster, we build **toys first** and then add goals. The novel, riskiest piece (Hell and its demons) comes first so we can find out early whether it's fun. The **headless simulator** grows alongside the game from M1 on, so balance questions get data, not guesses.
 
 Every milestone also gets: engine tests, at least one Playwright test of its demo, CI green, a short entry in `CHANGELOG.md`, and a tagged release (`v0.N`).
 
 ---
 
 ### M0 — Skeleton on the web
+
 - Monorepo scaffold (engine, shared, ai, sim, client, server), TypeScript, ESLint, Prettier, Vitest.
-- Playwright smoke tests: the page loads under `/mana-rts/`, the canvas renders with no console errors, pan and zoom work.
+- Playwright smoke tests: the page loads under `/mana/`, the canvas renders with no console errors, pan and zoom work.
 - GitHub Actions CI running typecheck, lint, unit tests, build, and Playwright.
 - After the M0 prototype is merged: branch protection on `main`. From then on every change is a PR that CI must pass.
-- Vite and Fastify dev servers running under `/mana-rts/`. nginx location block added.
+- Vite and Fastify dev servers running under `/mana/`. nginx location block added.
 - A Pixi canvas that draws a hex grid and a few circles, with pan and zoom.
 - **Demo:** the URL loads and shows a pannable hex field. CI badge is green.
 
 ### M1 — Hell toy (single player) and sim v0
+
 - Hex map with a gate, wells (shallow/middling/deep), and 2 Lairs. A fixed Food ration per turn.
 - Spawn Delvers and Wardens with Food, and move them. Harvest produces mana each turn.
 - Demons: sense, target, move, catch (corrupted into a Husk if on a well, otherwise devoured). Live **intent arrows**, plus 🔴/🟠/⚪ per-unit danger badges.
@@ -26,6 +28,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** "How much mana can you collect in 15 rounds before the demons eat you?" A solo high-score toy. **Fun check #1:** is poking the demons interesting on its own?
 
 ### M2 — Overworld toy (hot-seat skirmish)
+
 - Continuous-space map with terrain polygons (open, forest, cliff, water). Units as circles.
 - Selection, move ring, attack ring, path preview with legality, damage and retaliation preview, and the enemy threat overlay.
 - Move-then-act, deterministic combat table with Polytopia-style retaliation, air units ignore terrain.
@@ -34,6 +37,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** a hot-seat 1v1 on one device. Kill the enemy Sovereign to win. **Fun check #2:** is positioning circles against rings interesting?
 
 ### M3 — Two worlds, one economy (hot-seat full loop) and sim v1
+
 - The full turn structure, `A D B D`: income → Overworld → Hell, then a demon phase after every player turn. `simultaneous` mode as an engine flag.
 - Hell is shared between both players, with a gate each. Hell combat between players.
 - Mana from Hell pays for Overworld units. Buildings (builder, construction over turns, training), including Granaries (+Food).
@@ -43,6 +47,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** a complete hot-seat 1v1 match, start to victory, with the mirror generic faction, plus a sim report. **Fun check #3:** do the two layers pull on each other, and is the backpressure working?
 
 ### M4 — Online 1v1
+
 - Server-authoritative play: guest identities, create/join with invite links, WebSocket command flow, SQLite persistence, snapshots and replays.
 - Reconnect and async play. "Your turn" indicator in a "My games" list.
 - `viewFor` redaction (the RNG seed is never sent).
@@ -50,6 +55,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** two people on two devices play a match over hours, closing and reopening tabs.
 
 ### M5 — First two factions: Skyhold Concord vs Cinder Throne
+
 - A data-driven faction system. Each faction has its own Sovereign, roster, buildings, keywords, and a Hell twist.
 - Faction, unit, map, and tuning data use versioned JSON schemas (zod), and the built-in factions are loaded the same way a mod would be. This is the groundwork for M12.
 - Concord: strong air, Light-footed Delvers. Cinder: burn zones, imps, Hellsworn, the Offering lure.
@@ -58,16 +64,20 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** an asymmetric online match. Air superiority vs demon manipulation.
 
 ### M6 — Tidecourt and water
+
 - Naval-only and amphibious movement. Water-heavy maps.
 - Tidecourt roster, Heal and Convert keywords, the Cleansing Hell twist.
+- **First "prod" deploy:** the production build (a single Node server) on its own domain, with backups. Medusa's `/mana/` stays as the dev and preview environment.
 - **Demo:** Tidecourt vs either faction on a river-delta map.
 
 ### M7 — Thornwild (no buildings)
+
 - Mobile Elder trainers, with the training premium and radius. Forage (Food) and the Rite (second Gate-Shade).
 - The Wandering Gate (Gate-Shade) in Hell, including reforming after an overrun.
 - **Demo:** all four factions playable in 1v1. The sim matchup table covers every pairing.
 
 ### M8 — AI opponent and sim-driven balance
+
 - Heuristic bots with tunable weights. Overworld: focus fire, retreat when outnumbered, contest Rift Stones, raid Granaries and Anchors. Hell: harvest while keeping out of 🔴, bail on 🟠, manage Sin.
 - Self-play tournaments and weight tuning in the sim. Easy and Normal difficulties.
 - Play vs AI both offline (in the client) and online (on the server).
@@ -75,23 +85,27 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** a solo match against the AI with any faction, plus the published balance report.
 
 ### M9 — Demons rise (Overworld demons)
+
 - Overworld demon units: huge, hostile to everyone, killable, return to their Lair when killed.
 - Gate overrun now also summons a demon into the Overworld.
 - Cinder Throne endgame power: **Pact of Embers** (pull a demon up, control it for 3 turns, then it goes rogue).
 - **Demo:** a late game where a gate falls and a demon storms the Overworld. A Cinder player turns one loose on their opponent.
 
 ### M10 — Juice and onboarding
+
 - Sprite art pass, animations, sound, the demon "gaze" visual, Heat and Sin effects.
 - A tutorial scenario for each layer. "Demon tutor" overlay explaining targeting decisions.
 - Replay viewer (including sim games).
 - **Demo:** a new player learns the game without being told the rules.
 
 ### M11 — Teams and 4 players
+
 - 3–4 player free-for-all and 2v2. `A D B D C D E D` turn order. Shared or separate Hell variants. 4-gate Hell maps.
 - Team victory rules.
 - **Demo:** a 2v2 online match.
 
 ### M12 — Modding
+
 - **Data mods (no code):** a mod is a folder or zip of JSON: new units, factions, buildings, keywords combined from the existing set, maps (Overworld polygons and Hell hex layouts), and tuning overrides. Validated against the published schemas, with readable error messages.
 - **Mod loader:** load mods in the lobby for hot-seat and vs-AI games. Online games record each mod's content hash in the game config, so every client and the server run identical rules, and replays stay reproducible.
 - **Map editor:** in-browser editing for both layers (draws terrain polygons, places Rift Stones, wells, Lairs, gates and rift sites), exporting a map mod.
@@ -101,6 +115,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - **Demo:** a community-style mod (a fifth faction or a new Hell map) loaded in the lobby and played online.
 
 ### Long-term / backlog
+
 - **Repel or banish demons:** very expensive, faction-specific abilities that push a demon away or remove it for a round.
 - Overworld fog of war (with the Hide keyword). Move–act–move split movement.
 - More demon types. Hell rule variants (a shrinking Hell, demons that hunt Bloodied units).
@@ -111,4 +126,5 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 ---
 
 ## Fun checkpoints
-After **M1**, **M2**, and **M3**, we stop and playtest before building further. If a toy isn't interesting, we change its rules (demon behaviour, catch rules, ranges, Sin) *before* stacking more on it. Those decisions get recorded back into `game-design.md`.
+
+After **M1**, **M2**, and **M3**, we stop and playtest before building further. If a toy isn't interesting, we change its rules (demon behaviour, catch rules, ranges, Sin) _before_ stacking more on it. Those decisions get recorded back into `game-design.md`.

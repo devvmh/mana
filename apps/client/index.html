@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#120707" />
+    <title>Mana</title>
+    <link rel="stylesheet" href="./src/style.css" />
+  </head>
+  <body>
+    <div id="hud" aria-live="polite">
+      <h1>Mana <span class="tag">M0</span></h1>
+      <dl>
+        <dt>Server</dt>
+        <dd id="status-server" data-state="pending">checking…</dd>
+        <dt>Socket</dt>
+        <dd id="status-socket" data-state="pending">connecting…</dd>
+      </dl>
+      <p class="hint">Drag to pan · scroll or pinch to zoom</p>
+    </div>
+    <div id="stage"></div>
+    <noscript>Mana needs JavaScript.</noscript>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,15 @@
+{
+  "name": "@mana/sim",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Headless batch simulator. Plays bot-vs-bot games for balance and AI work (from M1).",
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "sim": "node src/cli.ts"
+  },
+  "dependencies": {
+    "@mana/ai": "*",
+    "@mana/engine": "*"
+  }
+}
