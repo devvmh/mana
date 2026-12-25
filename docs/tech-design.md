@@ -6,7 +6,7 @@
 - **Server-authoritative.** Clients propose commands and the server validates and applies them. No trust in clients.
 - **One rules engine.** The same TypeScript runs on the server (authoritative) and in the browser (previews: rings, paths, damage, demon intent).
 - **Cheap to run.** No external services. SQLite on disk.
-- **Public GitHub repo**, managed with the `gh` CLI. CI runs on every push.
+- **Public GitHub repo**, managed with the `gh` CLI. After the first prototype is merged, all changes go through PRs, and CI must pass before merging.
 
 ## 2. Stack
 
@@ -21,9 +21,9 @@
 | Server | **Fastify** + `@fastify/websocket` | Lightweight, serves the static client, REST and WS |
 | Persistence | **SQLite** via `node:sqlite` (fallback: `better-sqlite3`) | Single file, zero ops |
 | Validation | **zod** for wire messages | Untrusted client input |
-| Tests | **Vitest** (engine and server). **Playwright** smoke test later | |
+| Tests | **Vitest** (engine, server). **Playwright** browser tests from day one | Unit tests for rules. End-to-end tests for what players actually see |
 | Lint and format | ESLint + Prettier | |
-| CI | GitHub Actions: typecheck, lint, test, build | |
+| CI | GitHub Actions: typecheck, lint, unit tests, build, Playwright | Required check on PRs to `main` |
 
 ## 3. Repository layout
 ```
@@ -219,7 +219,13 @@ Simulation is a first-class use of the engine, not something bolted on. The engi
 - **Determinism test:** play N random legal commands with seed S, record the log, replay it, and assert the final state is identical. (This uses the `random-legal` bot from §9.)
 - **Property tests (light):** no unit overlap after any move, mana never negative, a unit never acts twice in a phase.
 - **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, corrupt vs devour, gate overrun, a well hatching a Larva). The same fixtures load into a dev "sandbox" page for visual debugging.
-- **CI:** typecheck, lint, test, and build on push and PR.
+- **Playwright (from M0):** a small suite against the built app, served by the real Fastify server under `BASE_PATH=/mana-rts/`, so subpath bugs are caught. Tests stay few and fast:
+  - M0: the page loads under the subpath, the canvas renders, and there are no console errors. Pan and zoom work.
+  - Each later milestone adds one or two happy-path tests for its demo (e.g. spawn a Delver and end the turn, a demon moves; move a unit and attack; two browser contexts play an online turn).
+  - **Test hooks:** in test builds the client exposes `window.__mana` (current view, a `dispatch(cmd)` helper, and "animations idle" promise). Tests can then assert on game state and click on known world coordinates, without pixel-matching the canvas. Screenshots are only kept as artifacts on failure.
+  - A seeded game is set up through a URL parameter (`?seed=…&scenario=…`) for reproducible runs.
+- **CI** (`.github/workflows/ci.yml`): on every push and PR, run typecheck, lint, Vitest, build, then Playwright (Chromium only, browsers cached). Upload the Playwright report on failure.
+- **Branch protection** (turned on once the M0 prototype is merged): no direct pushes to `main`, PRs need the CI check to pass.
 
 ## 11. Security notes
 - All client input is zod-validated, then rule-validated by the engine.

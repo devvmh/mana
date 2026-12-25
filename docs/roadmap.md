@@ -2,12 +2,15 @@
 
 Each milestone ends in something you can **open in a browser and play or poke**, at `https://medusa.devinhoward.ca/mana-rts/`. Following Koster, we build **toys first** and then add goals. The novel, riskiest piece (Hell and its demons) comes first so we can find out early whether it's fun. The **headless simulator** grows alongside the game from M1 on, so balance questions get data, not guesses.
 
-Every milestone also gets: engine tests, CI green, a short entry in `CHANGELOG.md`, and a tagged release (`v0.N`).
+Every milestone also gets: engine tests, at least one Playwright test of its demo, CI green, a short entry in `CHANGELOG.md`, and a tagged release (`v0.N`).
 
 ---
 
 ### M0 — Skeleton on the web
-- Monorepo scaffold (engine, shared, ai, sim, client, server), TypeScript, ESLint, Prettier, Vitest, CI.
+- Monorepo scaffold (engine, shared, ai, sim, client, server), TypeScript, ESLint, Prettier, Vitest.
+- Playwright smoke tests: the page loads under `/mana-rts/`, the canvas renders with no console errors, pan and zoom work.
+- GitHub Actions CI running typecheck, lint, unit tests, build, and Playwright.
+- After the M0 prototype is merged: branch protection on `main`. From then on every change is a PR that CI must pass.
 - Vite and Fastify dev servers running under `/mana-rts/`. nginx location block added.
 - A Pixi canvas that draws a hex grid and a few circles, with pan and zoom.
 - **Demo:** the URL loads and shows a pannable hex field. CI badge is green.
