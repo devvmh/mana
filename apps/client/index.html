@@ -11,12 +11,14 @@
     <div id="stage"></div>
 
     <header id="hud" class="panel">
-      <h1>Mana <span class="tag">M1 · Hell sandbox</span></h1>
-      <p class="seed-row">
+      <h1>
+        Mana <span class="tag" id="mode-tag"></span> <a id="menu-link" href="./" class="small-link">Menu</a>
+      </h1>
+      <p class="seed-row" data-mode="hell">
         Seed <code id="seed"></code>
         <button id="btn-new" type="button" class="small">New seed</button>
       </p>
-      <details id="help">
+      <details id="help" data-mode="hell">
         <summary>How to play</summary>
         <ul>
           <li>
@@ -51,6 +53,31 @@
           </li>
         </ul>
       </details>
+      <details id="ow-help" data-mode="skirmish">
+        <summary>How to play</summary>
+        <ul>
+          <li>
+            Hot-seat: pass the device between Blue and Red. Destroy the enemy <b>Sovereign</b> (the star) to
+            win.
+          </li>
+          <li>
+            Tap one of your units. The <b class="accent">blue outline</b> is how far it can move (forests cost
+            double, rivers and cliffs block). The <b class="gold">dashed ring</b> is its attack range.
+          </li>
+          <li>
+            Each unit moves, then attacks once. Hover an enemy to preview damage; if it survives and you're in
+            its range, it strikes back at half strength (↩).
+          </li>
+          <li>
+            Melee can't hit fliers (◆). Units that held still last turn are fortified (■) and take less
+            damage.
+          </li>
+          <li>
+            Keys: <kbd>Tab</kbd> next unit, <kbd>T</kbd> enemy threat zones, <kbd>Enter</kbd> end turn,
+            <kbd>Esc</kbd> deselect.
+          </li>
+        </ul>
+      </details>
       <dl class="status">
         <dt>Server</dt>
         <dd id="status-server" data-state="pending">checking…</dd>
@@ -59,12 +86,12 @@
       </dl>
     </header>
 
-    <aside id="log-panel" class="panel">
+    <aside id="log-panel" class="panel" data-mode="hell">
       <h2>Log</h2>
       <ol id="log" reversed></ol>
     </aside>
 
-    <footer id="bar" class="panel">
+    <footer id="bar" class="panel" data-mode="hell">
       <dl class="stats">
         <div>
           <dt>Turn</dt>
@@ -91,9 +118,70 @@
       <p id="selection" aria-live="polite"></p>
     </footer>
 
+    <div id="menu" data-mode="menu">
+      <div class="panel dialog">
+        <h2>Choose a game</h2>
+        <a class="menu-card" href="./?mode=hell" id="menu-hell">
+          <b>Hell sandbox</b>
+          <span>Solo. Harvest mana for 15 turns without getting eaten. (M1)</span>
+        </a>
+        <a class="menu-card" href="./?mode=skirmish" id="menu-skirmish">
+          <b>Overworld skirmish</b>
+          <span>Hot-seat 1v1 on one device. Kill the enemy Sovereign. (M2)</span>
+        </a>
+      </div>
+    </div>
+
+    <aside id="ow-log-panel" class="panel" data-mode="skirmish">
+      <h2>Log</h2>
+      <ol id="ow-log" reversed></ol>
+    </aside>
+
+    <footer id="ow-bar" class="panel" data-mode="skirmish">
+      <dl class="stats">
+        <div>
+          <dt>Turn</dt>
+          <dd id="ow-turn"></dd>
+        </div>
+        <div>
+          <dt>Playing</dt>
+          <dd id="ow-player" class="player-name"></dd>
+        </div>
+        <div>
+          <dt>Units</dt>
+          <dd id="ow-armies" class="small-stat"></dd>
+        </div>
+      </dl>
+      <div class="actions">
+        <button id="ow-next" type="button">Next unit</button>
+        <button id="ow-threats" type="button" aria-pressed="false">Threats</button>
+        <button id="ow-end" type="button" class="primary">End turn</button>
+      </div>
+      <p id="ow-selection" aria-live="polite"></p>
+    </footer>
+
+    <div id="ow-handoff" class="overlay opaque" data-mode="skirmish" hidden>
+      <div class="panel dialog">
+        <h2>Pass the device</h2>
+        <p class="score"><b id="ow-handoff-name" class="player-name"></b>, your turn.</p>
+        <div class="actions"><button id="ow-handoff-go" type="button" class="primary">I'm ready</button></div>
+      </div>
+    </div>
+
+    <div id="ow-gameover" class="overlay" data-mode="skirmish" hidden>
+      <div class="panel dialog" role="dialog" aria-labelledby="ow-winner">
+        <h2 id="ow-winner"></h2>
+        <p class="muted">The enemy Sovereign has fallen.</p>
+        <div class="actions">
+          <button id="ow-again" type="button" class="primary">Play again</button>
+          <a href="./" class="button-link">Menu</a>
+        </div>
+      </div>
+    </div>
+
     <div id="toast" class="panel" role="status" hidden></div>
 
-    <div id="gameover" hidden>
+    <div id="gameover" data-mode="hell" hidden>
       <div class="panel dialog" role="dialog" aria-labelledby="go-title">
         <h2 id="go-title">The descent is over</h2>
         <p class="score">Mana gathered <b id="go-score" class="gold"></b></p>

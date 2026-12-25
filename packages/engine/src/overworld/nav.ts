@@ -1,0 +1,317 @@
+import { dist, pointInPolygon, signedDistToPolygon } from './geometry.ts';
+import type { OwMap, Vec } from './types.ts';
+
+/**
+ * Pathfinding for continuous space. Players never see a grid: internally we run Dijkstra on a
+ * fine navigation grid (CELL world units), then string-pull the result into a few straight
+ * segments and price it exactly. Clearance is precomputed per map so any unit radius works.
+ */
+export const CELL = 20;
+const FOREST_COST = 2;
+
+export type NavField = {
+  cols: number;
+  rows: number;
+  /** Distance from each cell centre to the nearest ground-blocking terrain or map edge (negative inside). */
+  clearance: Float32Array;
+  /** Movement cost multiplier per cell (forest = 2). */
+  mult: Float32Array;
+};
+
+const cache = new Map<string, NavField>();
+
+const blocksGround = (kind: string) => kind === 'water' || kind === 'cliff';
+
+export function navField(map: OwMap): NavField {
+  const key = `${map.id}:${map.width}x${map.height}:${map.terrain.length}`;
+  const hit = cache.get(key);
+  if (hit) return hit;
+  const cols = Math.ceil(map.width / CELL);
+  const rows = Math.ceil(map.height / CELL);
+  const clearance = new Float32Array(cols * rows);
+  const mult = new Float32Array(cols * rows);
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
+      clearance[r * cols + c] = exactClearance(map, p);
+      mult[r * cols + c] = inForest(map, p) ? FOREST_COST : 1;
+    }
+  }
+  const field = { cols, rows, clearance, mult };
+  cache.set(key, field);
+  return field;
+}
+
+/** Exact clearance at a point: distance to the nearest blocking polygon or map edge. */
+export function exactClearance(map: OwMap, p: Vec): number {
+  let d = Math.min(p.x, p.y, map.width - p.x, map.height - p.y);
+  for (const t of map.terrain) if (blocksGround(t.kind)) d = Math.min(d, signedDistToPolygon(p, t.points));
+  return d;
+}
+
+export const inForest = (map: OwMap, p: Vec): boolean =>
+  map.terrain.some((t) => t.kind === 'forest' && pointInPolygon(p, t.points));
+
+export type Blocker = { pos: Vec; r: number };
+
+export type MoveQuery = {
+  from: Vec;
+  radius: number;
+  air: boolean;
+  budget: number;
+  /** Bodies that block passage (enemy units). */
+  blockers: Blocker[];
+  /** Bodies you may pass but not stop on (friendly units). */
+  occupants: Blocker[];
+};
+
+/** Can a unit of this radius stand exactly here? */
+export function canStand(map: OwMap, q: MoveQuery, p: Vec): boolean {
+  if (p.x < q.radius || p.y < q.radius || p.x > map.width - q.radius || p.y > map.height - q.radius)
+    return false;
+  if (!q.air && exactClearance(map, p) < q.radius) return false;
+  return [...q.blockers, ...q.occupants].every((b) => dist(b.pos, p) >= b.r + q.radius - 0.01);
+}
+
+function segmentClear(map: OwMap, q: MoveQuery, a: Vec, b: Vec): boolean {
+  if (q.air) return true;
+  const len = dist(a, b);
+  const steps = Math.max(1, Math.ceil(len / 6));
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    if (exactClearance(map, p) < q.radius - 0.5) return false;
+    if (q.blockers.some((bl) => dist(bl.pos, p) < bl.r + q.radius - 0.5)) return false;
+  }
+  return true;
+}
+
+/** Exact movement cost of a polyline: length, doubled inside forests. Air ignores terrain. */
+export function pathCost(map: OwMap, path: Vec[], air: boolean): number {
+  let cost = 0;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1]!;
+    const b = path[i]!;
+    const len = dist(a, b);
+    if (air) {
+      cost += len;
+      continue;
+    }
+    const steps = Math.max(1, Math.ceil(len / 5));
+    for (let k = 0; k < steps; k++) {
+      const t = (k + 0.5) / steps;
+      const m = inForest(map, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) ? FOREST_COST : 1;
+      cost += (len / steps) * m;
+    }
+  }
+  return cost;
+}
+
+export type CostField = { cols: number; rows: number; cost: Float64Array; parent: Int32Array; start: number };
+
+class MinHeap {
+  private items: { k: number; v: number }[] = [];
+  get size() {
+    return this.items.length;
+  }
+  push(k: number, v: number) {
+    const a = this.items;
+    a.push({ k, v });
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (a[p]!.k <= a[i]!.k) break;
+      [a[p], a[i]] = [a[i]!, a[p]!];
+      i = p;
+    }
+  }
+  pop(): { k: number; v: number } | undefined {
+    const a = this.items;
+    const top = a[0];
+    const last = a.pop();
+    if (a.length > 0 && last) {
+      a[0] = last;
+      let i = 0;
+      for (;;) {
+        const l = 2 * i + 1;
+        const r = l + 1;
+        let m = i;
+        if (l < a.length && a[l]!.k < a[m]!.k) m = l;
+        if (r < a.length && a[r]!.k < a[m]!.k) m = r;
+        if (m === i) break;
+        [a[m], a[i]] = [a[i]!, a[m]!];
+        i = m;
+      }
+    }
+    return top;
+  }
+}
+
+const NEIGHBOURS: [number, number, number][] = [
+  [1, 0, 1],
+  [-1, 0, 1],
+  [0, 1, 1],
+  [0, -1, 1],
+  [1, 1, Math.SQRT2],
+  [1, -1, Math.SQRT2],
+  [-1, 1, Math.SQRT2],
+  [-1, -1, Math.SQRT2],
+];
+
+/** Dijkstra from the unit over the nav grid, out to its budget (plus a margin). */
+export function costField(map: OwMap, q: MoveQuery): CostField {
+  const nav = navField(map);
+  const { cols, rows } = nav;
+  const n = cols * rows;
+  const cost = new Float64Array(n).fill(Infinity);
+  const parent = new Int32Array(n).fill(-1);
+  const sc = Math.min(cols - 1, Math.max(0, Math.floor(q.from.x / CELL)));
+  const sr = Math.min(rows - 1, Math.max(0, Math.floor(q.from.y / CELL)));
+  const start = sr * cols + sc;
+  const limit = q.budget + CELL * 2;
+  const passable = (i: number) => {
+    if (q.air) return true;
+    if ((nav.clearance[i] ?? -1) < q.radius) return false;
+    const p = { x: ((i % cols) + 0.5) * CELL, y: (Math.floor(i / cols) + 0.5) * CELL };
+    return q.blockers.every((b) => dist(b.pos, p) >= b.r + q.radius);
+  };
+  const center = { x: (sc + 0.5) * CELL, y: (sr + 0.5) * CELL };
+  cost[start] = dist(q.from, center) * (q.air ? 1 : (nav.mult[start] ?? 1));
+  const heap = new MinHeap();
+  heap.push(cost[start]!, start);
+  while (heap.size > 0) {
+    const top = heap.pop()!;
+    if (top.k > (cost[top.v] ?? Infinity) || top.k > limit) continue;
+    const c = top.v % cols;
+    const r = Math.floor(top.v / cols);
+    for (const [dc, dr, len] of NEIGHBOURS) {
+      const nc = c + dc;
+      const nr = r + dr;
+      if (nc < 0 || nr < 0 || nc >= cols || nr >= rows) continue;
+      const ni = nr * cols + nc;
+      if (!passable(ni)) continue;
+      // No corner cutting past blocked cells on diagonals.
+      if (dc !== 0 && dr !== 0 && (!passable(r * cols + nc) || !passable(nr * cols + c))) continue;
+      const m = q.air ? 1 : ((nav.mult[top.v] ?? 1) + (nav.mult[ni] ?? 1)) / 2;
+      const nk = top.k + CELL * len * m;
+      if (nk < (cost[ni] ?? Infinity)) {
+        cost[ni] = nk;
+        parent[ni] = top.v;
+        heap.push(nk, ni);
+      }
+    }
+  }
+  return { cols, rows, cost, parent, start };
+}
+
+export type PathResult = { path: Vec[]; cost: number };
+
+/** Shortest legal path to `to` within budget, or null. */
+export function findPath(
+  map: OwMap,
+  q: MoveQuery,
+  to: Vec,
+  field: CostField = costField(map, q),
+): PathResult | null {
+  if (!canStand(map, q, to)) return null;
+  if (segmentClear(map, q, q.from, to)) {
+    const direct = [q.from, to];
+    const cost = pathCost(map, direct, q.air);
+    if (cost <= q.budget + 0.5) return { path: direct, cost };
+    if (q.air) return null;
+  }
+  const { cols, rows } = field;
+  const tc = Math.min(cols - 1, Math.max(0, Math.floor(to.x / CELL)));
+  const tr = Math.min(rows - 1, Math.max(0, Math.floor(to.y / CELL)));
+  let i = tr * cols + tc;
+  if (!Number.isFinite(field.cost[i] ?? Infinity)) return null;
+  const cells: Vec[] = [];
+  while (i !== -1 && i !== field.start) {
+    cells.push({ x: ((i % cols) + 0.5) * CELL, y: (Math.floor(i / cols) + 0.5) * CELL });
+    i = field.parent[i] ?? -1;
+  }
+  if (i === -1) return null;
+  const raw = [q.from, ...cells.reverse(), to];
+  // String-pull: from each point, jump to the farthest point still in clear line of sight.
+  const smooth: Vec[] = [raw[0]!];
+  let a = 0;
+  while (a < raw.length - 1) {
+    let b = raw.length - 1;
+    while (b > a + 1 && !segmentClear(map, q, raw[a]!, raw[b]!)) b--;
+    smooth.push(raw[b]!);
+    a = b;
+  }
+  const smoothCost = pathCost(map, smooth, q.air);
+  if (smoothCost <= q.budget + 0.5) return { path: smooth, cost: smoothCost };
+  const rawCost = pathCost(map, raw, q.air);
+  return rawCost <= q.budget + 0.5 ? { path: raw, cost: rawCost } : null;
+}
+
+/**
+ * The outline of the reachable area, as line segments (marching squares over the cost field).
+ * Lets the client draw a smooth "how far can I go" shape with no visible grid.
+ */
+export function reachOutline(field: CostField, budget: number): [Vec, Vec][] {
+  const { cols, rows, cost } = field;
+  const v = (c: number, r: number) => {
+    const x = cost[r * cols + c] ?? Infinity;
+    return Number.isFinite(x) ? x : budget * 4 + 1000;
+  };
+  const segs: [Vec, Vec][] = [];
+  const lerp = (c1: number, r1: number, c2: number, r2: number): Vec => {
+    const a = v(c1, r1);
+    const b = v(c2, r2);
+    const t = a === b ? 0.5 : Math.max(0, Math.min(1, (budget - a) / (b - a)));
+    return { x: (c1 + (c2 - c1) * t + 0.5) * CELL, y: (r1 + (r2 - r1) * t + 0.5) * CELL };
+  };
+  for (let r = 0; r < rows - 1; r++) {
+    for (let c = 0; c < cols - 1; c++) {
+      const tl = v(c, r) <= budget ? 1 : 0;
+      const tr = v(c + 1, r) <= budget ? 1 : 0;
+      const br = v(c + 1, r + 1) <= budget ? 1 : 0;
+      const bl = v(c, r + 1) <= budget ? 1 : 0;
+      const idx = (tl << 3) | (tr << 2) | (br << 1) | bl;
+      if (idx === 0 || idx === 15) continue;
+      const top = () => lerp(c, r, c + 1, r);
+      const right = () => lerp(c + 1, r, c + 1, r + 1);
+      const bottom = () => lerp(c, r + 1, c + 1, r + 1);
+      const left = () => lerp(c, r, c, r + 1);
+      const add = (p: Vec, q: Vec) => segs.push([p, q]);
+      switch (idx) {
+        case 1:
+        case 14:
+          add(left(), bottom());
+          break;
+        case 2:
+        case 13:
+          add(bottom(), right());
+          break;
+        case 3:
+        case 12:
+          add(left(), right());
+          break;
+        case 4:
+        case 11:
+          add(top(), right());
+          break;
+        case 6:
+        case 9:
+          add(top(), bottom());
+          break;
+        case 7:
+        case 8:
+          add(left(), top());
+          break;
+        case 5:
+          add(left(), top());
+          add(bottom(), right());
+          break;
+        case 10:
+          add(top(), right());
+          add(left(), bottom());
+          break;
+      }
+    }
+  }
+  return segs;
+}

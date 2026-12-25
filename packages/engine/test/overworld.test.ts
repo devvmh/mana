@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyOwCommand,
+  attackableTargets,
+  CELL,
+  costField,
+  damage,
+  findPath,
+  type OwCommand,
+  type OwState,
+  type OwUnit,
+  moveQuery,
+  newSkirmish,
+  pathCost,
+  previewAttack,
+  reachOutline,
+  RIVER_CROSSING,
+  unitDef,
+} from '../src/index.ts';
+
+function blank(): OwState {
+  const s = newSkirmish({ seed: 'ow' });
+  s.units = {};
+  return s;
+}
+
+function put(s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) {
+  const id = `t${s.nextId++}`;
+  const d = unitDef({ defId } as OwUnit);
+  s.units[id] = {
+    id,
+    owner,
+    defId,
+    pos: { x, y },
+    hp: d.hp,
+    movesLeft: d.move,
+    hasAttacked: false,
+    movedThisTurn: false,
+    fortified: false,
+    ...extra,
+  };
+  return s.units[id]!;
+}
+
+function run(s: OwState, ...cmds: OwCommand[]) {
+  let state = s;
+  const events = [];
+  for (const cmd of cmds) {
+    const r = applyOwCommand(state, cmd);
+    if (!r.ok) throw new Error(`${cmd.type}: ${r.error}`);
+    state = r.state;
+    events.push(...r.events);
+  }
+  return { state, events };
+}
+
+describe('skirmish setup', () => {
+  it('gives both seats a mirrored army with a sovereign', () => {
+    const s = newSkirmish({ seed: 'x' });
+    const p1 = Object.values(s.units).filter((u) => u.owner === 'p1');
+    const p2 = Object.values(s.units).filter((u) => u.owner === 'p2');
+    expect(p1.length).toBe(p2.length);
+    expect(p1.filter((u) => unitDef(u).sovereign)).toHaveLength(1);
+    for (const u of Object.values(s.units)) {
+      expect(findPath(s.map, { ...moveQuery(s, u), budget: 1 }, u.pos)).not.toBeNull();
+    }
+  });
+});
+
+describe('pathfinding', () => {
+  it('goes straight across open ground', () => {
+    const s = blank();
+    const u = put(s, 'footman', 'p1', 200, 200);
+    const r = findPath(s.map, moveQuery(s, u), { x: 350, y: 200 });
+    expect(r?.path).toHaveLength(2);
+    expect(r?.cost).toBeCloseTo(150, 0);
+  });
+
+  it('routes ground units around the river through a ford, and fliers straight over', () => {
+    const s = blank();
+    const foot = put(s, 'footman', 'p1', 1080, 800, { movesLeft: 2000 });
+    const r = findPath(s.map, moveQuery(s, foot), { x: 1330, y: 500 });
+    expect(r).not.toBeNull();
+    expect(r!.path.length).toBeGreaterThan(2);
+    const gry = put(s, 'gryphon', 'p1', 1080, 500);
+    const air = findPath(s.map, moveQuery(s, gry), { x: 1330, y: 500 });
+    expect(air?.path).toHaveLength(2);
+  });
+
+  it('refuses destinations in water, out of budget, or on top of a unit', () => {
+    const s = blank();
+    const u = put(s, 'footman', 'p1', 1000, 500);
+    put(s, 'footman', 'p1', 1050, 400);
+    const q = moveQuery(s, u);
+    expect(findPath(s.map, q, { x: 1200, y: 500 })).toBeNull();
+    expect(findPath(s.map, q, { x: 1000, y: 1400 })).toBeNull();
+    expect(findPath(s.map, q, { x: 1052, y: 402 })).toBeNull();
+  });
+
+  it('charges double inside forests', () => {
+    const forestRow = [
+      { x: 650, y: 350 },
+      { x: 800, y: 350 },
+    ];
+    expect(pathCost(RIVER_CROSSING, forestRow, false)).toBeCloseTo(300, -1);
+    expect(pathCost(RIVER_CROSSING, forestRow, true)).toBeCloseTo(150, 0);
+  });
+
+  it('produces a reach outline', () => {
+    const s = blank();
+    const u = put(s, 'footman', 'p1', 400, 400);
+    const field = costField(s.map, moveQuery(s, u));
+    expect(reachOutline(field, u.movesLeft).length).toBeGreaterThan(20);
+    // Regression: diagonal cells must be expanded too (float32 costs once made the area a "+").
+    const c = Math.floor(400 / CELL) + 4;
+    const diag = field.cost[c * field.cols + c]!;
+    expect(diag).toBeLessThan(4 * CELL * Math.SQRT2 + CELL);
+  });
+});
+
+describe('combat', () => {
+  it('uses the damage table, fortify and retaliation', () => {
+    const s = blank();
+    const a = put(s, 'footman', 'p1', 400, 400);
+    const b = put(s, 'footman', 'p2', 425, 400);
+    expect(damage(a, b)).toBe(4);
+    b.fortified = true;
+    expect(damage(a, b)).toBe(3);
+    const p = previewAttack(s, a, b);
+    expect(p.retaliation).toBe(2);
+    const { state } = run(s, { type: 'attack', unitId: a.id, targetId: b.id });
+    expect(state.units[b.id]!.hp).toBe(11);
+    expect(state.units[a.id]!.hp).toBe(12);
+    expect(state.units[a.id]!.movesLeft).toBe(0);
+  });
+
+  it('melee cannot hit fliers; stiff units never retaliate', () => {
+    const s = blank();
+    const foot = put(s, 'footman', 'p1', 400, 400);
+    put(s, 'gryphon', 'p2', 425, 400);
+    expect(attackableTargets(s, foot)).toHaveLength(0);
+    const arch = put(s, 'archer', 'p1', 600, 600);
+    const cat = put(s, 'catapult', 'p2', 700, 600);
+    expect(previewAttack(s, arch, cat).retaliation).toBe(0);
+  });
+
+  it('dash keeps movement, escape grants a half move', () => {
+    const s = blank();
+    const rider = put(s, 'rider', 'p1', 400, 400);
+    put(s, 'archer', 'p2', 425, 400);
+    const after = run(s, { type: 'attack', unitId: rider.id, targetId: Object.keys(s.units)[1]! }).state;
+    expect(after.units[rider.id]!.movesLeft).toBe(300);
+    const s2 = blank();
+    const g = put(s2, 'gryphon', 'p1', 400, 400);
+    const t = put(s2, 'footman', 'p2', 425, 400);
+    expect(run(s2, { type: 'attack', unitId: g.id, targetId: t.id }).state.units[g.id]!.movesLeft).toBe(170);
+  });
+
+  it('splash damages enemies near the target', () => {
+    const s = blank();
+    const cat = put(s, 'catapult', 'p1', 300, 800);
+    const t1 = put(s, 'footman', 'p2', 600, 800);
+    const t2 = put(s, 'footman', 'p2', 630, 830);
+    const { state, events } = run(s, { type: 'attack', unitId: cat.id, targetId: t1.id });
+    expect(events.some((e) => e.t === 'splashed')).toBe(true);
+    expect(state.units[t2.id]!.hp).toBeLessThan(14);
+  });
+
+  it('killing the sovereign ends the game', () => {
+    const s = blank();
+    const a = put(s, 'catapult', 'p1', 300, 800);
+    put(s, 'sovereign', 'p2', 600, 800, { hp: 3 });
+    put(s, 'sovereign', 'p1', 200, 200);
+    const sov = Object.values(s.units).find((u) => u.owner === 'p2')!;
+    const { state, events } = run(s, { type: 'attack', unitId: a.id, targetId: sov.id });
+    expect(state.status).toBe('ended');
+    expect(state.winner).toBe('p1');
+    expect(events.some((e) => e.t === 'gameEnded')).toBe(true);
+  });
+});
+
+describe('turns', () => {
+  it('alternates players, refreshes moves and fortifies units that held still', () => {
+    const s = blank();
+    const a = put(s, 'footman', 'p1', 400, 400);
+    const b = put(s, 'footman', 'p1', 400, 600);
+    let { state } = run(s, { type: 'move', unitId: a.id, to: { x: 450, y: 400 } }, { type: 'endTurn' });
+    expect(state.activePlayer).toBe('p2');
+    expect(state.units[a.id]!.fortified).toBe(false);
+    expect(state.units[b.id]!.fortified).toBe(true);
+    expect(applyOwCommand(state, { type: 'move', unitId: a.id, to: { x: 460, y: 400 } }).ok).toBe(false);
+    ({ state } = run(state, { type: 'endTurn' }));
+    expect(state.turn).toBe(2);
+    expect(state.units[a.id]!.movesLeft).toBe(180);
+  });
+});

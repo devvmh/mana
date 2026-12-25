@@ -17,6 +17,7 @@ import {
   unitDanger,
   type UnitKind,
 } from '@mana/engine';
+import { $, toast } from '../ui.ts';
 import { describeEvent } from './describe.ts';
 import { HellRenderer, type RenderUi } from './render.ts';
 
@@ -36,12 +37,6 @@ const writeBest = (n: number) => {
   } catch {
     /* private mode: best score just isn't remembered */
   }
-};
-
-const $ = <T extends HTMLElement>(id: string) => {
-  const el = document.getElementById(id);
-  if (!el) throw new Error(`missing #${id}`);
-  return el as T;
 };
 
 /** Owns the solo Hell game: state, selection, input and the DOM HUD. Rendering is delegated. */
@@ -82,7 +77,7 @@ export class HellController {
     const before = this.state;
     const r = applyHellCommand(before, cmd);
     if (!r.ok) {
-      this.toast(r.error);
+      toast(r.error);
       return r;
     }
     this.state = r.state;
@@ -150,7 +145,7 @@ export class HellController {
 
   startSpawn(kind: UnitKind) {
     if (!canSpawn(this.state, kind)) {
-      this.toast(`Can't spawn a ${kind}: not enough Food, unit cap reached, or the gate is closed.`);
+      toast(`Can't spawn a ${kind}: not enough Food, unit cap reached, or the gate is closed.`);
       return;
     }
     this.spawnKind = this.spawnKind === kind ? null : kind;
@@ -266,14 +261,6 @@ export class HellController {
     $('gameover').hidden = false;
   }
 
-  private toast(msg: string) {
-    const el = $('toast');
-    el.textContent = msg;
-    el.hidden = false;
-    clearTimeout(Number(el.dataset.timer));
-    el.dataset.timer = String(setTimeout(() => (el.hidden = true), 2500));
-  }
-
   private bindHud() {
     $('btn-delver').addEventListener('click', () => this.startSpawn('delver'));
     $('btn-warden').addEventListener('click', () => this.startSpawn('warden'));
@@ -282,7 +269,7 @@ export class HellController {
     $('go-again').addEventListener('click', () => this.newGame(this.state.seed));
     $('go-new').addEventListener('click', () => this.newGame(randomSeed()));
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
+      if (e.target instanceof HTMLInputElement || document.body.dataset.mode !== 'hell') return;
       if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });
       else if (e.key === 'd' || e.key === 'D') this.startSpawn('delver');
       else if (e.key === 'w' || e.key === 'W') this.startSpawn('warden');
