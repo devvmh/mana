@@ -63,7 +63,7 @@ export class MatchController {
   private readonly aiSeats: Set<string>;
   private readonly aiDelay: number;
   private readonly aiRng: RngState;
-  private readonly bot: MatchBot = MATCH_BOTS.greedy!();
+  private readonly bot: MatchBot;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private aiSteps = 0;
 
@@ -79,12 +79,15 @@ export class MatchController {
       ai?: string[];
       /** Milliseconds between the computer's commands, so you can follow along. */
       aiDelay?: number;
+      /** How well the computer plays. */
+      aiLevel?: 'easy' | 'normal';
     } = {},
   ) {
     this.parts = parts;
     this.aiSeats = new Set(opts.remote ? [] : (opts.ai ?? []));
     this.aiDelay = opts.aiDelay ?? 220;
     this.aiRng = seedRng(`${seed}:ai`);
+    this.bot = MATCH_BOTS[opts.aiLevel ?? 'normal']!();
     this.remote = opts.remote ?? null;
     this.state =
       opts.initial ??
@@ -122,7 +125,8 @@ export class MatchController {
 
   private nameOf(seat: string): string {
     const n = this.remote?.game.seats.find((x) => x.seat === seat)?.name;
-    if (this.aiSeats.has(seat)) return `Computer (${PLAYER_NAMES[seat] ?? seat})`;
+    if (this.aiSeats.has(seat))
+      return `Computer${this.bot.name === 'easy' ? ', Easy' : ''} (${PLAYER_NAMES[seat] ?? seat})`;
     return n ? `${n} (${PLAYER_NAMES[seat] ?? seat})` : (PLAYER_NAMES[seat] ?? seat);
   }
 

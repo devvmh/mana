@@ -6,6 +6,7 @@ import {
   CELL,
   dist,
   BUILDING_DEFS,
+  approachSpot,
   canForage,
   exactClearance,
   canTrainFrom,
@@ -45,6 +46,8 @@ export interface MatchBot {
 export type MatchBotOptions = {
   /** Combat units to gather before marching on the enemy. */
   attackAt?: number;
+  /** Focus fire, strike on the move and pull back badly hurt units (Normal). Off for Easy. */
+  tactics?: boolean;
   /** Granaries to build before teching further. */
   granaries?: number;
   /** Whether to anchor a rift for a second Hellgate. */
@@ -62,6 +65,7 @@ const OW_ORDER = ['riftStone', 'barracks', 'granary', 'riftAnchor', 'aerie'] as 
  */
 export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const attackAt = opts.attackAt ?? 6;
+  const tactics = opts.tactics ?? true;
   const wantGranaries = opts.granaries ?? 1;
   const wantAnchor = opts.anchor ?? true;
   const hell: HellBot = greedyBot();
@@ -268,18 +272,19 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const convert = convertTargets(s, u).sort((a, b) => unitDef(b).cost - unitDef(a).cost)[0];
     if (convert) return { type: 'convert', unitId: u.id, targetId: convert.id };
     if (healTargets(s, u).length >= 2) return { type: 'heal', unitId: u.id };
-    // Attack: prefer kills, then the most damage for the least retaliation.
+    // Attack: prefer kills, then the most damage for the least retaliation. With tactics, focus
+    // fire on the already wounded, so damage turns into kills.
+    const score = (t: { id: string; hp: number }, p: NonNullable<ReturnType<typeof previewAttack>>) => {
+      const tu = s.units[t.id];
+      const wounded = tactics && tu ? (1 - tu.hp / unitDef(tu).hp) * 25 : 0;
+      return (
+        (p.kills ? 50 : 0) + p.damage - p.retaliation * 1.5 + wounded + (tu && unitDef(tu).sovereign ? 30 : 0)
+      );
+    };
     const targets = attackableTargets(s, u)
       .map((t) => ({ t, p: previewAttack(s, u, t.id)! }))
       .filter(({ p }) => !p.attackerDies || p.kills)
-      .sort((a, b) => {
-        const score = (x: typeof a) =>
-          (x.p.kills ? 50 : 0) +
-          x.p.damage -
-          x.p.retaliation * 1.5 +
-          (s.units[x.t.id] && unitDef(s.units[x.t.id]!).sovereign ? 30 : 0);
-        return score(b) - score(a);
-      });
+      .sort((a, b) => score(b.t, b.p) - score(a.t, a.p));
     if (targets[0]) return { type: 'attack', unitId: u.id, targetId: targets[0].t.id };
     if (planRite(s, u).ok) return { type: 'rite', unitId: u.id };
     if (canForage(s, u)) return { type: 'forage', unitId: u.id };
@@ -287,6 +292,45 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const enemies = Object.values(s.units).filter((o) => o.owner !== me);
     const enemySov = enemies.find((o) => unitDef(o).sovereign);
     const mySov = Object.values(s.units).find((o) => o.owner === me && unitDef(o).sovereign);
+    if (tactics) {
+      // Pull back badly hurt units that enemies can reach next turn (toward a healer or the Sovereign).
+      const reachable = (o: OwUnit) =>
+        dist(o.pos, u.pos) < unitDef(o).move + unitDef(o).range + unitDef(o).radius + d.radius;
+      if (
+        u.hp <= d.hp * 0.35 &&
+        enemies.some(reachable) &&
+        !enemies.some((o) => unitDef(o).sovereign && reachable(o))
+      ) {
+        const healer = Object.values(s.units).find(
+          (o) => o.owner === me && o.id !== u.id && unitDef(o).keywords.includes('heal'),
+        );
+        const home = healer?.pos ?? mySov?.pos;
+        if (home && dist(home, u.pos) > 80) return stepToward(s, u, home, 40);
+      }
+      // Strike on the move: the best target it can reach and hit this turn, if the trade is good
+      // and (until the army attacks) the target is near home or already in the fight.
+      if (!u.hasAttacked) {
+        const field = unitCostField(s, u);
+        const options = enemies
+          .filter((o) => dist(o.pos, u.pos) < u.movesLeft + d.range + 60)
+          .map((o) => {
+            const at = approachSpot(s, u, o.id, field);
+            if (!at) return null;
+            const mover = { ...u, pos: at, movedThisTurn: true };
+            const p = previewAttack({ ...s, units: { ...s.units, [u.id]: mover } }, mover, o.id);
+            return p && (!p.attackerDies || p.kills) ? { o, p } : null;
+          })
+          .filter((x): x is { o: OwUnit; p: NonNullable<ReturnType<typeof previewAttack>> } => !!x)
+          .filter(
+            ({ o }) =>
+              army.length >= attackAt || (mySov && dist(o.pos, mySov.pos) < 450) || o.hp < unitDef(o).hp,
+          )
+          .sort((a, b) => score(b.o, b.p) - score(a.o, a.p));
+        const best = options[0];
+        if (best && score(best.o, best.p) > 0)
+          return { type: 'moveAttack', unitId: u.id, targetId: best.o.id };
+      }
+    }
     const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450) : [];
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
@@ -334,8 +378,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const cmd =
         unitDef(u).builder && !u.hasAttacked ? builderCommand(ow, me, u) : armyCommand(ow, me, u, army);
       // One move per unit per turn (then it may still attack), so a stuck plan can't loop forever.
-      if (cmd && !(cmd.type === 'move' && done.has(`${u.id}:m`))) {
-        if (cmd.type === 'move') done.add(`${u.id}:m`);
+      const moving = cmd?.type === 'move' || cmd?.type === 'moveAttack';
+      if (cmd && !(moving && done.has(`${u.id}:m`))) {
+        if (moving) done.add(`${u.id}:m`);
         return { type: 'ow', cmd };
       }
       done.add(u.id);
@@ -355,6 +400,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
 export const MATCH_BOTS: Record<string, () => MatchBot> = {
   greedy: () => greedyMatchBot(),
+  /** Difficulty levels for play against the computer. */
+  normal: () => ({ ...greedyMatchBot(), name: 'normal' }),
+  easy: () => ({ ...greedyMatchBot({ tactics: false, attackAt: 8 }), name: 'easy' }),
   rush: () => ({ ...greedyMatchBot({ attackAt: 3, granaries: 0, anchor: false }), name: 'rush' }),
   turtle: () => ({ ...greedyMatchBot({ attackAt: 10, granaries: 2 }), name: 'turtle' }),
 };

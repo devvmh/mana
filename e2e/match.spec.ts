@@ -150,9 +150,9 @@ test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ p
 
 test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#match-opp').selectOption('ai');
+  await page.locator('#match-opp').selectOption('easy');
   await page.locator('#match-start').click();
-  await page.waitForURL(/ai=p2/);
+  await page.waitForURL(/ai=p2&level=easy/);
   // Speed the computer up for the test.
   await page.goto(page.url() + '&aiDelay=5&seed=e2e-ai');
   await page.evaluate(() => window.__mana!.ready);

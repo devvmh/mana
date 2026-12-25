@@ -244,6 +244,7 @@ async function start(hook: ManaTestHook): Promise<void> {
           : {}),
         ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
         ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
+        aiLevel: url.searchParams.get('level') === 'easy' ? 'easy' : 'normal',
       });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {
