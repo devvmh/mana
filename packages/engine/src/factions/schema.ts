@@ -26,19 +26,27 @@ const UnitSchema = z.object({
   id: Id,
   name: z.string().min(1).max(40),
   glyph: z.string().min(1).max(2),
-  radius: z.number().min(6).max(40),
+  radius: z.number().min(6).max(40).describe('Body radius in world units (a footman is 12).'),
   hp: z.number().int().min(1).max(200),
-  move: z.number().min(0).max(1000),
-  range: z.number().min(0).max(1000),
+  move: z.number().min(0).max(1000).describe('Movement per turn in world units (forest costs double).'),
+  range: z.number().min(0).max(1000).describe('Attack reach, edge to edge. Melee is about 6–8.'),
   attack: z.number().min(0).max(50),
-  attackType: z.enum(['melee', 'ranged', 'siege', 'magic', 'antiair']),
+  attackType: z
+    .enum(['melee', 'ranged', 'siege', 'magic', 'antiair'])
+    .describe('Damage type; see DAMAGE_TABLE for multipliers against each armor.'),
   armor: z.enum(['light', 'heavy', 'air', 'structure']),
-  air: z.boolean().default(false),
-  domain: z.enum(['ground', 'naval', 'amphibious']).default('ground'),
-  keywords: z.array(Keyword).default([]),
-  sovereign: z.boolean().default(false),
-  builder: z.boolean().default(false),
-  cost: z.number().int().min(0).max(500),
+  air: z
+    .boolean()
+    .default(false)
+    .describe('Flies: ignores terrain; only ranged, magic and anti-air can hit it.'),
+  domain: z
+    .enum(['ground', 'naval', 'amphibious'])
+    .default('ground')
+    .describe('Surface movement: land only, water only, or both.'),
+  keywords: z.array(Keyword).default([]).describe('Abilities from the shared vocabulary (docs/modding.md).'),
+  sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
+  builder: z.boolean().default(false).describe('Can raise buildings.'),
+  cost: z.number().int().min(0).max(500).describe('Mana to train.'),
   blurb: z.string().max(200).default(''),
 });
 
@@ -46,26 +54,30 @@ const BuildingSchema = z.object({
   id: Id,
   name: z.string().min(1).max(40),
   glyph: z.string().min(1).max(2),
-  role: z.enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor', 'harbor', 'bridge']),
+  role: z
+    .enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor', 'harbor', 'bridge'])
+    .describe('What the building is for. Bots plan by role, so give each role at most one building.'),
   radius: z.number().min(8).max(60),
   hp: z.number().int().min(1).max(500),
   cost: z.number().int().min(0).max(500),
-  buildTurns: z.number().int().min(0).max(10),
-  trains: z.array(Id).default([]),
-  foodBonus: z.number().int().min(0).max(10).default(0),
-  manaIncome: z.number().int().min(0).max(20).default(0),
-  onRift: z.boolean().default(false),
-  upgradeOf: Id.nullable().default(null),
-  anchor: z.boolean().default(false),
-  coastal: z.boolean().default(false),
-  foodCap: z.number().int().min(0).max(20).default(0),
-  bridge: z.boolean().default(false),
+  buildTurns: z.number().int().min(0).max(10).describe('Owner turns to finish. 0 = start-only (the Hall).'),
+  trains: z.array(Id).default([]).describe('Unit ids this building trains (one per turn).'),
+  foodBonus: z.number().int().min(0).max(10).default(0).describe('Extra Hell Food per turn.'),
+  manaIncome: z.number().int().min(0).max(20).default(0).describe('Mana per turn.'),
+  onRift: z.boolean().default(false).describe('Must be placed on a rift site.'),
+  upgradeOf: Id.nullable().default(null).describe('Built by upgrading this building in place.'),
+  anchor: z.boolean().default(false).describe('Opens a second Hellgate while it stands.'),
+  coastal: z.boolean().default(false).describe('Must be built on the shore (launches ships).'),
+  foodCap: z.number().int().min(0).max(20).default(0).describe('Raises the Hell Food cap.'),
+  bridge: z.boolean().default(false).describe('Placed on water; spans to the nearest banks.'),
   blurb: z.string().max(200).default(''),
 });
 
 const Offset = z.object({ dx: z.number(), dy: z.number() });
 
 export const FactionSchema = z.object({
+  /** Editor hint only: points at faction.schema.json for autocompletion. */
+  $schema: z.string().optional(),
   schema: z.literal(FACTION_SCHEMA_VERSION),
   id: Id,
   name: z.string().min(1).max(40),
@@ -79,10 +91,17 @@ export const FactionSchema = z.object({
   }),
   hell: z
     .object({
-      delverMove: z.number().int().min(1).max(4).nullable().default(null),
-      hellsworn: z.boolean().default(false),
-      offering: z.boolean().default(false),
-      cleansing: z.boolean().default(false),
+      delverMove: z
+        .number()
+        .int()
+        .min(1)
+        .max(4)
+        .nullable()
+        .default(null)
+        .describe('Light-footed: Delver move.'),
+      hellsworn: z.boolean().default(false).describe('Half demon attraction unless Bloodied.'),
+      offering: z.boolean().default(false).describe('Wardens can sacrifice themselves to put Heat on a hex.'),
+      cleansing: z.boolean().default(false).describe('Cleanse Husks; Delvers wash away Heat and Sin.'),
     })
     .default({ delverMove: null, hellsworn: false, offering: false, cleansing: false }),
 });
@@ -125,4 +144,13 @@ export function loadFaction(data: unknown): FactionDef {
   if (!f.start.army.some((a) => units[a.defId]?.sovereign)) problems.push('start army needs the sovereign');
   if (problems.length) throw new Error(`faction ${f.id}: ${problems.join('; ')}`);
   return { id: f.id, name: f.name, blurb: f.blurb, units, buildings, start: f.start, hell: f.hell };
+}
+
+/** JSON Schema for faction files (input shape: defaults are optional). */
+export function factionJsonSchema(): object {
+  return {
+    ...z.toJSONSchema(FactionSchema, { io: 'input' }),
+    title: 'Mana faction',
+    description: 'One faction for Mana. See docs/modding.md.',
+  };
 }

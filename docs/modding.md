@@ -1,0 +1,92 @@
+# Modding factions
+
+A faction is **one folder with one file**: `packages/engine/src/factions/<id>/faction.json`. The file holds the faction's whole identity:
+
+- its name and blurb;
+- every unit and building, with all their numbers;
+- its starting army;
+- its Hell traits.
+
+There's no code in it. The rules live in the engine as a shared **vocabulary** (keywords, roles, Hell traits) that every faction draws from. So a new faction is a new combination of existing abilities and numbers, and any faction can use any ability.
+
+```
+packages/engine/src/factions/
+  faction.schema.json   ← JSON Schema, for editor autocompletion and checking
+  schema.ts             ← the zod schema and loadFaction (the validator)
+  index.ts              ← the registry
+  concord/   faction.json  README.md
+  cinder/    faction.json  README.md
+  tidecourt/ faction.json  README.md
+```
+
+## Adding a faction
+
+1. Copy a folder, for example `cp -r concord myfaction`, and change `id` in `faction.json` to `myfaction`. The id must match the folder name.
+2. Edit the units, buildings, start and Hell traits. Unit and building ids must be unique across _all_ factions, so prefix them (`my-spearman`).
+3. Register it in `factions/index.ts`: import the JSON, add it to `FACTIONS`, and add it to `PLAYABLE_FACTIONS` to offer it in lobbies.
+4. Run `npm test`. `loadFaction` checks the file against the schema and cross-checks it:
+   - every unit a building trains exists;
+   - upgrades point at real buildings;
+   - there's exactly one Sovereign and at least one builder;
+   - the starting army includes the Sovereign.
+
+   It lists every problem at once. Tests also fail if a folder isn't registered.
+
+5. See how it plays against the others: `npm run sim -- --mode match --matchups --games 20` (add `--map river-delta` for the water map).
+
+The `"$schema": "../faction.schema.json"` line at the top of each file gives you autocompletion and inline errors in editors that support JSON Schema, such as VS Code. If you change `schema.ts`, regenerate the schema with `npm run -w @mana/engine faction-schema`.
+
+Runtime loading of mod files, so you don't have to edit the registry, is planned for milestone M12.
+
+## The vocabulary
+
+### Units
+
+| Field                                             | Meaning                                                                                                                                        |
+| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `radius`, `hp`, `move`, `range`, `attack`, `cost` | Body size, health, movement per turn, edge-to-edge reach, base damage, and mana to train. A footman is about 12 / 15 / 180 / 6 / 5 / 5.        |
+| `attackType`                                      | `melee`, `ranged`, `siege`, `magic` or `antiair`. Each has a multiplier against each armor type (see `DAMAGE_TABLE` in `overworld/roster.ts`). |
+| `armor`                                           | `light`, `heavy`, `air` or `structure`.                                                                                                        |
+| `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                           |
+| `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Only cliffs block amphibious units.                                         |
+| `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                |
+| `builder`                                         | Can raise buildings.                                                                                                                           |
+
+### Keywords (`keywords: [...]`)
+
+| Keyword   | Effect                                                                            |
+| --------- | --------------------------------------------------------------------------------- |
+| `dash`    | May attack, then keep moving with the movement it has left.                       |
+| `escape`  | After attacking, gets a fresh half move.                                          |
+| `fortify` | Takes ⅔ damage if it didn't move last turn.                                       |
+| `stiff`   | Never retaliates.                                                                 |
+| `splash`  | Half damage to enemies within 70 of the target.                                   |
+| `persist` | A kill earns another attack.                                                      |
+| `ambush`  | Its attacks never draw retaliation.                                               |
+| `burn`    | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage. |
+| `heal`    | An action instead of attacking: +4 HP to wounded friends within 110.              |
+| `convert` | An action: take over an enemy in range at 40% HP or less (never a Sovereign).     |
+
+### Buildings
+
+| Field                           | Meaning                                                                                                                                                               |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `role`                          | `hall`, `barracks`, `aerie`, `granary`, `riftStone`, `riftAnchor`, `harbor` or `bridge`. Bots plan their build order by role, so give each role at most one building. |
+| `buildTurns`                    | Owner turns to finish. `0` means start-only, like the Hall.                                                                                                           |
+| `trains`                        | Unit ids it can train, one per turn.                                                                                                                                  |
+| `foodBonus`, `foodCap`          | Extra Hell Food per turn, and extra Food cap (a Granary is +1 and +2).                                                                                                |
+| `manaIncome`                    | Mana per turn.                                                                                                                                                        |
+| `onRift`, `upgradeOf`, `anchor` | Rift Stone and Rift Anchor mechanics: built on a rift site, built as an in-place upgrade, opens a second Hellgate.                                                    |
+| `coastal`                       | Must be on the shore. Needed to launch `naval` units.                                                                                                                 |
+| `bridge`                        | Placed on water and spans to the nearest banks. Armies cross it, ships can't pass under it, and units on it drown if it falls.                                        |
+
+### Hell traits (`hell: {...}`)
+
+| Trait        | Effect                                                                                                  |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `delverMove` | Delvers move this far (Light-footed). `null` is the default of 1.                                       |
+| `hellsworn`  | Units draw half the demons' attraction (rounded down) unless Bloodied.                                  |
+| `offering`   | Wardens can sacrifice themselves to put +5 Heat on a hex up to 3 away.                                  |
+| `cleansing`  | Cleanse adjacent Husks with no Heat. Delvers wash away 1 Heat per demon phase and drain 1 Sin per turn. |
+
+New abilities, such as a new keyword, role or trait, need engine code. Add the rule in the engine, add the name to the enum in `schema.ts`, regenerate the schema, and describe it here.

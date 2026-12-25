@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Each faction is one folder:** `packages/engine/src/factions/<id>/` holds a single `faction.json`, with all its units, buildings, start and Hell traits, plus a short README. There's no code in it.
+  - **Editor support:** a generated `faction.schema.json` gives autocompletion and inline errors.
+  - **New guide:** [docs/modding.md](docs/modding.md) explains how to add a faction and lists the full vocabulary (stats, keywords, building roles, Hell traits).
+  - **New tests:** they fail if the schema file is out of date or a faction folder isn't registered.
+
 ## v0.6 — M6: Tidecourt and water
 
 - **Tidecourt**, the third faction: the Tide Queen (amphibious, Heal), Coral-Shapers (amphibious builders), amphibious Reef Guards, anti-air Harpooners, **Tide-Priests** (Heal), **Sirens** (Convert) and naval **Leviathans** (siege, Splash). It builds a Tide Temple and a **Coral Harbor** (must be on the shore; launches ships onto the water).

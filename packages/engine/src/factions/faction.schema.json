@@ -1,0 +1,360 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "schema": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-zA-Z0-9-]*$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 40
+    },
+    "blurb": {
+      "default": "",
+      "type": "string",
+      "maxLength": 300
+    },
+    "units": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "glyph": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 6,
+            "maximum": 40,
+            "description": "Body radius in world units (a footman is 12)."
+          },
+          "hp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          },
+          "move": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Movement per turn in world units (forest costs double)."
+          },
+          "range": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1000,
+            "description": "Attack reach, edge to edge. Melee is about 6–8."
+          },
+          "attack": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 50
+          },
+          "attackType": {
+            "type": "string",
+            "enum": ["melee", "ranged", "siege", "magic", "antiair"],
+            "description": "Damage type; see DAMAGE_TABLE for multipliers against each armor."
+          },
+          "armor": {
+            "type": "string",
+            "enum": ["light", "heavy", "air", "structure"]
+          },
+          "air": {
+            "default": false,
+            "description": "Flies: ignores terrain; only ranged, magic and anti-air can hit it.",
+            "type": "boolean"
+          },
+          "domain": {
+            "default": "ground",
+            "description": "Surface movement: land only, water only, or both.",
+            "type": "string",
+            "enum": ["ground", "naval", "amphibious"]
+          },
+          "keywords": {
+            "default": [],
+            "description": "Abilities from the shared vocabulary (docs/modding.md).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "dash",
+                "escape",
+                "fortify",
+                "stiff",
+                "splash",
+                "persist",
+                "ambush",
+                "burn",
+                "heal",
+                "convert"
+              ]
+            }
+          },
+          "sovereign": {
+            "default": false,
+            "description": "Exactly one per faction. If it dies, you lose.",
+            "type": "boolean"
+          },
+          "builder": {
+            "default": false,
+            "description": "Can raise buildings.",
+            "type": "boolean"
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500,
+            "description": "Mana to train."
+          },
+          "blurb": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "glyph",
+          "radius",
+          "hp",
+          "move",
+          "range",
+          "attack",
+          "attackType",
+          "armor",
+          "cost"
+        ]
+      }
+    },
+    "buildings": {
+      "minItems": 1,
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9-]*$"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 40
+          },
+          "glyph": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2
+          },
+          "role": {
+            "type": "string",
+            "enum": ["hall", "barracks", "aerie", "granary", "riftStone", "riftAnchor", "harbor", "bridge"],
+            "description": "What the building is for. Bots plan by role, so give each role at most one building."
+          },
+          "radius": {
+            "type": "number",
+            "minimum": 8,
+            "maximum": 60
+          },
+          "hp": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 500
+          },
+          "cost": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 500
+          },
+          "buildTurns": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10,
+            "description": "Owner turns to finish. 0 = start-only (the Hall)."
+          },
+          "trains": {
+            "default": [],
+            "description": "Unit ids this building trains (one per turn).",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9-]*$"
+            }
+          },
+          "foodBonus": {
+            "default": 0,
+            "description": "Extra Hell Food per turn.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "manaIncome": {
+            "default": 0,
+            "description": "Mana per turn.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "onRift": {
+            "default": false,
+            "description": "Must be placed on a rift site.",
+            "type": "boolean"
+          },
+          "upgradeOf": {
+            "default": null,
+            "description": "Built by upgrading this building in place.",
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[a-z][a-zA-Z0-9-]*$"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "anchor": {
+            "default": false,
+            "description": "Opens a second Hellgate while it stands.",
+            "type": "boolean"
+          },
+          "coastal": {
+            "default": false,
+            "description": "Must be built on the shore (launches ships).",
+            "type": "boolean"
+          },
+          "foodCap": {
+            "default": 0,
+            "description": "Raises the Hell Food cap.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
+          "bridge": {
+            "default": false,
+            "description": "Placed on water; spans to the nearest banks.",
+            "type": "boolean"
+          },
+          "blurb": {
+            "default": "",
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "required": ["id", "name", "glyph", "role", "radius", "hp", "cost", "buildTurns"]
+      }
+    },
+    "start": {
+      "type": "object",
+      "properties": {
+        "mana": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 500
+        },
+        "hall": {
+          "type": "object",
+          "properties": {
+            "dx": {
+              "type": "number"
+            },
+            "dy": {
+              "type": "number"
+            },
+            "defId": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9-]*$"
+            }
+          },
+          "required": ["dx", "dy", "defId"]
+        },
+        "army": {
+          "minItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "dx": {
+                "type": "number"
+              },
+              "dy": {
+                "type": "number"
+              },
+              "defId": {
+                "type": "string",
+                "pattern": "^[a-z][a-zA-Z0-9-]*$"
+              }
+            },
+            "required": ["dx", "dy", "defId"]
+          }
+        }
+      },
+      "required": ["mana", "hall", "army"]
+    },
+    "hell": {
+      "default": {
+        "delverMove": null,
+        "hellsworn": false,
+        "offering": false,
+        "cleansing": false
+      },
+      "type": "object",
+      "properties": {
+        "delverMove": {
+          "default": null,
+          "description": "Light-footed: Delver move.",
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 4
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "hellsworn": {
+          "default": false,
+          "description": "Half demon attraction unless Bloodied.",
+          "type": "boolean"
+        },
+        "offering": {
+          "default": false,
+          "description": "Wardens can sacrifice themselves to put Heat on a hex.",
+          "type": "boolean"
+        },
+        "cleansing": {
+          "default": false,
+          "description": "Cleanse Husks; Delvers wash away Heat and Sin.",
+          "type": "boolean"
+        }
+      }
+    }
+  },
+  "required": ["schema", "id", "name", "units", "buildings", "start"],
+  "title": "Mana faction",
+  "description": "One faction for Mana. See docs/modding.md."
+}
