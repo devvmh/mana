@@ -1,0 +1,194 @@
+# Mana RTS — Tech Design
+
+## 1. Goals and constraints
+- **Self-hosted web app.** It runs as one Node process behind nginx at a subpath (e.g. `https://medusa.devinhoward.ca/mana-rts/`), the same pattern as `/tuxeclaw/`.
+- **Turn-based multiplayer.** 1v1 first, then up to 4 players or teams. Hot-seat and online (sync and async).
+- **Server-authoritative.** Clients propose commands and the server validates and applies them. No trust in clients.
+- **One rules engine.** The same TypeScript runs on the server (authoritative) and in the browser (previews: rings, paths, damage, demon intent).
+- **Cheap to run.** No external services. SQLite on disk.
+- **Public GitHub repo**, managed with the `gh` CLI. CI runs on every push.
+
+## 2. Stack
+
+| Concern | Choice | Why |
+|---|---|---|
+| Language | **TypeScript** (strict) everywhere | Shared engine between client and server |
+| Runtime | **Node 24** | Already installed. Has built-in `node:sqlite` and native TS type-stripping for scripts |
+| Repo layout | **npm workspaces** monorepo | No extra tooling |
+| Client build | **Vite** | Fast dev server, simple `base` config for the subpath |
+| Rendering | **PixiJS v8** (WebGL, Canvas fallback) | Scene graph, hit-testing, and room to grow into sprites and effects ("juice") |
+| UI chrome (lobby, HUD, panels) | **Preact** + plain CSS | Tiny. Keeps DOM UI out of the canvas |
+| Server | **Fastify** + `@fastify/websocket` | Lightweight, serves the static client, REST and WS |
+| Persistence | **SQLite** via `node:sqlite` (fallback: `better-sqlite3`) | Single file, zero ops |
+| Validation | **zod** for wire messages | Untrusted client input |
+| Tests | **Vitest** (engine and server). **Playwright** smoke test later | |
+| Lint and format | ESLint + Prettier | |
+| CI | GitHub Actions: typecheck, lint, test, build | |
+
+## 3. Repository layout
+```
+mana-rts/
+├─ packages/
+│  ├─ engine/          # pure game rules: no DOM, no I/O, no Date.now(), no Math.random()
+│  │  ├─ src/
+│  │  │  ├─ state.ts         # GameState types
+│  │  │  ├─ commands.ts      # Command union and validation
+│  │  │  ├─ apply.ts         # applyCommand(state, cmd) → { state, events }
+│  │  │  ├─ rng.ts           # seeded PRNG (sfc32 / mulberry32), state stored in GameState
+│  │  │  ├─ overworld/       # geometry, pathfinding, combat, buildings
+│  │  │  ├─ hell/            # hex math, wells, clamor, demon AI
+│  │  │  ├─ factions/        # data: unit/building/faction definitions (pure data)
+│  │  │  └─ view.ts          # viewFor(state, playerId): redacts hidden info
+│  │  └─ test/
+│  └─ shared/          # wire protocol types + zod schemas (client ↔ server)
+├─ apps/
+│  ├─ client/          # Vite + PixiJS + Preact
+│  │  └─ src/{render/overworld, render/hell, ui, net, input}
+│  └─ server/          # Fastify: static files, REST, WebSocket, SQLite
+│     └─ src/{http, ws, games, db, auth}
+├─ deploy/
+│  ├─ nginx/mana-rts.conf        # location-block snippets
+│  └─ systemd/mana-rts.service
+├─ docs/  (game-design.md, tech-design.md, roadmap.md)
+└─ .github/workflows/ci.yml
+```
+
+## 4. Engine architecture
+
+### 4.1 State as data, rules as a reducer
+```ts
+type GameState = {
+  version: number;            // increments on every applied command
+  rngState: [number, number, number, number]; // server-only; stripped from views
+  round: number;
+  activePlayer: PlayerId;
+  phase: 'income' | 'overworld' | 'hell' | 'demons' | 'ended';
+  players: Record<PlayerId, PlayerState>;    // mana, faction, team, sovereignId…
+  overworld: { map: OverworldMapRef; units: Record<UnitId, OwUnit>; buildings: …; riftStones: … };
+  hell: { map: HellMapRef; units: Record<UnitId, HellUnit>; demons: Demon[]; clamor: Record<HexKey, number>; wandererOdds: number };
+};
+
+function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ state: GameState; events: GameEvent[] }, RuleError>;
+```
+- **Pure and deterministic.** The only randomness is the seeded RNG stored in state, so replaying the command log from the initial state reproduces the game exactly. That gives us replays, bug reports, and regression tests.
+- **Commands** are player intent: `OwMove{unitId, path}`, `OwAttack`, `OwBuild`, `OwTrain`, `HellSpawn`, `HellMove`, `HellAttack`, `EndPhase`, and so on. The engine re-validates every command, including recomputing path legality and length.
+- **Events** describe what happened (`UnitMoved`, `DamageDealt`, `UnitDevoured`, `UnitCorrupted`, `ManaCollected`…). Clients animate from events, not from diffing state, which gives feedback for free.
+- **System steps** (income, demon phase) run inside `EndPhase`. Nothing happens off the clock.
+- **Data-driven balance.** All units, buildings, factions, and tuning constants (Clamor amounts, demon sense radius, wanderer odds…) live in `factions/*.ts` and `tuning.ts` as plain objects.
+
+### 4.2 Overworld geometry (continuous space)
+- World units are floats. Units are circles `{x, y, r}`. Terrain is polygons tagged `water | forest | cliff | lava`.
+- **Pathfinding:** a visibility graph over obstacle polygons inflated by each size class (small/medium/large, precomputed per map), with A* on top. Forest is a cost multiplier. Naval units invert the walkable set (water only).
+- **Legality:** path length ≤ move. The swept circle doesn't intersect blocking terrain or enemy units, and the endpoint doesn't overlap any unit.
+- **Range checks:** edge-to-edge distance (`dist − rA − rB ≤ range`), so big units aren't penalised.
+- **Floating-point determinism:** only the server's result is authoritative. The client preview uses the same code, and a mismatch is cosmetic at worst. Values are rounded to 0.01 when stored, to keep logs stable.
+- **Spatial index:** a simple uniform grid bucket for broad-phase queries, which is invisible to players. Unit counts are small (<200), so this is mostly future-proofing.
+
+### 4.3 Hell (hex)
+- Axial coordinates `(q, r)` with key `"q,r"`. Pointy-top hexes. Standard neighbours, distance, line, and BFS ranges.
+- **Demon AI** is a pure function `planDemon(state, demon) → { target, path, reach, tie: boolean }`.
+  - Used by the **engine** during the demon phase, with the RNG.
+  - Used by the **client** for the live intent preview, *without* the RNG (ties are flagged with "?"). The client never has the seed, so it can't predict hidden randomness.
+- Clamor is a sparse map: hex → number. Bloodied is a per-unit counter.
+
+### 4.4 Hidden information
+`viewFor(state, playerId)` produces what a player may see: `rngState` is stripped, and fog of war (later) filters Overworld units outside vision. The server *only* sends views, never raw state. The seam exists from day one even though the MVP has perfect information.
+
+## 5. Server
+
+### 5.1 Responsibilities
+- Serve the built client (static files) under `BASE_PATH`.
+- REST: create game, join game, list my games, fetch a game view, fetch a replay.
+- WebSocket: live command submission and event broadcast.
+- Persist games and command logs. Enforce turn order.
+
+### 5.2 Identity (lightweight)
+- On first visit the client creates a **guest identity**: a display name plus a random secret token, stored in localStorage. The server stores a hash of the token.
+- Games are joined through an **invite link** (`/mana-rts/g/<gameId>?seat=<code>`).
+- Real accounts and OAuth are out of scope until needed.
+
+### 5.3 Data model (SQLite)
+```sql
+players(id TEXT PK, name TEXT, token_hash TEXT, created_at INT)
+games(id TEXT PK, created_at INT, status TEXT, config JSON, seed TEXT, current_version INT)
+seats(game_id TEXT, seat INT, player_id TEXT NULL, faction TEXT, team INT, invite_code TEXT, PRIMARY KEY(game_id, seat))
+commands(game_id TEXT, version INT, player_id TEXT, command JSON, created_at INT, PRIMARY KEY(game_id, version))
+snapshots(game_id TEXT, version INT, state JSON, PRIMARY KEY(game_id, version))   -- every round, for fast load
+```
+- Loading a game means taking the latest snapshot and replaying the commands after it.
+- Applying a command happens in one transaction: insert the command, bump `current_version`, and maybe write a snapshot.
+
+### 5.4 Wire protocol (WebSocket, JSON, zod-validated)
+```
+C→S  { t:'hello', token }
+C→S  { t:'sub', gameId }
+C→S  { t:'cmd', gameId, expectedVersion, cmd }
+S→C  { t:'view', gameId, version, view }                     // on subscribe / resync
+S→C  { t:'events', gameId, fromVersion, toVersion, events, view? }
+S→C  { t:'reject', gameId, reason, version }
+```
+- **Optimistic concurrency:** a command whose `expectedVersion` is stale is rejected and the client resyncs. Turn-based play makes conflicts rare.
+- **Reconnect:** the client re-subscribes and the server sends the current view.
+- **Async play:** the same flow. Players can close the tab and come back. Turn notifications (email, push) are a later addition.
+
+### 5.5 Hot-seat mode
+Runs the engine entirely client-side with no server game. This is useful for the early milestones and for quick local play. It uses the same engine and commands. A "pass the device" screen hides the board between players.
+
+## 6. Client
+- **Two Pixi scenes**, Overworld and Hell, with a phase banner and a quick-peek toggle. Each has its own camera (pan and zoom, pinch on touch).
+- **Render from state, animate from events.** The state store keeps the latest view, and an event queue plays animations before the store settles to the new view.
+- **Preview layer:** engine functions called on hover (path plus legality, threat rings, damage preview, demon intent recompute). These are pure functions on the local view and need no network.
+- **Input:** mouse and touch. Click to select, hover or drag to preview, click to commit, Esc to cancel. Keyboard shortcuts for End Phase, Next Unit, and the Hell/Overworld toggle.
+- **Placeholder art:** vector shapes and faction colours, with simple glyph icons. Assets go in `apps/client/public/assets/` and are loaded relative to `import.meta.env.BASE_URL`.
+
+## 7. Configuration and the subpath
+- `BASE_PATH` env var (default `/mana-rts/`). The server mounts static files, `/api`, and `/ws` under it.
+- Vite `base: process.env.BASE_PATH ?? '/mana-rts/'`. All asset URLs are relative to `BASE_URL`. No absolute `/assets/…`.
+- `PORT` (default `8787`), `DB_PATH` (default `./data/mana-rts.sqlite`).
+
+## 8. Environments and deployment
+
+### 8.1 Dev, phase 1 (what we start with): Vite dev server behind nginx
+- `npm run dev` runs the Vite dev server on `:5173` (with `--base /mana-rts/`) and the Fastify server on `:8787`. Vite proxies `/mana-rts/api` and `/mana-rts/ws` to Fastify.
+- nginx proxies the public subpath to Vite, and needs WebSocket upgrade for both HMR and the game socket:
+
+```nginx
+# inside the existing server { } block for medusa.devinhoward.ca
+location = /mana-rts { return 301 /mana-rts/; }
+location /mana-rts/ {
+    proxy_pass http://127.0.0.1:5173;          # dev: Vite.  prod: 8787 (Fastify)
+    proxy_http_version 1.1;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection "upgrade";
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+    proxy_read_timeout 1h;                     # long-lived game sockets
+}
+```
+- Vite also needs `server.allowedHosts: ['medusa.devinhoward.ca']` and `server.hmr.clientPort: 443`, so that HMR works through the proxy.
+
+### 8.2 Prod-ish: single Node process
+- `npm run build` builds the client into `apps/server/public`, and `npm start` runs Fastify on `:8787`, serving everything.
+- Switch nginx `proxy_pass` to `:8787`.
+- A systemd user unit (`deploy/systemd/mana-rts.service`) with `Restart=on-failure`.
+- Backups: copy the SQLite file (the `.backup` command) from a nightly cron.
+
+## 9. Quality strategy
+- **Engine unit tests:** hex math, geometry, path legality, combat table, demon targeting (golden scenarios: "given this map, the demon goes here").
+- **Determinism test:** play N random legal commands with seed S, record the log, replay it, and assert the final state is identical.
+- **Property tests (light):** no unit overlap after any move, mana never negative, a unit never acts twice in a phase.
+- **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, 2-catch resolution). The same fixtures load into a dev "sandbox" page for visual debugging.
+- **CI:** typecheck, lint, test, and build on push and PR.
+
+## 10. Security notes
+- All client input is zod-validated, then rule-validated by the engine.
+- Tokens are random 32 bytes, stored only as SHA-256 on the server.
+- Rate-limit WS messages per connection. Cap game creation per identity.
+- No secrets in the repo. Config comes from env vars, with `.env` gitignored.
+
+## 11. Decisions deferred
+- An AI opponent: start with a heuristic AI in the engine package (it runs on the server for online play and in the client for offline play). Revisit MCTS later.
+- Fog of war in the Overworld (the `viewFor` seam is ready).
+- Sprite art pipeline, sound.
+- Turn notifications (email, web push).
