@@ -36,8 +36,10 @@ export const isGateOpen = (g: Gate): boolean => g.reopenTurn === null;
 export function unitAttraction(s: HellState, u: HellUnit): number {
   const bloodied = isBloodied(s, u);
   const base = 1 + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
-  // Hellsworn: demons barely notice Cinder units unless they're Bloodied.
-  return s.players[u.owner]?.traits?.hellsworn && !bloodied ? Math.floor(base / 2) : base;
+  // Hellsworn (Cinder): demons barely notice them, until they're Bloodied. Then their burning
+  // blood draws demons twice as hard as anyone else's.
+  if (!s.players[u.owner]?.traits?.hellsworn) return base;
+  return bloodied ? base * s.tuning.heat.hellswornBloodiedMult : Math.floor(base / 2);
 }
 
 /** A unit's move per turn, after faction traits (Light-footed Delvers). */

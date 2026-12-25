@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Hellsworn, now double-edged:** Cinder units in Hell still draw half the demons' attention while unhurt, but once Bloodied they draw **twice as much** as anyone else's (tuning `heat.hellswornBloodiedMult`). A fight in Hell lights a Cinder unit up.
 - **Play against the computer:** the full match menu has an Opponent picker, Computer (the default, plays Red) or Hot-seat. The computer plays its whole turn in both worlds a step at a time, so you can follow it, and there's no pass-the-device screen. The banner shows whose turn it is. In the URL, `ai=p2` (or `p1`, or `p1,p2` to watch) sets which seats it plays, and `aiDelay` sets its speed in ms.
 
 ## v0.7 — M7: Thornwild

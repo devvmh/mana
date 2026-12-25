@@ -23,6 +23,8 @@ export const DEFAULT_HELL_TUNING = {
     bloodiedBonus: 2,
     /** Bloodied lasts until the end of the owner's next turn. */
     bloodiedTurns: 1,
+    /** Hellsworn (Cinder) units draw demons this many times as hard while Bloodied. */
+    hellswornBloodiedMult: 2,
     huskEmission: 1,
     decayPerPhase: 1,
   },
