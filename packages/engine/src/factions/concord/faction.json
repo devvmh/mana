@@ -1,0 +1,229 @@
+{
+  "$schema": "../faction.schema.json",
+  "schema": 1,
+  "id": "concord",
+  "name": "Skyhold Concord",
+  "blurb": "Knights of the high cliffs. The best air in the game, backed by steady spears and longbows. In Hell, Light-footed Delvers move 2.",
+  "units": [
+    {
+      "id": "sky-sovereign",
+      "name": "High Warden",
+      "glyph": "S",
+      "radius": 18,
+      "hp": 32,
+      "move": 190,
+      "range": 8,
+      "attack": 6,
+      "attackType": "melee",
+      "armor": "heavy",
+      "keywords": ["fortify"],
+      "sovereign": true,
+      "cost": 0,
+      "blurb": "The Concord’s sovereign. If it falls, you lose."
+    },
+    {
+      "id": "sky-builder",
+      "name": "Mason",
+      "glyph": "B",
+      "radius": 11,
+      "hp": 8,
+      "move": 170,
+      "range": 6,
+      "attack": 2,
+      "attackType": "melee",
+      "armor": "light",
+      "builder": true,
+      "cost": 4,
+      "blurb": "Raises buildings: select it, pick a building, tap the ground nearby."
+    },
+    {
+      "id": "sky-spearman",
+      "name": "Spearman",
+      "glyph": "P",
+      "radius": 12,
+      "hp": 15,
+      "move": 180,
+      "range": 6,
+      "attack": 5,
+      "attackType": "melee",
+      "armor": "heavy",
+      "keywords": ["fortify"],
+      "cost": 5,
+      "blurb": "Reliable line infantry that holds its ground."
+    },
+    {
+      "id": "sky-longbow",
+      "name": "Longbow",
+      "glyph": "L",
+      "radius": 11,
+      "hp": 9,
+      "move": 170,
+      "range": 240,
+      "attack": 4,
+      "attackType": "ranged",
+      "armor": "light",
+      "cost": 7,
+      "blurb": "Long-range archers. Good against fliers."
+    },
+    {
+      "id": "sky-windcaller",
+      "name": "Wind-Caller",
+      "glyph": "W",
+      "radius": 11,
+      "hp": 9,
+      "move": 170,
+      "range": 220,
+      "attack": 4,
+      "attackType": "antiair",
+      "armor": "light",
+      "keywords": ["stiff"],
+      "cost": 7,
+      "blurb": "Whips up gales that tear fliers from the sky. Weak against ground troops."
+    },
+    {
+      "id": "sky-griffon",
+      "name": "Griffon Rider",
+      "glyph": "R",
+      "radius": 14,
+      "hp": 13,
+      "move": 380,
+      "range": 6,
+      "attack": 6,
+      "attackType": "magic",
+      "armor": "air",
+      "air": true,
+      "keywords": ["dash", "escape"],
+      "cost": 11,
+      "blurb": "The Concord’s pride: fast fliers that strike and keep moving."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "sky-hall",
+      "name": "Skyhold",
+      "glyph": "H",
+      "role": "hall",
+      "radius": 34,
+      "hp": 40,
+      "cost": 0,
+      "buildTurns": 0,
+      "trains": ["sky-builder", "sky-spearman", "sky-longbow"],
+      "blurb": "Your seat of power. Trains masons and basic troops."
+    },
+    {
+      "id": "sky-barracks",
+      "name": "Barracks",
+      "glyph": "K",
+      "role": "barracks",
+      "radius": 26,
+      "hp": 25,
+      "cost": 8,
+      "buildTurns": 2,
+      "trains": ["sky-spearman", "sky-longbow", "sky-windcaller"],
+      "blurb": "Trains spearmen, longbows and wind-callers."
+    },
+    {
+      "id": "sky-aerie",
+      "name": "Aerie",
+      "glyph": "Æ",
+      "role": "aerie",
+      "radius": 24,
+      "hp": 22,
+      "cost": 10,
+      "buildTurns": 2,
+      "trains": ["sky-griffon"],
+      "blurb": "Trains griffon riders. Cheaper and faster to raise than other factions’ air."
+    },
+    {
+      "id": "sky-granary",
+      "name": "Granary",
+      "glyph": "G",
+      "role": "granary",
+      "radius": 20,
+      "hp": 15,
+      "cost": 6,
+      "buildTurns": 2,
+      "foodBonus": 1,
+      "foodCap": 2,
+      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate."
+    },
+    {
+      "id": "sky-riftStone",
+      "name": "Rift Stone",
+      "glyph": "◎",
+      "role": "riftStone",
+      "radius": 18,
+      "hp": 15,
+      "cost": 6,
+      "buildTurns": 2,
+      "manaIncome": 2,
+      "onRift": true,
+      "blurb": "+2 mana per turn. Must sit on a rift site."
+    },
+    {
+      "id": "sky-riftAnchor",
+      "name": "Rift Anchor",
+      "glyph": "⚓",
+      "role": "riftAnchor",
+      "radius": 18,
+      "hp": 22,
+      "cost": 12,
+      "buildTurns": 3,
+      "manaIncome": 2,
+      "onRift": true,
+      "upgradeOf": "sky-riftStone",
+      "anchor": true,
+      "blurb": "Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap) while it stands."
+    },
+    {
+      "id": "sky-bridge",
+      "name": "Bridge",
+      "glyph": "=",
+      "role": "bridge",
+      "radius": 22,
+      "hp": 6,
+      "cost": 4,
+      "buildTurns": 1,
+      "bridge": true,
+      "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile: if it falls, anyone on it drowns."
+    }
+  ],
+  "start": {
+    "mana": 10,
+    "hall": {
+      "defId": "sky-hall",
+      "dx": -150,
+      "dy": 0
+    },
+    "army": [
+      {
+        "defId": "sky-sovereign",
+        "dx": -60,
+        "dy": 0
+      },
+      {
+        "defId": "sky-builder",
+        "dx": -90,
+        "dy": -80
+      },
+      {
+        "defId": "sky-spearman",
+        "dx": 40,
+        "dy": -50
+      },
+      {
+        "defId": "sky-spearman",
+        "dx": 40,
+        "dy": 50
+      },
+      {
+        "defId": "sky-longbow",
+        "dx": -10,
+        "dy": 110
+      }
+    ]
+  },
+  "hell": {
+    "delverMove": 2
+  }
+}

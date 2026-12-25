@@ -1,0 +1,235 @@
+{
+  "$schema": "../faction.schema.json",
+  "schema": 1,
+  "id": "cinder",
+  "name": "Cinder Throne",
+  "blurb": "A volcanic tyranny. Cheap thralls, pyromancers that set the ground alight, and imps. In Hell, Hellsworn units draw half the attention, and Wardens can make an Offering to lure demons.",
+  "units": [
+    {
+      "id": "cin-sovereign",
+      "name": "Ash Tyrant",
+      "glyph": "S",
+      "radius": 18,
+      "hp": 30,
+      "move": 170,
+      "range": 8,
+      "attack": 7,
+      "attackType": "melee",
+      "armor": "heavy",
+      "keywords": ["persist"],
+      "sovereign": true,
+      "cost": 0,
+      "blurb": "The Throne’s sovereign. If it falls, you lose."
+    },
+    {
+      "id": "cin-builder",
+      "name": "Cinderwright",
+      "glyph": "B",
+      "radius": 11,
+      "hp": 8,
+      "move": 170,
+      "range": 6,
+      "attack": 2,
+      "attackType": "melee",
+      "armor": "light",
+      "builder": true,
+      "cost": 4,
+      "blurb": "Raises buildings: select it, pick a building, tap the ground nearby."
+    },
+    {
+      "id": "cin-thrall",
+      "name": "Cinder Thrall",
+      "glyph": "T",
+      "radius": 11,
+      "hp": 12,
+      "move": 180,
+      "range": 6,
+      "attack": 5,
+      "attackType": "melee",
+      "armor": "light",
+      "keywords": ["persist"],
+      "cost": 3,
+      "blurb": "Cheap, expendable melee. Attacks again after a kill."
+    },
+    {
+      "id": "cin-pyromancer",
+      "name": "Pyromancer",
+      "glyph": "Y",
+      "radius": 11,
+      "hp": 8,
+      "move": 160,
+      "range": 260,
+      "attack": 5,
+      "attackType": "magic",
+      "armor": "light",
+      "keywords": ["splash", "stiff", "burn"],
+      "cost": 8,
+      "blurb": "Hurls fire that splashes and leaves the ground burning for two turns."
+    },
+    {
+      "id": "cin-imp",
+      "name": "Imp",
+      "glyph": "I",
+      "radius": 10,
+      "hp": 9,
+      "move": 360,
+      "range": 6,
+      "attack": 4,
+      "attackType": "magic",
+      "armor": "air",
+      "air": true,
+      "keywords": ["ambush"],
+      "cost": 5,
+      "blurb": "Fast, fragile flier. Its attacks never draw retaliation."
+    },
+    {
+      "id": "cin-brute",
+      "name": "Magma Brute",
+      "glyph": "M",
+      "radius": 16,
+      "hp": 22,
+      "move": 140,
+      "range": 6,
+      "attack": 7,
+      "attackType": "melee",
+      "armor": "heavy",
+      "cost": 10,
+      "blurb": "Slow, heavy bruiser."
+    }
+  ],
+  "buildings": [
+    {
+      "id": "cin-hall",
+      "name": "Ash Keep",
+      "glyph": "H",
+      "role": "hall",
+      "radius": 34,
+      "hp": 40,
+      "cost": 0,
+      "buildTurns": 0,
+      "trains": ["cin-builder", "cin-thrall", "cin-pyromancer"],
+      "blurb": "Your seat of power. Trains cinderwrights, thralls and pyromancers."
+    },
+    {
+      "id": "cin-forge",
+      "name": "Forge",
+      "glyph": "F",
+      "role": "barracks",
+      "radius": 26,
+      "hp": 25,
+      "cost": 8,
+      "buildTurns": 2,
+      "trains": ["cin-thrall", "cin-pyromancer", "cin-brute"],
+      "blurb": "Trains thralls, pyromancers and magma brutes."
+    },
+    {
+      "id": "cin-impPit",
+      "name": "Imp Pit",
+      "glyph": "Ï",
+      "role": "aerie",
+      "radius": 22,
+      "hp": 18,
+      "cost": 9,
+      "buildTurns": 2,
+      "trains": ["cin-imp"],
+      "blurb": "Trains imps."
+    },
+    {
+      "id": "cin-granary",
+      "name": "Granary",
+      "glyph": "G",
+      "role": "granary",
+      "radius": 20,
+      "hp": 15,
+      "cost": 6,
+      "buildTurns": 2,
+      "foodBonus": 1,
+      "foodCap": 2,
+      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate."
+    },
+    {
+      "id": "cin-riftStone",
+      "name": "Rift Stone",
+      "glyph": "◎",
+      "role": "riftStone",
+      "radius": 18,
+      "hp": 15,
+      "cost": 6,
+      "buildTurns": 2,
+      "manaIncome": 2,
+      "onRift": true,
+      "blurb": "+2 mana per turn. Must sit on a rift site."
+    },
+    {
+      "id": "cin-riftAnchor",
+      "name": "Rift Anchor",
+      "glyph": "⚓",
+      "role": "riftAnchor",
+      "radius": 18,
+      "hp": 22,
+      "cost": 12,
+      "buildTurns": 3,
+      "manaIncome": 2,
+      "onRift": true,
+      "upgradeOf": "cin-riftStone",
+      "anchor": true,
+      "blurb": "Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap) while it stands."
+    },
+    {
+      "id": "cin-bridge",
+      "name": "Bridge",
+      "glyph": "=",
+      "role": "bridge",
+      "radius": 22,
+      "hp": 6,
+      "cost": 4,
+      "buildTurns": 1,
+      "bridge": true,
+      "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile: if it falls, anyone on it drowns."
+    }
+  ],
+  "start": {
+    "mana": 10,
+    "hall": {
+      "defId": "cin-hall",
+      "dx": -150,
+      "dy": 0
+    },
+    "army": [
+      {
+        "defId": "cin-sovereign",
+        "dx": -60,
+        "dy": 0
+      },
+      {
+        "defId": "cin-builder",
+        "dx": -90,
+        "dy": -80
+      },
+      {
+        "defId": "cin-thrall",
+        "dx": 40,
+        "dy": -50
+      },
+      {
+        "defId": "cin-thrall",
+        "dx": 40,
+        "dy": 0
+      },
+      {
+        "defId": "cin-thrall",
+        "dx": 40,
+        "dy": 50
+      },
+      {
+        "defId": "cin-pyromancer",
+        "dx": -10,
+        "dy": 110
+      }
+    ]
+  },
+  "hell": {
+    "hellsworn": true,
+    "offering": true
+  }
+}

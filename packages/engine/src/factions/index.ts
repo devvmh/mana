@@ -1,10 +1,11 @@
 import { NO_TRAITS } from '../hell/types.ts';
 import { GENERIC_BUILDINGS, GENERIC_ROSTER, MATCH_START } from '../overworld/roster.ts';
 import type { BuildingDef, UnitDef } from '../overworld/types.ts';
-import { CINDER, CONCORD, TIDECOURT } from './data.ts';
-import { type FactionDef, loadFaction } from './schema.ts';
+import cinder from './cinder/faction.json' with { type: 'json' };
+import concord from './concord/faction.json' with { type: 'json' };
+import tidecourt from './tidecourt/faction.json' with { type: 'json' };
+import { type FactionData, type FactionDef, loadFaction } from './schema.ts';
 
-export * from './data.ts';
 export * from './schema.ts';
 
 /** The M2–M4 mirror roster, still used by the skirmish and as the default match faction. */
@@ -17,6 +18,15 @@ export const GENERIC_FACTION: FactionDef = {
   start: { mana: MATCH_START.mana, hall: { defId: 'hall', ...MATCH_START.hall }, army: MATCH_START.army },
   hell: { ...NO_TRAITS },
 };
+
+/**
+ * Built-in factions. Each lives in its own folder as a single faction.json (see docs/modding.md):
+ * to add one, drop in a folder and list it here.
+ */
+// Raw data, typed for convenience; loadFaction is what actually checks it.
+export const CONCORD = concord as unknown as FactionData;
+export const CINDER = cinder as unknown as FactionData;
+export const TIDECOURT = tidecourt as unknown as FactionData;
 
 export const FACTIONS: Record<string, FactionDef> = {
   generic: GENERIC_FACTION,
