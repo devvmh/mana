@@ -10,7 +10,10 @@ import {
   type HellEvent,
   type OwEvent,
   type OwMap,
+  type RngState,
+  seedRng,
 } from '@mana/engine';
+import { MATCH_BOTS, type MatchBot } from '@mana/ai';
 import type { GameSummary } from '@mana/shared';
 import type { Container } from 'pixi.js';
 import type { Camera, CameraState } from '../camera.ts';
@@ -57,13 +60,31 @@ export class MatchController {
   private readonly remote: MatchRemote | null;
   /** Online: an end of turn is in flight. */
   private pending = false;
+  private readonly aiSeats: Set<string>;
+  private readonly aiDelay: number;
+  private readonly aiRng: RngState;
+  private readonly bot: MatchBot = MATCH_BOTS.greedy!();
+  private aiTimer: ReturnType<typeof setTimeout> | null = null;
+  private aiSteps = 0;
 
   constructor(
     seed: string,
     parts: MatchParts,
-    opts: { initial?: MatchState; remote?: MatchRemote; factions?: Record<string, string>; map?: OwMap } = {},
+    opts: {
+      initial?: MatchState;
+      remote?: MatchRemote;
+      factions?: Record<string, string>;
+      map?: OwMap;
+      /** Seats the computer plays (offline only). */
+      ai?: string[];
+      /** Milliseconds between the computer's commands, so you can follow along. */
+      aiDelay?: number;
+    } = {},
   ) {
     this.parts = parts;
+    this.aiSeats = new Set(opts.remote ? [] : (opts.ai ?? []));
+    this.aiDelay = opts.aiDelay ?? 220;
+    this.aiRng = seedRng(`${seed}:ai`);
     this.remote = opts.remote ?? null;
     this.state =
       opts.initial ??
@@ -96,11 +117,42 @@ export class MatchController {
     this.bindUi();
     this.show('overworld', true);
     this.renderBanner();
+    this.scheduleAi();
   }
 
   private nameOf(seat: string): string {
     const n = this.remote?.game.seats.find((x) => x.seat === seat)?.name;
+    if (this.aiSeats.has(seat)) return `Computer (${PLAYER_NAMES[seat] ?? seat})`;
     return n ? `${n} (${PLAYER_NAMES[seat] ?? seat})` : (PLAYER_NAMES[seat] ?? seat);
+  }
+
+  /** Is it the computer's turn? Humans can't act then. */
+  get aiTurn(): boolean {
+    return this.state.status === 'playing' && this.aiSeats.has(activePlayer(this.state));
+  }
+
+  /** Play the computer's turn one command at a time, on a timer, so the human can watch. */
+  private scheduleAi() {
+    if (this.aiTimer || !this.aiTurn) return;
+    this.aiTimer = setTimeout(() => {
+      this.aiTimer = null;
+      if (!this.aiTurn) return;
+      // A safety valve: a turn is never more than 250 commands.
+      let cmd: MatchCommand =
+        ++this.aiSteps > 250 ? { type: 'endTurn' } : this.bot.nextCommand(this.state, this.aiRng);
+      let r = applyMatchCommand(this.state, cmd);
+      if (!r.ok) {
+        cmd = this.state.phase === 'hell' ? { type: 'endTurn' } : { type: 'enterHell' };
+        r = applyMatchCommand(this.state, cmd);
+        if (!r.ok) r = applyMatchCommand(this.state, (cmd = { type: 'endTurn' }));
+        if (!r.ok) return;
+      }
+      if (cmd.type === 'endTurn') this.aiSteps = 0;
+      this.state = r.state;
+      this.ow.sync(r.state.ow, r.owEvents);
+      this.hell.sync(r.state.hell, r.hellEvents);
+      this.afterChange();
+    }, this.aiDelay);
   }
 
   /** Apply a match command and keep both controllers in step. */
@@ -123,6 +175,7 @@ export class MatchController {
       this.state = r.state;
       return r;
     }
+    if (this.aiTurn) return { ok: false, error: 'The computer is playing its turn…' };
     const r = applyMatchCommand(this.state, cmd);
     if (r.ok) this.state = r.state;
     return r;
@@ -189,9 +242,11 @@ export class MatchController {
       return;
     }
     if (this.view !== s.phase) this.show(s.phase);
-    if (this.lastPlayer !== activePlayer(s) && !this.remote) this.handoff();
+    // Pass-the-device only when two humans share it.
+    if (this.lastPlayer !== activePlayer(s) && !this.remote && this.aiSeats.size === 0) this.handoff();
     this.lastPlayer = activePlayer(s);
     this.renderBanner();
+    this.scheduleAi();
   }
 
   /** Switch the visible world, remembering each world's camera. */
@@ -239,12 +294,17 @@ export class MatchController {
     name.textContent = `${this.nameOf(p)}${faction && faction !== 'generic' ? ` · ${FACTIONS[faction]?.name ?? faction}` : ''}`;
     name.dataset.player = p;
     const status = $('phase-status');
-    if (!this.remote) status.textContent = '';
+    if (!this.remote && this.aiSeats.size > 0) {
+      status.textContent =
+        s.status === 'ended' ? 'Game over' : this.aiTurn ? 'The computer is playing…' : 'Your turn';
+      status.dataset.yours = String(!this.aiTurn);
+    } else if (!this.remote) status.textContent = '';
     else if (this.remote.game.status === 'waiting') status.textContent = 'Waiting for an opponent to join';
     else if (s.status === 'ended') status.textContent = 'Game over';
     else if (this.pending) status.textContent = 'Demons are moving…';
     else status.textContent = activePlayer(s) === this.remote.seat ? 'Your turn' : 'Their turn';
-    status.dataset.yours = String(!!this.remote && activePlayer(s) === this.remote.seat);
+    if (this.remote || this.aiSeats.size === 0)
+      status.dataset.yours = String(!!this.remote && activePlayer(s) === this.remote.seat);
     $('phase-name').textContent = s.phase === 'overworld' ? 'Overworld' : 'Hell';
     $('phase-turn').textContent = String(s.ow.turn);
     const peek = $<HTMLButtonElement>('peek');

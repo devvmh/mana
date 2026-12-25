@@ -10,6 +10,7 @@
     "typecheck": "tsc -p ."
   },
   "dependencies": {
+    "@mana/ai": "*",
     "@mana/engine": "*",
     "@mana/shared": "*",
     "pixi.js": "^8.24.0"

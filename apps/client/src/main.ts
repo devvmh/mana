@@ -242,6 +242,8 @@ async function start(hook: ManaTestHook): Promise<void> {
         ...(OW_MAPS[url.searchParams.get('map') ?? '']
           ? { map: OW_MAPS[url.searchParams.get('map')!]! }
           : {}),
+        ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
+        ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
       });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {

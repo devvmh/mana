@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased (M8: AI opponent)
+
+- **Play against the computer:** the full match menu has an Opponent picker, Computer (the default, plays Red) or Hot-seat. The computer plays its whole turn in both worlds a step at a time, so you can follow it, and there's no pass-the-device screen. The banner shows whose turn it is. In the URL, `ai=p2` (or `p1`, or `p1,p2` to watch) sets which seats it plays, and `aiDelay` sets its speed in ms.
+
 ## v0.7 — M7: Thornwild
 
 - **Thornwild**, the fourth faction, has **no buildings**. Units (all `thorn-*`): the **Elder Mother** (Sovereign), **Elders** (mobile trainers that Forage), Wolfkin (fast, Dash and Persist), Spitters (ranged), Treewalkers (Fortify) and Stormcrows (air, Escape). It starts with 12 mana and a small army instead of a hall.
