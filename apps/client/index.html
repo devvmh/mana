@@ -143,6 +143,17 @@
           <b>Full match</b>
           <span>Hot-seat 1v1, both worlds: gather mana in Hell, build and fight in the Overworld. (M3)</span>
         </a>
+        <section id="online" class="menu-online">
+          <h3>Online 1v1</h3>
+          <p class="muted">
+            Play a friend on another device. Close the tab any time; your games wait for you.
+          </p>
+          <label class="name-row"
+            >Your name <input id="online-name" maxlength="24" autocomplete="nickname"
+          /></label>
+          <button id="online-new" type="button" class="primary">New online match</button>
+          <ul id="my-games"></ul>
+        </section>
       </div>
     </div>
 
@@ -199,9 +210,11 @@
     </div>
 
     <div id="phase-banner" class="panel match-only">
-      <span
-        >Turn <b id="phase-turn"></b> · <b id="phase-player" class="player-name"></b> · <b id="phase-name"></b
-      ></span>
+      <span>
+        Turn <b id="phase-turn"></b> · <b id="phase-player" class="player-name"></b> · <b id="phase-name"></b>
+        <b id="phase-status" class="phase-status"></b>
+      </span>
+      <button id="copy-invite" type="button" hidden>Copy invite link</button>
       <button id="peek" type="button"></button>
     </div>
 

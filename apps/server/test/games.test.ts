@@ -1,0 +1,165 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { type MatchState, spawnHexes } from '@mana/engine';
+import { afterEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.ts';
+import { GameStore } from '../src/store.ts';
+
+let app: Awaited<ReturnType<typeof buildApp>> | undefined;
+afterEach(async () => {
+  await app?.close();
+  app = undefined;
+});
+
+function twoPlayers(store: GameStore) {
+  const a = store.createPlayer('Ana');
+  const b = store.createPlayer('Bo');
+  const { gameId, invite } = store.createGame(a);
+  return { a, b, gameId, invite };
+}
+
+describe('GameStore', () => {
+  it('creates players, games and seats; joins with the invite', () => {
+    const store = new GameStore(':memory:');
+    const { a, b, gameId, invite } = twoPlayers(store);
+    expect(store.playerByToken(a.token)?.id).toBe(a.id);
+    expect(store.playerByToken('nope')).toBeNull();
+    expect(store.summary(gameId, a)?.status).toBe('waiting');
+    expect(store.join(gameId, 'wrong', b)).toEqual({ ok: false, error: 'invalid invite' });
+    expect(store.join(gameId, invite, b)).toEqual({ ok: true, seat: 'p2' });
+    const sum = store.summary(gameId, b)!;
+    expect(sum.status).toBe('playing');
+    expect(sum.seats.map((s) => s.name)).toEqual(['Ana', 'Bo']);
+    expect(sum.yourTurn).toBe(false);
+    expect(store.summary(gameId, a)!.yourTurn).toBe(true);
+  });
+
+  it('enforces seat, turn and version, then applies through the engine', () => {
+    const store = new GameStore(':memory:');
+    const { a, b, gameId, invite } = twoPlayers(store);
+    expect(store.apply(gameId, a, 0, { type: 'enterHell' })).toMatchObject({
+      ok: false,
+      error: 'waiting for an opponent to join',
+    });
+    store.join(gameId, invite, b);
+    expect(store.apply(gameId, b, 0, { type: 'enterHell' })).toMatchObject({
+      ok: false,
+      error: "it's not your turn",
+    });
+    expect(store.apply(gameId, a, 5, { type: 'enterHell' })).toMatchObject({
+      ok: false,
+      error: 'out of date, resyncing',
+    });
+    expect(
+      store.apply(gameId, a, 0, { type: 'hell', cmd: { type: 'move', unitId: 'x', to: { q: 0, r: 0 } } }).ok,
+    ).toBe(false);
+    const r = store.apply(gameId, a, 0, { type: 'enterHell' });
+    expect(r.ok).toBe(true);
+    expect(store.apply(gameId, a, 1, { type: 'endTurn' }).ok).toBe(true);
+    expect(store.summary(gameId, b)!.yourTurn).toBe(true);
+  });
+
+  it('survives a restart: snapshot + command replay reproduce the state', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'mana-db-'));
+    const path = join(dir, 'test.sqlite');
+    const store = new GameStore(path);
+    const { a, b, gameId, invite } = twoPlayers(store);
+    store.join(gameId, invite, b);
+    store.apply(gameId, a, 0, { type: 'enterHell' });
+    const hex = spawnHexes(store.load(gameId)!.hell)[0]!;
+    store.apply(gameId, a, 1, { type: 'hell', cmd: { type: 'spawn', kind: 'delver', hex } });
+    store.apply(gameId, a, 2, { type: 'endTurn' });
+    store.apply(gameId, b, 3, { type: 'enterHell' });
+    const before = store.load(gameId);
+    store.close();
+    const reopened = new GameStore(path);
+    expect(reopened.load(gameId)).toEqual(before);
+    expect(reopened.gamesFor(b).map((g) => g.gameId)).toEqual([gameId]);
+    reopened.close();
+  });
+
+  it('only reveals the seed and log once the game is over', () => {
+    const store = new GameStore(':memory:');
+    const { gameId } = twoPlayers(store);
+    expect(store.replay(gameId)).toBeNull();
+  });
+});
+
+describe('online API', () => {
+  const H = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  it('runs create → join → play over REST and WebSocket', async () => {
+    app = await buildApp({ basePath: '/mana/' });
+    const pa = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Ana' } })
+    ).json();
+    const pb = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Bo' } })
+    ).json();
+    expect(pa.token).toBeTruthy();
+    expect(
+      (await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: '' } })).statusCode,
+    ).toBe(400);
+
+    const created = (
+      await app.inject({ method: 'POST', url: '/mana/api/games', headers: H(pa.token) })
+    ).json();
+    expect(created.invite).toBeTruthy();
+    expect((await app.inject({ method: 'POST', url: '/mana/api/games', headers: H('bad') })).statusCode).toBe(
+      401,
+    );
+    const joined = await app.inject({
+      method: 'POST',
+      url: `/mana/api/games/${created.gameId}/join`,
+      headers: H(pb.token),
+      payload: { invite: created.invite },
+    });
+    expect(joined.json()).toMatchObject({ yourSeat: 'p2', status: 'playing' });
+
+    const got = (await app.inject({ url: `/mana/api/games/${created.gameId}`, headers: H(pa.token) })).json();
+    const view = got.view as MatchState;
+    expect(view.seed).toBe('');
+    expect(view.hell.rng).toEqual([0, 0, 0, 0]);
+    expect((await app.inject({ url: '/mana/api/games', headers: H(pb.token) })).json().games).toHaveLength(1);
+
+    // WebSocket: Ana subscribes and plays; Bo's socket sees the update.
+    const wsA = await app.injectWS('/mana/ws');
+    const wsB = await app.injectWS('/mana/ws');
+    const inbox = (ws: typeof wsA) => {
+      const msgs: { t: string; [k: string]: unknown }[] = [];
+      ws.on('message', (d) => msgs.push(JSON.parse(String(d))));
+      return msgs;
+    };
+    const aMsgs = inbox(wsA);
+    const bMsgs = inbox(wsB);
+    const until = async (msgs: { t: string; [k: string]: unknown }[], t: string, n = 1) => {
+      for (let i = 0; i < 100 && msgs.filter((m) => m.t === t).length < n; i++)
+        await new Promise((r) => setTimeout(r, 10));
+      return msgs.filter((m) => m.t === t);
+    };
+    wsA.send(JSON.stringify({ t: 'hello', client: 'test', token: pa.token }));
+    wsB.send(JSON.stringify({ t: 'hello', client: 'test', token: pb.token }));
+    await until(aMsgs, 'welcome');
+    await until(bMsgs, 'welcome');
+    wsA.send(JSON.stringify({ t: 'sub', gameId: created.gameId }));
+    wsB.send(JSON.stringify({ t: 'sub', gameId: created.gameId }));
+    await until(aMsgs, 'view');
+    await until(bMsgs, 'view');
+
+    wsB.send(
+      JSON.stringify({ t: 'cmd', gameId: created.gameId, expectedVersion: 0, cmd: { type: 'enterHell' } }),
+    );
+    const rejects = await until(bMsgs, 'reject');
+    expect(rejects[0]).toMatchObject({ reason: "it's not your turn" });
+
+    wsA.send(
+      JSON.stringify({ t: 'cmd', gameId: created.gameId, expectedVersion: 0, cmd: { type: 'enterHell' } }),
+    );
+    const updates = await until(bMsgs, 'update');
+    expect(updates[0]).toMatchObject({ by: 'p1', version: 1, cmd: { type: 'enterHell' } });
+    expect((updates[0]!.view as MatchState).phase).toBe('hell');
+    wsA.terminate();
+    wsB.terminate();
+  });
+});

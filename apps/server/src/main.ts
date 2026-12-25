@@ -2,7 +2,12 @@ import { buildApp } from './app.ts';
 import { loadConfig } from './config.ts';
 
 const config = loadConfig();
-const app = await buildApp({ basePath: config.basePath, publicDir: config.publicDir, logger: true });
+const app = await buildApp({
+  basePath: config.basePath,
+  publicDir: config.publicDir,
+  dbPath: config.dbPath,
+  logger: true,
+});
 
 const shutdown = async (signal: string) => {
   app.log.info(`${signal} received, shutting down`);

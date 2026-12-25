@@ -148,6 +148,9 @@ S→C  { t:'reject', gameId, reason, version }
 - **Optimistic concurrency:** a command whose `expectedVersion` is stale is rejected and the client resyncs. Turn-based play makes conflicts rare.
 - **Reconnect:** the client re-subscribes and the server sends the current view.
 - **Async play:** the same flow. Players can close the tab and come back. Turn notifications (email, push) are a later addition.
+- **As built (M4):** the server sends a `view` on subscribe, reconnect and join, and an `update` (new view, the command, its events, and who sent it) to every subscriber after each accepted command. The client checks commands locally against its view for instant feedback, sends them with `expectedVersion`, and applies its own moves optimistically. End of turn waits for the server, because the demon phase uses the hidden RNG. A rejected command gets a `reject` plus a fresh `view`.
+- REST: `POST /api/players`, `GET`/`PUT /api/me`, `GET`/`POST /api/games`, `POST /api/games/:id/join`, `GET /api/games/:id` (view + summary), `GET /api/games/:id/replay` (seed and command log, once the game has ended). Auth is `Authorization: Bearer <guest token>`.
+- Live games are cached in memory. Snapshots are written at every end of turn (and every 50 commands); loading takes the latest snapshot and replays the commands after it.
 
 ### 5.5 Hot-seat mode
 
@@ -165,7 +168,7 @@ Runs the engine entirely client-side with no server game. This is useful for the
 
 - `BASE_PATH` env var (default `/mana/`). The server mounts static files, `/api`, and `/ws` under it.
 - Vite `base: process.env.BASE_PATH ?? '/mana/'`. All asset URLs are relative to `BASE_URL`. No absolute `/assets/…`.
-- `PORT` (default `8787`), `DB_PATH` (default `./data/mana.sqlite`).
+- `PORT` (default `8787`), `MANA_DB` (default `<repo>/data/mana.sqlite`; `:memory:` for tests and Playwright).
 
 ## 8. Environments and deployment
 

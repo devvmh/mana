@@ -12,6 +12,8 @@ RestartSec=3
 Environment=NODE_ENV=production
 Environment=PORT=8787
 Environment=BASE_PATH=/mana/
+# Online games live here (default: <repo>/data/mana.sqlite).
+# Environment=MANA_DB=%h/mana/data/mana.sqlite
 
 [Install]
 WantedBy=default.target

@@ -11,8 +11,11 @@ import {
   type OwCommand,
   type OwState,
   planBuild,
+  REDACTED_RNG,
+  replayMatch,
   spawnHexes,
   unitCap,
+  viewForMatch,
 } from '../src/index.ts';
 
 function ow(s: OwState, ...cmds: OwCommand[]): OwState {
@@ -229,5 +232,28 @@ describe('match', () => {
     s = m(s, { type: 'ow', cmd: { type: 'attack', unitId: archer.id, targetId: sov.id } });
     expect(s.status).toBe('ended');
     expect(s.winner).toBe('p1');
+  });
+});
+
+describe('views and replays', () => {
+  it('views strip seeds and RNG state', () => {
+    const s = newMatch({ seed: 'secret' });
+    const v = viewForMatch(s, 'p1');
+    expect(JSON.stringify(v)).not.toContain('secret');
+    expect(v.hell.rng).toEqual(REDACTED_RNG);
+    expect(s.hell.rng).not.toEqual(REDACTED_RNG);
+  });
+
+  it('replaying the command log reproduces the match exactly', () => {
+    let s = newMatch({ seed: 'replay' });
+    const log: MatchCommand[] = [];
+    const go = (cmd: MatchCommand) => {
+      s = m(s, cmd);
+      log.push(cmd);
+    };
+    go({ type: 'enterHell' });
+    go({ type: 'hell', cmd: { type: 'spawn', kind: 'delver', hex: spawnHexes(s.hell)[0]! } });
+    for (let i = 0; i < 9; i++) go({ type: 'endTurn' });
+    expect(replayMatch({ seed: 'replay' }, log)).toEqual(s);
   });
 });

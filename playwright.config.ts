@@ -32,7 +32,7 @@ export default defineConfig({
     command: 'node apps/server/src/main.ts',
     url: `${baseURL}api/health`,
     reuseExistingServer: !process.env.CI,
-    env: { PORT: String(port), BASE_PATH: '/mana/' },
+    env: { PORT: String(port), BASE_PATH: '/mana/', MANA_DB: ':memory:' },
     stdout: 'ignore',
     stderr: 'pipe',
   },

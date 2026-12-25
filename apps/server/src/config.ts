@@ -11,6 +11,7 @@ export type ServerConfig = {
   port: number;
   basePath: string;
   publicDir: string;
+  dbPath: string;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -19,5 +20,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
     port: Number(env.PORT ?? 8787),
     basePath: normalizeBasePath(env.BASE_PATH ?? '/mana/'),
     publicDir: resolve(env.PUBLIC_DIR ?? resolve(import.meta.dirname, '../public')),
+    dbPath:
+      env.MANA_DB === ':memory:'
+        ? ':memory:'
+        : resolve(env.MANA_DB ?? resolve(import.meta.dirname, '../../../data/mana.sqlite')),
   };
 }

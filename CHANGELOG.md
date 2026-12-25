@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.4 — M4: Online 1v1
+
+- **Play online**: from the menu, set your name and click **New online match**, then send the invite link (the **Copy invite link** button). Your opponent opens it on their device and the match starts. Each side sees the other's moves live.
+- **Server-authoritative**: the server validates seat, turn, version and the engine rules for every command. Clients get a `viewFor` view with the seeds and RNG stripped, so demon tie-breaks and wanderers can't be predicted.
+- **Persistence**: SQLite through Node's built-in `node:sqlite` (no native dependencies). It holds guest players (only a token hash is stored), games, seats with invite codes, the command log and snapshots. Games survive server restarts: latest snapshot plus replay.
+- **Async and reconnect**: close the tab and come back later. The socket reconnects with backoff and re-subscribes. **My games** on the menu lists your matches with "Your turn" badges.
+- **Replays**: once a game ends, `GET /mana/api/games/:id/replay` returns its seed and command log. `replayMatch` rebuilds it exactly (tested).
+- The phase banner says whose turn it is ("Your turn", "Their turn", "Demons are moving…"). There's no pass-the-device screen online.
+- Tests: 67 unit tests (store rules, restart and replay, the REST + WebSocket flow, view redaction) and 16 Playwright tests (two browsers: create, invite, live play, closing and reopening a tab, My games).
+
 ## v0.3 — M3: Two worlds, one economy (hot-seat full loop) and sim v1
 
 - **Full match** at `/mana/?mode=match`: hot-seat 1v1 across both worlds. Each player's turn is income → Overworld → Hell, and one demon phase runs after every player turn (`A D B D`). A phase banner shows whose turn and which world; **Peek** (`P`) looks at the other world without acting there. Pass-the-device screen between players.

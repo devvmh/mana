@@ -1,0 +1,67 @@
+import { expect, type Page, test } from '@playwright/test';
+
+type Match = { phase: string; version: number; ow: { activePlayer: string; turn: number } };
+
+const ready = (page: Page) => page.evaluate(() => window.__mana!.ready);
+const state = (page: Page) => page.evaluate(() => window.__mana!.state() as Match);
+const game = (page: Page) => page.evaluate(() => window.__mana!.game());
+
+test('two players on two devices: create, invite, play, reconnect', async ({ browser }) => {
+  const ana = await (await browser.newContext()).newPage();
+  const bo = await (await browser.newContext()).newPage();
+
+  // Ana names herself and creates a match from the menu.
+  await ana.goto('./');
+  await ana.locator('#online-name').fill('Ana');
+  await ana.locator('#online-new').click();
+  await ana.waitForURL(/\?game=/);
+  await ready(ana);
+  await expect(ana.locator('#phase-status')).toHaveText('Waiting for an opponent to join');
+  await expect(ana.locator('#copy-invite')).toBeVisible();
+  const g = (await game(ana))!;
+  expect(g.seat).toBe('p1');
+
+  // Bo opens the invite link on another device.
+  await bo.goto(`./?game=${g.gameId}&invite=${g.invite}`);
+  await ready(bo);
+  expect((await game(bo))!.seat).toBe('p2');
+  await expect(bo.locator('#phase-status')).toHaveText('Their turn');
+  await expect(ana.locator('#phase-status')).toHaveText('Your turn');
+  await expect(ana.locator('#copy-invite')).toBeHidden();
+
+  // Bo can't act out of turn.
+  await bo.evaluate(() => window.__mana!.dispatch({ type: 'enterHell' }));
+  expect((await state(bo)).phase).toBe('overworld');
+
+  // Ana goes to Hell and ends her turn; Bo sees it live.
+  await ana.locator('#ow-end').click();
+  await expect.poll(async () => (await state(bo)).phase).toBe('hell');
+  await ana.locator('#btn-end').click();
+  await expect.poll(async () => (await state(bo)).ow.activePlayer).toBe('p2');
+  await expect(bo.locator('#phase-status')).toHaveText('Your turn');
+  await expect(ana.locator('#phase-status')).toHaveText('Their turn');
+
+  // Ana closes her tab; Bo plays on; Ana comes back later to the same seat, up to date.
+  const anaContext = ana.context();
+  await ana.close();
+  await bo.locator('#ow-end').click();
+  await expect.poll(async () => (await state(bo)).phase).toBe('hell');
+  const ana2 = await anaContext.newPage();
+  await ana2.goto(`./?game=${g.gameId}`);
+  await ready(ana2);
+  expect((await game(ana2))!.seat).toBe('p1');
+  await expect.poll(async () => (await state(ana2)).version).toBe((await state(bo)).version);
+  expect((await state(ana2)).phase).toBe('hell');
+  await expect(ana2.locator('#phase-player')).toContainText('(Red)');
+});
+
+test('My games lists your matches with whose turn it is', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#online-name').fill('Cy');
+  await page.locator('#online-new').click();
+  await page.waitForURL(/\?game=/);
+  await ready(page);
+  await page.goto('./');
+  await expect(page.locator('#my-games li')).toHaveCount(1);
+  await expect(page.locator('#my-games li')).toContainText('waiting for an opponent');
+});
