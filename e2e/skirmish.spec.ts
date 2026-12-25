@@ -1,0 +1,87 @@
+import { expect, type Page, test } from '@playwright/test';
+
+type Vec = { x: number; y: number };
+type Unit = { id: string; owner: string; defId: string; pos: Vec; hp: number; movesLeft: number };
+type OwState = {
+  turn: number;
+  activePlayer: string;
+  status: string;
+  winner: string | null;
+  units: Record<string, Unit>;
+};
+
+async function open(page: Page, seed = 'e2e') {
+  await page.goto(`./?mode=skirmish&seed=${seed}`);
+  await page.evaluate(() => window.__mana!.ready);
+}
+const state = (page: Page) => page.evaluate(() => window.__mana!.state() as OwState);
+const screen = (page: Page, p: Vec) => page.evaluate((v) => window.__mana!.worldToScreen(v), p);
+
+test('menu links to both modes', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.locator('#menu-hell')).toBeVisible();
+  await page.locator('#menu-skirmish').click();
+  await expect(page).toHaveURL(/mode=skirmish/);
+  await page.evaluate(() => window.__mana!.ready);
+  await expect(page.locator('#ow-bar')).toBeVisible();
+  await expect(page.locator('#bar')).toBeHidden();
+});
+
+test('click to select a unit and click to move it', async ({ page }) => {
+  await open(page);
+  const s = await state(page);
+  const foot = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'footman')!;
+  const a = await screen(page, foot.pos);
+  await page.mouse.click(a.x, a.y);
+  await expect(page.locator('#ow-selection')).toContainText('Footman');
+  const to = { x: foot.pos.x + 60, y: foot.pos.y - 120 }; // dry ground north of the pond
+  const b = await screen(page, to);
+  await page.mouse.click(b.x, b.y);
+  const moved = (await state(page)).units[foot.id]!;
+  expect(Math.hypot(moved.pos.x - to.x, moved.pos.y - to.y)).toBeLessThan(3);
+  expect(moved.movesLeft).toBeLessThan(180);
+});
+
+test('hand-off screen between players, and the Sovereign kill ends the game', async ({ page }) => {
+  await open(page);
+  await page.locator('#ow-end').click();
+  await expect(page.locator('#ow-handoff')).toBeVisible();
+  await expect(page.locator('#ow-handoff-name')).toHaveText('Red');
+  await page.locator('#ow-handoff-go').click();
+  await expect(page.locator('#ow-handoff')).toBeHidden();
+  expect((await state(page)).activePlayer).toBe('p2');
+
+  // Walk Red's gryphon (a flier, ignores terrain) to Blue's sovereign and attack until it falls.
+  let guard = 0;
+  for (;;) {
+    const s = await state(page);
+    if (s.status === 'ended' || guard++ > 40) break;
+    if (s.activePlayer !== 'p2') {
+      await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+      continue;
+    }
+    const g = Object.values(s.units).find((u) => u.owner === 'p2' && u.defId === 'gryphon');
+    const sov = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'sovereign')!;
+    if (!g) throw new Error('gryphon died');
+    const d = Math.hypot(g.pos.x - sov.pos.x, g.pos.y - sov.pos.y);
+    if (d > 36) {
+      const step = Math.min(g.movesLeft - 1, d - 34);
+      const to = {
+        x: g.pos.x + ((sov.pos.x - g.pos.x) * step) / d,
+        y: g.pos.y + ((sov.pos.y - g.pos.y) * step) / d,
+      };
+      await page.evaluate((cmd) => window.__mana!.dispatch(cmd), { type: 'move', unitId: g.id, to });
+    }
+    await page.evaluate((cmd) => window.__mana!.dispatch(cmd), {
+      type: 'attack',
+      unitId: g.id,
+      targetId: sov.id,
+    });
+    await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+  }
+  const s = await state(page);
+  expect(s.status).toBe('ended');
+  expect(s.winner).toBe('p2');
+  await expect(page.locator('#ow-gameover')).toBeVisible();
+  await expect(page.locator('#ow-winner')).toHaveText('Red wins!');
+});

@@ -1,11 +1,14 @@
-import { type HellCommand, type HellState, type Hex, hexToPixel, pixelToHex, inMap } from '@mana/engine';
+import { type Hex, hexToPixel, inMap, pixelToHex, type Vec } from '@mana/engine';
 import { Application, Container, Point } from 'pixi.js';
 import { Camera, type CameraState } from './camera.ts';
-import { HellController, type DispatchResult, randomSeed } from './hell/controller.ts';
+import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
 import { checkHealth, connectSocket } from './net.ts';
+import { OwController } from './overworld/controller.ts';
+import { OwRenderer } from './overworld/render.ts';
 
 type Status = 'pending' | 'ok' | 'error';
+export type Mode = 'menu' | 'hell' | 'skirmish';
 
 /**
  * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
@@ -13,12 +16,17 @@ type Status = 'pending' | 'ok' | 'error';
  */
 export type ManaTestHook = {
   ready: Promise<void>;
+  mode: Mode;
   camera: () => CameraState;
   status: { server: Status; socket: Status; rttMs?: number };
-  state: () => HellState;
-  dispatch: (cmd: HellCommand) => DispatchResult;
-  /** Screen (CSS pixel) position of a hex centre, for clicking on it. */
+  /** The active mode's game state (HellState or OwState). */
+  state: () => unknown;
+  /** Send a command to the active mode's game. */
+  dispatch: (cmd: unknown) => DispatchResult;
+  /** Screen (CSS pixel) position of a Hell hex centre. */
   hexToScreen: (h: Hex) => { x: number; y: number };
+  /** Screen position of an Overworld point. */
+  worldToScreen: (p: Vec) => { x: number; y: number };
 };
 
 declare global {
@@ -27,6 +35,8 @@ declare global {
   }
 }
 
+const MODE_TAGS: Record<Mode, string> = { menu: 'M2', hell: 'Hell sandbox', skirmish: 'Skirmish' };
+
 function setStatus(id: string, state: Status, text: string) {
   const el = document.getElementById(id);
   if (!el) return;
@@ -34,51 +44,78 @@ function setStatus(id: string, state: Status, text: string) {
   el.textContent = text;
 }
 
+function pickMode(url: URL): Mode {
+  const m = url.searchParams.get('mode');
+  if (m === 'hell' || m === 'skirmish' || m === 'menu') return m;
+  return url.searchParams.has('seed') ? 'hell' : 'menu';
+}
+
 async function start(hook: ManaTestHook): Promise<void> {
   const stage = document.getElementById('stage');
   if (!stage) throw new Error('missing #stage');
+  const url = new URL(location.href);
+  const mode = pickMode(url);
+  hook.mode = mode;
+  document.body.dataset.mode = mode;
+  const tag = document.getElementById('mode-tag');
+  if (tag) tag.textContent = MODE_TAGS[mode];
 
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
   stage.appendChild(app.canvas);
-
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
-  const renderer = new HellRenderer();
-  world.addChild(renderer.root);
+  const camera = new Camera(world, app.canvas);
+  hook.camera = () => camera.state;
 
-  const url = new URL(location.href);
   let seed = url.searchParams.get('seed');
-  if (!seed) {
+  if (!seed && mode !== 'menu') {
     seed = randomSeed();
     url.searchParams.set('seed', seed);
     history.replaceState(null, '', url);
   }
-  const game = new HellController(seed, renderer);
 
-  const camera = new Camera(world, app.canvas);
-  const { width, height } = renderer.extent(game.state);
-  camera.fit(width, height, app.screen.width, app.screen.height, 60);
-
-  const toHex = (p: { x: number; y: number }): Hex | null => {
-    const local = world.toLocal(new Point(p.x, p.y));
-    const h = pixelToHex(local, HEX);
-    return inMap(game.state, h) ? h : null;
-  };
-  camera.onTap = (p, pointerType) => {
-    const h = toHex(p);
-    if (h) game.tap(h, pointerType);
-    else game.cancel();
-  };
-  camera.onHover = (p) => game.setHover(p ? toHex(p) : null);
-
-  hook.camera = () => camera.state;
-  hook.state = () => game.state;
-  hook.dispatch = (cmd) => game.dispatch(cmd);
-  hook.hexToScreen = (h) => {
-    const g = world.toGlobal(new Point(hexToPixel(h, HEX).x, hexToPixel(h, HEX).y));
-    return { x: g.x, y: g.y };
-  };
+  if (mode === 'hell') {
+    const renderer = new HellRenderer();
+    world.addChild(renderer.root);
+    const game = new HellController(seed ?? randomSeed(), renderer);
+    const { width, height } = renderer.extent(game.state);
+    camera.fit(width, height, app.screen.width, app.screen.height, 60);
+    const toHex = (p: { x: number; y: number }): Hex | null => {
+      const h = pixelToHex(world.toLocal(new Point(p.x, p.y)), HEX);
+      return inMap(game.state, h) ? h : null;
+    };
+    camera.onTap = (p, pointerType) => {
+      const h = toHex(p);
+      if (h) game.tap(h, pointerType);
+      else game.cancel();
+    };
+    camera.onHover = (p) => game.setHover(p ? toHex(p) : null);
+    hook.state = () => game.state;
+    hook.dispatch = (cmd) => game.dispatch(cmd as Parameters<HellController['dispatch']>[0]);
+    hook.hexToScreen = (h) => {
+      const px = hexToPixel(h, HEX);
+      const g = world.toGlobal(new Point(px.x, px.y));
+      return { x: g.x, y: g.y };
+    };
+  } else if (mode === 'skirmish') {
+    const renderer = new OwRenderer();
+    world.addChild(renderer.root);
+    const game = new OwController(seed ?? randomSeed(), renderer);
+    camera.fit(game.state.map.width, game.state.map.height, app.screen.width, app.screen.height, 20);
+    const toWorld = (p: { x: number; y: number }): Vec => {
+      const l = renderer.root.toLocal(new Point(p.x, p.y));
+      return { x: l.x, y: l.y };
+    };
+    camera.onTap = (p, pointerType) => game.tap(toWorld(p), pointerType);
+    camera.onHover = (p) => game.setHover(p ? toWorld(p) : null);
+    hook.state = () => game.state;
+    hook.dispatch = (cmd) => game.dispatch(cmd as Parameters<OwController['dispatch']>[0]);
+    hook.worldToScreen = (p) => {
+      const g = renderer.root.toGlobal(new Point(p.x, p.y));
+      return { x: g.x, y: g.y };
+    };
+  }
 
   checkHealth()
     .then((h) => {
@@ -104,18 +141,20 @@ async function start(hook: ManaTestHook): Promise<void> {
 let resolveReady!: () => void;
 let rejectReady!: (err: unknown) => void;
 const notReady = () => {
-  throw new Error('game not started');
+  throw new Error('no game in this mode');
 };
 const hook: ManaTestHook = {
   ready: new Promise<void>((res, rej) => {
     resolveReady = res;
     rejectReady = rej;
   }),
+  mode: 'menu',
   camera: () => ({ x: 0, y: 0, scale: 1 }),
   status: { server: 'pending', socket: 'pending' },
   state: notReady,
   dispatch: notReady,
   hexToScreen: notReady,
+  worldToScreen: notReady,
 };
 window.__mana = hook;
 

@@ -1,0 +1,249 @@
+import {
+  type OwEvent,
+  type OwState,
+  type OwUnit,
+  type PathResult,
+  type Vec,
+  previewAttack,
+  threatZones,
+  unitDef,
+} from '@mana/engine';
+import { Container, Graphics, Text } from 'pixi.js';
+
+export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
+export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red' };
+
+const C = {
+  ground: 0x3d4a2b,
+  groundEdge: 0x2b3520,
+  water: 0x2a5f8a,
+  waterEdge: 0x5a9ccc,
+  forest: 0x26411d,
+  tree: 0x1a2f14,
+  cliff: 0x6b6258,
+  cliffEdge: 0x3a3430,
+  reach: 0x8fc8ff,
+  range: 0xffd76a,
+  threat: 0xff3b2f,
+  bad: 0xff5a4a,
+  good: 0x7fd58a,
+};
+
+export type OwRenderUi = {
+  selectedId: string | null;
+  outline: [Vec, Vec][];
+  attackable: string[];
+  hoverPath: PathResult | null;
+  hoverPoint: Vec | null;
+  hoverTargetId: string | null;
+  showThreats: boolean;
+  lastEvents: OwEvent[];
+  movedFrom: Record<string, Vec>;
+};
+
+const label = (text: string, size: number, fill: number) => {
+  const t = new Text({
+    text,
+    style: {
+      fontFamily: 'system-ui, sans-serif',
+      fontSize: size,
+      fill,
+      fontWeight: 'bold',
+      stroke: { color: 0x000000, width: 3 },
+    },
+    resolution: 2,
+  });
+  t.anchor.set(0.5);
+  return t;
+};
+
+/** Draws the Overworld: terrain, rings and outlines, units and last-action marks. Coordinates are world units. */
+export class OwRenderer {
+  readonly root = new Container({ label: 'overworld' });
+  private readonly terrain = new Graphics({ label: 'terrain' });
+  private readonly overlay = new Graphics({ label: 'overlay' });
+  private readonly bodies = new Graphics({ label: 'bodies' });
+  private readonly texts = new Container({ label: 'texts' });
+  private drawnMap = '';
+
+  constructor() {
+    this.root.addChild(this.terrain, this.overlay, this.bodies, this.texts);
+  }
+
+  render(s: OwState, ui: OwRenderUi): void {
+    if (this.drawnMap !== s.map.id) this.drawTerrain(s);
+    this.root.position.set(-s.map.width / 2, -s.map.height / 2);
+    this.overlay.clear();
+    this.bodies.clear();
+    for (const c of this.texts.removeChildren()) c.destroy();
+
+    if (ui.showThreats) {
+      for (const z of threatZones(s, s.activePlayer))
+        this.overlay.circle(z.pos.x, z.pos.y, z.r).fill({ color: C.threat, alpha: 0.05 });
+    }
+    const sel = ui.selectedId ? s.units[ui.selectedId] : undefined;
+    if (sel) {
+      for (const [a, b] of ui.outline) this.overlay.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      this.overlay.stroke({ width: 2.5, color: C.reach, alpha: 0.9 });
+      const d = unitDef(sel);
+      this.dashedCircle(sel.pos, d.range + d.radius, C.range);
+    }
+    if (sel && ui.hoverPath) {
+      const pts = ui.hoverPath.path;
+      this.overlay.moveTo(pts[0]!.x, pts[0]!.y);
+      for (const p of pts.slice(1)) this.overlay.lineTo(p.x, p.y);
+      this.overlay.stroke({ width: 3, color: 0xffffff, alpha: 0.85 });
+      const end = pts[pts.length - 1]!;
+      const d = unitDef(sel);
+      this.overlay
+        .circle(end.x, end.y, d.radius)
+        .fill({ color: PLAYER_COLORS[sel.owner] ?? 0xffffff, alpha: 0.35 });
+      this.dashedCircle(end, d.range + d.radius, C.range, 0.35);
+      const t = label(`${Math.round(ui.hoverPath.cost)} / ${Math.round(sel.movesLeft)}`, 12, 0xffffff);
+      t.position.set(end.x, end.y - d.radius - 12);
+      this.texts.addChild(t);
+    } else if (sel && ui.hoverPoint && !ui.hoverTargetId) {
+      this.overlay
+        .circle(ui.hoverPoint.x, ui.hoverPoint.y, unitDef(sel).radius)
+        .stroke({ width: 2, color: C.bad, alpha: 0.7 });
+    }
+
+    this.drawFx(s, ui);
+    for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
+      this.drawUnit(s, u, ui);
+    }
+    if (sel && ui.hoverTargetId && ui.attackable.includes(ui.hoverTargetId)) {
+      const target = s.units[ui.hoverTargetId];
+      if (target) {
+        const p = previewAttack(s, sel, target);
+        const t = label(
+          `−${p.damage}${p.kills ? ' ✝' : ''}${p.splash ? ` +${p.splash} splash` : ''}${p.retaliation ? `   ↩ −${p.retaliation}${p.attackerDies ? ' ✝' : ''}` : ''}`,
+          14,
+          p.attackerDies ? C.bad : 0xffffff,
+        );
+        t.position.set(target.pos.x, target.pos.y - unitDef(target).radius - 22);
+        this.texts.addChild(t);
+      }
+    }
+  }
+
+  private dashedCircle(c: Vec, r: number, color: number, alpha = 0.8) {
+    const n = Math.max(24, Math.round(r / 8));
+    for (let i = 0; i < n; i += 2) {
+      const a0 = (i / n) * Math.PI * 2;
+      const a1 = ((i + 1) / n) * Math.PI * 2;
+      this.overlay.moveTo(c.x + r * Math.cos(a0), c.y + r * Math.sin(a0)).arc(c.x, c.y, r, a0, a1);
+    }
+    this.overlay.stroke({ width: 2, color, alpha });
+  }
+
+  private drawTerrain(s: OwState) {
+    const g = this.terrain;
+    g.clear();
+    g.rect(0, 0, s.map.width, s.map.height)
+      .fill({ color: C.ground })
+      .stroke({ width: 6, color: C.groundEdge });
+    const flat = (pts: Vec[]) => pts.flatMap((p) => [p.x, p.y]);
+    for (const t of s.map.terrain) {
+      if (t.kind === 'water')
+        g.poly(flat(t.points)).fill({ color: C.water }).stroke({ width: 3, color: C.waterEdge, alpha: 0.6 });
+      if (t.kind === 'cliff')
+        g.poly(flat(t.points)).fill({ color: C.cliff }).stroke({ width: 4, color: C.cliffEdge });
+      if (t.kind === 'forest') {
+        g.poly(flat(t.points)).fill({ color: C.forest }).stroke({ width: 2, color: C.tree });
+        const xs = t.points.map((p) => p.x);
+        const ys = t.points.map((p) => p.y);
+        for (let x = Math.min(...xs) + 15; x < Math.max(...xs); x += 34) {
+          for (let y = Math.min(...ys) + 15; y < Math.max(...ys); y += 30) {
+            const jx = x + ((y * 7) % 13) - 6;
+            if (pointIn({ x: jx, y }, t.points)) g.circle(jx, y, 6).fill({ color: C.tree });
+          }
+        }
+      }
+    }
+    this.drawnMap = s.map.id;
+  }
+
+  private drawUnit(s: OwState, u: OwUnit, ui: OwRenderUi) {
+    const g = this.bodies;
+    const d = unitDef(u);
+    const color = PLAYER_COLORS[u.owner] ?? 0xffffff;
+    const mine = u.owner === s.activePlayer;
+    const spent = mine && u.movesLeft <= 0 && u.hasAttacked;
+    const { x, y } = u.pos;
+    if (d.air) g.ellipse(x + 6, y + 10, d.radius * 0.9, d.radius * 0.5).fill({ color: 0x000000, alpha: 0.3 });
+    if (u.id === ui.selectedId) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: 0xffffff });
+    else if (mine && !spent)
+      g.circle(x, y, d.radius + 3).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
+    if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
+    if (d.sovereign)
+      g.star(x, y, 8, d.radius + 4, d.radius - 1)
+        .fill({ color, alpha: spent ? 0.5 : 1 })
+        .stroke({ width: 2, color: 0x000000 });
+    else if (d.air)
+      g.poly([x, y - d.radius, x + d.radius, y, x, y + d.radius, x - d.radius, y])
+        .fill({ color, alpha: spent ? 0.5 : 1 })
+        .stroke({ width: 2, color: 0x000000 });
+    else
+      g.circle(x, y, d.radius)
+        .fill({ color, alpha: spent ? 0.5 : 1 })
+        .stroke({ width: 2, color: 0x000000 });
+    const t = label(d.glyph, Math.max(10, d.radius - 2), 0x10141a);
+    t.style.stroke = { color: color, width: 0 };
+    t.position.set(x, y);
+    this.texts.addChild(t);
+    const w = d.radius * 2;
+    g.rect(x - w / 2, y - d.radius - 8, w, 4).fill({ color: 0x000000, alpha: 0.6 });
+    g.rect(x - w / 2, y - d.radius - 8, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
+      color: u.hp / d.hp > 0.5 ? C.good : u.hp / d.hp > 0.25 ? 0xffd76a : C.bad,
+    });
+    if (u.fortified && d.keywords.includes('fortify'))
+      g.rect(x + d.radius - 4, y + d.radius - 6, 8, 8)
+        .fill({ color: 0xd0d0d0 })
+        .stroke({ width: 1, color: 0x000000 });
+  }
+
+  private drawFx(s: OwState, ui: OwRenderUi) {
+    const g = this.overlay;
+    for (const e of ui.lastEvents) {
+      if (e.t === 'moved') {
+        for (let i = 1; i < e.path.length; i++) {
+          const a = e.path[i - 1]!;
+          const b = e.path[i]!;
+          const n = Math.max(2, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / 14));
+          for (let k = 0; k < n; k++)
+            g.circle(a.x + ((b.x - a.x) * k) / n, a.y + ((b.y - a.y) * k) / n, 2).fill({
+              color: 0xffffff,
+              alpha: 0.35,
+            });
+        }
+      } else if (e.t === 'attacked') {
+        const a = s.units[e.attackerId]?.pos ?? ui.movedFrom[e.attackerId];
+        const b = s.units[e.targetId]?.pos ?? ui.movedFrom[e.targetId];
+        if (a && b) g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 2, color: C.bad, alpha: 0.7 });
+        if (b) this.floatText(b, `−${e.damage}${e.killed ? ' ✝' : ''}`, C.bad);
+        if (a && e.retaliation)
+          this.floatText(a, `−${e.retaliation}${e.attackerKilled ? ' ✝' : ''}`, 0xffb0a0);
+      } else if (e.t === 'splashed') {
+        const p = s.units[e.unitId]?.pos ?? ui.movedFrom[e.unitId];
+        if (p) this.floatText(p, `−${e.damage}`, 0xffb0a0);
+      }
+    }
+  }
+
+  private floatText(p: Vec, text: string, color: number) {
+    const t = label(text, 15, color);
+    t.position.set(p.x + 18, p.y - 26);
+    this.texts.addChild(t);
+  }
+}
+
+function pointIn(p: Vec, poly: Vec[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const a = poly[i]!;
+    const b = poly[j]!;
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) inside = !inside;
+  }
+  return inside;
+}

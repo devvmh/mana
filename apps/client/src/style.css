@@ -253,7 +253,9 @@ kbd {
   pointer-events: none;
 }
 
-#gameover {
+#gameover,
+.overlay,
+#menu {
   position: fixed;
   inset: 0;
   z-index: 4;
@@ -261,7 +263,9 @@ kbd {
   place-items: center;
   background: rgb(0 0 0 / 0.55);
 }
-#gameover .dialog {
+#gameover .dialog,
+.overlay .dialog,
+#menu .dialog {
   position: static;
   width: min(380px, calc(100vw - 32px));
   padding: 20px;
@@ -311,5 +315,109 @@ kbd {
   }
   .actions button {
     flex: 1;
+  }
+}
+
+/* Modes: only the active mode's UI is shown. */
+body:not([data-mode='hell']) [data-mode='hell'],
+body:not([data-mode='skirmish']) [data-mode='skirmish'],
+body:not([data-mode='menu']) [data-mode='menu'] {
+  display: none !important;
+}
+
+.accent {
+  color: var(--accent);
+}
+
+.small-link,
+.button-link {
+  color: var(--accent);
+  font-size: 12px;
+  font-weight: normal;
+  margin-left: 6px;
+}
+.button-link {
+  font-size: 14px;
+  align-self: center;
+  margin-left: 8px;
+}
+body[data-mode='menu'] #menu-link {
+  display: none;
+}
+
+.menu-card {
+  display: block;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text);
+  text-decoration: none;
+  background: rgb(255 255 255 / 0.04);
+}
+.menu-card:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.menu-card b {
+  display: block;
+  font-size: 16px;
+}
+.menu-card span {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#ow-log-panel {
+  top: 12px;
+  right: 12px;
+  width: 300px;
+  max-height: calc(100vh - 180px);
+  overflow-y: auto;
+}
+#ow-log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+#ow-log li {
+  padding: 2px 0;
+  border-bottom: 1px solid rgb(255 255 255 / 0.04);
+}
+#ow-bar {
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: min(760px, calc(100vw - 24px));
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 16px;
+  align-items: center;
+}
+#ow-selection {
+  grid-column: 1 / -1;
+  margin: 0;
+  font-size: 13px;
+}
+.small-stat {
+  font-size: 14px !important;
+}
+.player-name[data-player='p1'] {
+  color: #8fc8ff;
+}
+.player-name[data-player='p2'] {
+  color: #ff8a5f;
+}
+.overlay.opaque {
+  background: rgb(10 5 5 / 0.96);
+}
+
+@media (max-width: 760px) {
+  #ow-log-panel {
+    display: none;
+  }
+  #ow-bar {
+    grid-template-columns: 1fr;
+    bottom: 8px;
   }
 }

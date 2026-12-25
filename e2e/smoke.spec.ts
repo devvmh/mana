@@ -11,7 +11,7 @@ function trackErrors(page: Page): string[] {
 }
 
 async function openGame(page: Page) {
-  await page.goto('./');
+  await page.goto('./?mode=hell');
   await page.waitForFunction(() => window.__mana !== undefined);
   await page.evaluate(() => window.__mana!.ready);
 }

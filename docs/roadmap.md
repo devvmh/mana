@@ -33,7 +33,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - Selection, move ring, attack ring, path preview with legality, damage and retaliation preview, and the enemy threat overlay.
 - Move-then-act, deterministic combat table with Polytopia-style retaliation, air units ignore terrain.
 - The first unit keywords: Dash, Escape, Fortify, Stiff, Splash.
-- One generic roster (Sovereign, infantry, archer, flier) for both sides.
+- One generic roster (Sovereign, infantry, archer, flier) for both sides. _(Built as Sovereign, Footman, Archer, Rider, Gryphon and Catapult.)_
 - **Demo:** a hot-seat 1v1 on one device. Kill the enemy Sovereign to win. **Fun check #2:** is positioning circles against rings interesting?
 
 ### M3 — Two worlds, one economy (hot-seat full loop) and sim v1

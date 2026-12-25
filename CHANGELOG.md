@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.2 — M2: Overworld toy (hot-seat skirmish)
+
+- Menu at `/mana/` with two modes: the Hell sandbox (`?mode=hell`) and the Overworld skirmish (`?mode=skirmish`).
+- Engine (`packages/engine/src/overworld/`): continuous space with no grid the player sees. Units are circles; terrain is polygons (water and cliffs block ground units, forests cost double, fliers ignore all of it). The map is _River Crossing_, point-symmetric with three fords.
+- Movement: Dijkstra on a hidden 20-unit nav grid with precomputed clearance, then string-pulled into a few straight segments and priced exactly. Friendly units can be passed through but not stopped on; enemies block. The client draws the reachable area as a smooth outline (marching squares).
+- Combat: move, then attack once; deterministic damage from attack type vs armor; Polytopia-style retaliation at ×0.5 if the target survives and has you in range. Keywords: **Dash** (attack, then keep moving), **Escape** (fresh half move after attacking), **Fortify** (held still last turn → takes ⅔ damage), **Stiff** (never strikes back), **Splash** (half damage to enemies near the target).
+- Generic roster for both sides: Sovereign, Footman, Archer, Rider, Gryphon, Catapult. Kill the enemy Sovereign to win.
+- Client: reach outline and dashed attack ring on selection, path preview with cost, damage/retaliation/kill preview on enemy hover, enemy threat zones (`T`), a "pass the device" screen between turns, log, game-over dialog, and keyboard shortcuts.
+- Tests: 12 new engine tests (pathfinding around the river, forest cost, damage table, keywords, turn flow, the win condition) and 3 Playwright tests (menu, click-to-move, hand-off and victory).
+
 ## v0.1 — M1: Hell toy (single player) and sim v0
 
 - Engine: the full solo Hell ruleset in `packages/engine/src/hell/`. It covers seeded point-symmetric maps (gate, lairs, shallow/middling/deep wells), Food, Delvers and Wardens, demons (sense, territorial hunting, catch: corrupt on a well or devour), Heat and Bloodied, Sin and Larvae, Husks, gate Seal and overrun bursts, and telegraphed wanderers. Every number is in `tuning.ts`.
