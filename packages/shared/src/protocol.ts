@@ -9,6 +9,7 @@ const Hex = z.object({ q: z.number().int(), r: z.number().int() });
 const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), unitId: Id, to: Vec }),
   z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
+  z.object({ type: z.literal('moveAttack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('build'), unitId: Id, defId: Id, pos: Vec }),
   z.object({ type: z.literal('train'), buildingId: Id, defId: Id }),
   z.object({ type: z.literal('heal'), unitId: Id }),

@@ -162,6 +162,8 @@ export type OwState = {
 export type OwCommand =
   | { type: 'move'; unitId: string; to: Vec }
   | { type: 'attack'; unitId: string; targetId: string }
+  /** Move to the cheapest spot in range of the target, then attack it (one click in the client). */
+  | { type: 'moveAttack'; unitId: string; targetId: string }
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
   | { type: 'train'; buildingId: string; defId: string }
   | { type: 'heal'; unitId: string }

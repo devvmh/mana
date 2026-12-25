@@ -1,6 +1,9 @@
 import {
   applyOwCommand,
+  approachSpot,
   attackableTargets,
+  canHit,
+  targetOf,
   calledCost,
   canForage,
   canTrainFrom,
@@ -72,6 +75,8 @@ export class OwController {
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
   private hoverTargetId: string | null = null;
+  private hoverApproach: Vec | null = null;
+  private approachCache: { key: string; at: Vec | null } | null = null;
   private pendingTouch: Vec | null = null;
   private showThreats = false;
   private lastEvents: OwEvent[] = [];
@@ -255,7 +260,17 @@ export class OwController {
     if (sel && enemy) {
       if (attackableTargets(s, sel).some((t) => t.id === enemy))
         this.dispatch({ type: 'attack', unitId: sel.id, targetId: enemy });
-      else toast(sel.hasAttacked ? 'Already attacked this turn.' : 'Out of range.');
+      else if (this.approachFor(sel, enemy)) {
+        // Out of range but reachable: move into range and strike, in one click.
+        this.dispatch({ type: 'moveAttack', unitId: sel.id, targetId: enemy });
+      } else
+        toast(
+          sel.hasAttacked
+            ? 'Already attacked this turn.'
+            : !canHit(unitDef(sel), targetOf(s, enemy)!.armor)
+              ? "Can't hurt that."
+              : 'Out of reach this turn.',
+        );
       return;
     }
     if (hit && hit.owner === s.activePlayer) {
@@ -304,11 +319,26 @@ export class OwController {
           ? hitB.id
           : null;
     this.hoverTargetId = enemyId;
+    // An enemy out of reach of a strike: preview the approach (move, then strike in one click).
+    this.hoverApproach = sel && enemyId ? this.approachFor(sel, enemyId) : null;
     this.hoverPath =
-      sel && p && !hit && !hitB && !this.placing && sel.movesLeft > 0
-        ? planMove(this.state, sel, p, this.fieldFor(sel)?.field)
-        : null;
+      sel && this.hoverApproach
+        ? planMove(this.state, sel, this.hoverApproach, this.fieldFor(sel)?.field)
+        : sel && p && !hit && !hitB && !this.placing && sel.movesLeft > 0
+          ? planMove(this.state, sel, p, this.fieldFor(sel)?.field)
+          : null;
     this.update();
+  }
+
+  private approachFor(u: OwUnit, targetId: string): Vec | null {
+    const key = `${this.state.version}:${u.id}:${targetId}`;
+    if (this.approachCache?.key !== key) {
+      const at = attackableTargets(this.state, u).some((t) => t.id === targetId)
+        ? null
+        : approachSpot(this.state, u, targetId, this.fieldFor(u).field);
+      this.approachCache = { key, at };
+    }
+    return this.approachCache.at;
   }
 
   private fieldFor(u: OwUnit) {
@@ -381,6 +411,7 @@ export class OwController {
       hoverPath: this.hoverPath,
       hoverPoint: this.hoverPoint,
       hoverTargetId: this.hoverTargetId,
+      hoverApproach: this.hoverApproach,
       showThreats: this.showThreats,
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,

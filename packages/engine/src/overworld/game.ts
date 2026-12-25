@@ -294,6 +294,41 @@ function splashTargets(s: OwState, a: OwUnit, target: Target): Target[] {
   );
 }
 
+/**
+ * Where `u` can move this turn to have `targetId` in range: the cheapest reachable spot, or null.
+ * Ranged units look first at the edge of their range, so they don't walk into melee.
+ */
+export function approachSpot(s: OwState, u: OwUnit, targetId: string, field?: CostField): Vec | null {
+  const t = targetOf(s, targetId);
+  if (!t || t.owner === u.owner || !canActOw(s, u) || u.hasAttacked || u.movesLeft <= 0) return null;
+  const d = unitDef(u);
+  if (!canHit(d, t.armor)) return null;
+  if (inRange(u, t)) return null; // nothing to do: just attack
+  const f = field ?? unitCostField(s, u);
+  const centres = t.span
+    ? [0, 0.25, 0.5, 0.75, 1].map((k) => ({
+        x: t.span!.a.x + (t.span!.b.x - t.span!.a.x) * k,
+        y: t.span!.a.y + (t.span!.b.y - t.span!.a.y) * k,
+      }))
+    : [t.pos];
+  const gaps = d.range > 12 ? [d.range - 2, d.range * 0.6, d.range * 0.25] : [d.range / 2];
+  for (const g of gaps) {
+    let best: { pos: Vec; cost: number } | null = null;
+    for (const c of centres) {
+      const r = t.radius + d.radius + g;
+      for (let k = 0; k < 32; k++) {
+        const a = (k / 32) * Math.PI * 2;
+        const p = roundVec({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
+        if (!inRange({ ...u, pos: p }, t)) continue;
+        const plan = planMove(s, u, p, f);
+        if (plan && (!best || plan.cost < best.cost)) best = { pos: p, cost: plan.cost };
+      }
+    }
+    if (best) return best.pos;
+  }
+  return null;
+}
+
 export function attackableTargets(s: OwState, u: OwUnit): Target[] {
   if (!canActOw(s, u) || u.hasAttacked) return [];
   const d = unitDef(u);
@@ -638,6 +673,28 @@ export function applyOwCommand(
   const s = opts.inPlace ? input : cloneOwState(input);
   const events: OwEvent[] = [];
   switch (cmd.type) {
+    case 'moveAttack': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== s.activePlayer) return fail('not your unit');
+      const version = s.version; // one command, one version step
+      const t = targetOf(s, cmd.targetId);
+      if (u && t && !inRange(u, t)) {
+        const to = approachSpot(s, u, cmd.targetId);
+        if (!to) return fail("can't get in range this turn");
+        const m = applyOwCommand(s, { type: 'move', unitId: u.id, to }, { inPlace: true });
+        if (!m.ok) return m;
+        events.push(...m.events);
+      }
+      const a = applyOwCommand(
+        s,
+        { type: 'attack', unitId: cmd.unitId, targetId: cmd.targetId },
+        { inPlace: true },
+      );
+      if (!a.ok) return a;
+      events.push(...a.events);
+      s.version = version;
+      break;
+    }
     case 'move': {
       const u = s.units[cmd.unitId];
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');

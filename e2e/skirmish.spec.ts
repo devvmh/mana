@@ -85,3 +85,42 @@ test('hand-off screen between players, and the Sovereign kill ends the game', as
   await expect(page.locator('#ow-gameover')).toBeVisible();
   await expect(page.locator('#ow-winner')).toHaveText('Red wins!');
 });
+
+test('clicking an enemy out of range moves into range and strikes, in one click', async ({ page }) => {
+  await open(page);
+  // Bring Red's gryphon to about 100 from Blue's Sovereign (out of strike range, within a move).
+  for (let guard = 0; guard < 20; guard++) {
+    await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+    await page.locator('#ow-handoff-go').click();
+    const s = await state(page);
+    const g = Object.values(s.units).find((u) => u.owner === 'p2' && u.defId === 'gryphon')!;
+    const sov = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'sovereign')!;
+    const d = Math.hypot(g.pos.x - sov.pos.x, g.pos.y - sov.pos.y);
+    if (d <= 110) break;
+    const step = Math.min(g.movesLeft - 1, d - 100);
+    const to = {
+      x: g.pos.x + ((sov.pos.x - g.pos.x) * step) / d,
+      y: g.pos.y + ((sov.pos.y - g.pos.y) * step) / d,
+    };
+    await page.evaluate((cmd) => window.__mana!.dispatch(cmd), { type: 'move', unitId: g.id, to });
+    if (d - step <= 110) break;
+    await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+    await page.locator('#ow-handoff-go').click();
+  }
+  // Next Red turn: click the gryphon, then click the Sovereign.
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+  await page.locator('#ow-handoff-go').click();
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+  await page.locator('#ow-handoff-go').click();
+  const s = await state(page);
+  expect(s.activePlayer).toBe('p2');
+  const g = Object.values(s.units).find((u) => u.owner === 'p2' && u.defId === 'gryphon')!;
+  const sov = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'sovereign')!;
+  let at = await screen(page, g.pos);
+  await page.mouse.click(at.x, at.y);
+  at = await screen(page, sov.pos);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(async () => (await state(page)).units[sov.id]!.hp).toBeLessThan(sov.hp);
+  const after = (await state(page)).units[g.id]!;
+  expect(Math.hypot(after.pos.x - sov.pos.x, after.pos.y - sov.pos.y)).toBeLessThan(100);
+});
