@@ -15,8 +15,9 @@ const sharedEconomy = (p: string, names: { granary: string; stone: string; ancho
     hp: 15,
     cost: 6,
     buildTurns: 2,
-    foodBonus: 2,
-    blurb: '+2 Food per turn in Hell: more units through the gate.',
+    foodBonus: 1,
+    foodCap: 2,
+    blurb: '+1 Food per turn and +2 Food cap in Hell: more units through the gate.',
   },
   {
     id: `${p}-riftStone`,

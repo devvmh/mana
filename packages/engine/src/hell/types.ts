@@ -86,6 +86,8 @@ export type HellPlayer = {
   mana: number;
   /** Extra Food per turn from Overworld investment (Granaries). */
   foodBonus: number;
+  /** Extra Food cap from Overworld buildings (Granaries). */
+  foodCapBonus?: number;
   traits: HellTraits;
   stats: HellPlayerStats;
 };

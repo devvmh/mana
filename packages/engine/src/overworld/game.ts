@@ -541,18 +541,20 @@ export function canTrain(s: OwState, buildingId: string, defId: string): string 
 export function economyOf(
   s: OwState,
   player: string,
-): { foodBonus: number; manaIncome: number; anchor: boolean } {
+): { foodBonus: number; foodCap: number; manaIncome: number; anchor: boolean } {
   let foodBonus = 0;
+  let foodCap = 0;
   let manaIncome = 0;
   let anchor = false;
   for (const b of Object.values(s.buildings)) {
     if (b.owner !== player || b.remaining > 0) continue;
     const d = buildingDef(b);
     foodBonus += d.foodBonus;
+    foodCap += d.foodCap ?? 0;
     manaIncome += d.manaIncome;
     anchor ||= d.anchor;
   }
-  return { foodBonus, manaIncome, anchor };
+  return { foodBonus, foodCap, manaIncome, anchor };
 }
 
 const fail = (error: string): OwApplyResult => ({ ok: false, error });

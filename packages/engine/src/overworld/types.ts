@@ -73,6 +73,8 @@ export type BuildingDef = {
   trains: string[];
   /** Extra Hell Food per turn. */
   foodBonus: number;
+  /** Extra Hell Food cap. */
+  foodCap?: number;
   /** Mana per turn. */
   manaIncome: number;
   /** Must be placed on a rift site. */

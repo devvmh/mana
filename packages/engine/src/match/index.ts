@@ -48,8 +48,9 @@ export type NewMatchOptions = {
 /** Match defaults for Hell: one demon phase after each player's turn, and no turn limit. */
 export const MATCH_HELL_TUNING: DeepPartial<HellTuning> = {
   demonPhasesPerTurn: 1,
-  // Matches run on a steady ration that Granaries add to, not the sandbox's lean supply drops.
-  food: { start: 4, ration: 4, carryMultiplier: 2, resupply: [] },
+  // Matches run on a thin, steady ration (2 to start, +1 a turn) that Granaries add to. Unspent
+  // Food carries over up to 8 (Granaries add +2 each).
+  food: { start: 2, ration: 1, cap: 8, resupply: [] },
 };
 export const MATCH_MAX_TURNS = 10_000;
 
@@ -96,7 +97,10 @@ function syncHell(s: MatchState) {
   s.ow.playerOrder.forEach((pid, seat) => {
     const eco = economyOf(s.ow, pid);
     const hp = s.hell.players[pid];
-    if (hp) hp.foodBonus = eco.foodBonus;
+    if (hp) {
+      hp.foodBonus = eco.foodBonus;
+      hp.foodCapBonus = eco.foodCap;
+    }
     const at = s.hell.map.anchorHexes[seat];
     if (!at) return;
     if (eco.anchor) addGate(s.hell, pid, at);

@@ -268,7 +268,7 @@ export class HellController {
     const p = s.players[s.activePlayer];
     if (!p) return;
     const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
-    const cap = ration > 0 ? ration * s.tuning.food.carryMultiplier : null;
+    const cap = ration > 0 ? s.tuning.food.cap + (p.foodCapBonus ?? 0) : null;
     $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
     $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
     const who = document.getElementById('stat-player');

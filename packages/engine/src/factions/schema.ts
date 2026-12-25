@@ -58,6 +58,7 @@ const BuildingSchema = z.object({
   upgradeOf: Id.nullable().default(null),
   anchor: z.boolean().default(false),
   coastal: z.boolean().default(false),
+  foodCap: z.number().int().min(0).max(20).default(0),
   bridge: z.boolean().default(false),
   blurb: z.string().max(200).default(''),
 });

@@ -8,7 +8,9 @@
 - **Bridges** (all building factions): tap water near a builder and the bridge spans the narrowest crossing through that point (up to 320). Once finished, armies cross it and ships can't pass under it. A bridge is fragile (6 HP, attackable along its whole deck), and when it falls, ground units on it drown.
 - **Cleansing** (Tidecourt in Hell): tap a Husk next to your unit to cleanse it, with no Heat and no fight. Tidecourt Delvers wash 1 extra Heat from their hex every demon phase and drain 1 Sin a turn from their well.
 - **River Delta**, a new map: a central lagoon with channels and fords (armies cross at the fords, ships can't) and an inlet near each base. Pick the map on the menu for hot-seat and online games. The sim takes `--map`.
-- **Leaner Hell sandbox:** 8 Food to start and 8 more at the start of turn 10, with no per-turn ration (the HUD shows the next resupply). Full matches keep the steady ration that Granaries add to.
+- **Less Food in Hell:**
+  - **Sandbox:** 8 Food to start and 8 more at the start of turn 10, with no per-turn ration. The HUD shows the next resupply.
+  - **Full matches:** 2 Food to start and +1 a turn (was +4). Unspent Food carries over up to a cap of 8. Each Granary gives +1 Food a turn (was +2) and +2 to the cap.
 - **Bots:** they steer by path distance for their movement domain, so they walk round water to the fords. They heal and convert. Ranged units keep at range measured along the path.
 - **Fixes:** the menu scrolls when it's taller than the screen. Ford rift sites moved to the riverbank, because a Rift Stone on a ford blocked it.
 - Tests: 89 unit tests (domains, fords, harbors, Heal, Convert, Cleansing, bridges and drowning, lean Food) and 18 Playwright tests.

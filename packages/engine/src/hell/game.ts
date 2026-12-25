@@ -150,8 +150,8 @@ function startTurn(s: HellState, events: HellEvent[]) {
   }
 
   const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
-  if (ration > 0)
-    p.food = Math.max(p.food, Math.min(ration * s.tuning.food.carryMultiplier, p.food + ration));
+  const cap = s.tuning.food.cap + (p.foodCapBonus ?? 0);
+  if (ration > 0) p.food = Math.max(p.food, Math.min(cap, p.food + ration));
   for (const r of s.tuning.food.resupply ?? []) {
     if (r.turn === s.turn) {
       p.food += r.amount;
