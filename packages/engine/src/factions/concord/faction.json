@@ -154,11 +154,10 @@
       "role": "riftStone",
       "radius": 18,
       "hp": 15,
-      "cost": 6,
-      "buildTurns": 2,
-      "manaIncome": 2,
+      "cost": 4,
+      "buildTurns": 1,
       "onRift": true,
-      "blurb": "+2 mana per turn. Must sit on a rift site."
+      "blurb": "Claims a rift site. Upgrade it to a Rift Anchor for a second Hellgate."
     },
     {
       "id": "sky-riftAnchor",
@@ -169,7 +168,6 @@
       "hp": 22,
       "cost": 12,
       "buildTurns": 3,
-      "manaIncome": 2,
       "onRift": true,
       "upgradeOf": "sky-riftStone",
       "anchor": true,

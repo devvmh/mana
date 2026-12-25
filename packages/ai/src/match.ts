@@ -6,6 +6,12 @@ import {
   CELL,
   dist,
   BUILDING_DEFS,
+  canForage,
+  exactClearance,
+  canTrainFrom,
+  heldRifts,
+  planRite,
+  RIFT_HOLD_RADIUS,
   convertTargets,
   healTargets,
   DAMAGE_TABLE,
@@ -165,6 +171,21 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const taken = Object.values(s.buildings).map((b) => b.pos);
       const free = s.map.rifts.filter((r) => taken.every((t) => dist(t, r) > 1));
       goal = free.sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0] ?? null;
+    } else if (d.onWater) {
+      // Afloat: the nearest open water to home that's deep enough, within a sensible distance.
+      if (unitDef(u).domain !== 'amphibious') return null;
+      const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
+      const base = hall?.pos ?? u.pos;
+      const sites: Vec[] = [];
+      for (let y = 20; y < s.map.height; y += 40)
+        for (let x = 20; x < s.map.width; x += 40) {
+          const p = { x, y };
+          if (dist(p, base) < 900 && exactClearance(s.map, p, 'naval') >= d.radius + 2) sites.push(p);
+        }
+      sites.sort((a, b) => dist(a, base) - dist(b, base));
+      for (const p of sites.slice(0, 40))
+        if (planBuild(s, u.id, want, p).ok) return { type: 'build', unitId: u.id, defId: want, pos: p };
+      goal = sites[0] ?? null;
     } else {
       const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
       const base = hall?.pos ?? u.pos;
@@ -224,6 +245,20 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
       }
     }
+    // Mobile trainers (Thornwild Elders): keep a couple of Elders, then call up the best unit.
+    const elders = units.filter((u) => (unitDef(u).trains ?? []).length > 0 && !unitDef(u).sovereign).length;
+    for (const t of units) {
+      const options = (unitDef(t).trains ?? [])
+        .filter((id) => ((UNIT_DEFS[id]?.trains ?? []).length > 0 ? elders < 2 : true))
+        .sort(
+          (a, c) =>
+            (UNIT_DEFS[a]?.trains?.length ? -1 : 0) - (UNIT_DEFS[c]?.trains?.length ? -1 : 0) ||
+            value(c) - value(a),
+        );
+      for (const id of options) {
+        if (!canTrainFrom(s, t.id, id)) return { type: 'trainFrom', unitId: t.id, defId: id };
+      }
+    }
     return null;
   }
 
@@ -246,7 +281,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         return score(b) - score(a);
       });
     if (targets[0]) return { type: 'attack', unitId: u.id, targetId: targets[0].t.id };
-    if (u.movesLeft <= 0 || d.sovereign || d.builder) return null;
+    if (planRite(s, u).ok) return { type: 'rite', unitId: u.id };
+    if (canForage(s, u)) return { type: 'forage', unitId: u.id };
+    if (u.movesLeft <= 0 || d.sovereign || d.builder || (d.trains ?? []).length > 0) return null;
     const enemies = Object.values(s.units).filter((o) => o.owner !== me);
     const enemySov = enemies.find((o) => unitDef(o).sovereign);
     const mySov = Object.values(s.units).find((o) => o.owner === me && unitDef(o).sovereign);
@@ -256,7 +293,19 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     else if (army.length >= attackAt) {
       const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
       goal = (near.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0] ?? enemySov)?.pos;
-    } else if (mySov) {
+    } else if (factionOf(s.factions?.[me]).claimsRifts && !d.air) {
+      // Rift-holding factions spread out to hold rift sites while they gather.
+      // Claim rift sites: stand on an unclaimed one until your next turn starts, then move on.
+      const held = heldRifts(s, me);
+      const built = (r: Vec) => Object.values(s.buildings).some((b) => dist(b.pos, r) < 1);
+      const unclaimed = s.map.rifts.filter((r) => !built(r) && !held.some((h) => dist(h, r) < 1));
+      if (unclaimed.some((r) => dist(r, u.pos) <= RIFT_HOLD_RADIUS - 10)) return null;
+      const taken = new Set(
+        unclaimed.filter((r) => army.some((o) => o.id !== u.id && dist(o.pos, r) <= RIFT_HOLD_RADIUS)),
+      );
+      goal = unclaimed.filter((r) => !taken.has(r)).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
+    }
+    if (!goal && mySov) {
       // Muster in front of the Sovereign.
       const dir = s.map.width / 2 > mySov.pos.x ? 1 : -1;
       goal = { x: mySov.pos.x + 200 * dir, y: mySov.pos.y };
@@ -278,7 +327,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     if (train) return { type: 'ow', cmd: train };
     const mine = Object.values(ow.units).filter((u) => u.owner === me && !done.has(u.id));
     const army = Object.values(ow.units).filter(
-      (u) => u.owner === me && !unitDef(u).builder && !unitDef(u).sovereign,
+      (u) =>
+        u.owner === me && !unitDef(u).builder && !unitDef(u).sovereign && !(unitDef(u).trains ?? []).length,
     );
     for (const u of mine) {
       const cmd =

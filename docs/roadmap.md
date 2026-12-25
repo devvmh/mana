@@ -76,6 +76,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - Mobile Elder trainers, with the training premium and radius. Forage (Food) and the Rite (second Gate-Shade).
 - The Wandering Gate (Gate-Shade) in Hell, including reforming after an overrun.
 - **Demo:** all four factions playable in 1v1. The sim matchup table covers every pairing.
+- **As built:** Hide (Thornwild in forests) is deferred. Rift sites are claimed by standing on them, and a claim lasts until an enemy stomps it. Alongside it: all mana now comes from Hell (no Overworld income), and Tidecourt's Temple and Harbor must be built on water.
 
 ### M8 — AI opponent and sim-driven balance
 

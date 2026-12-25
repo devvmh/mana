@@ -20,6 +20,8 @@ const Keyword = z.enum([
   'burn',
   'heal',
   'convert',
+  'forage',
+  'rite',
 ]);
 
 const UnitSchema = z.object({
@@ -46,6 +48,10 @@ const UnitSchema = z.object({
   keywords: z.array(Keyword).default([]).describe('Abilities from the shared vocabulary (docs/modding.md).'),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
+  trains: z
+    .array(Id)
+    .default([])
+    .describe('Mobile trainer: unit ids it can call up beside itself (its action), at a 25% mana premium.'),
   cost: z.number().int().min(0).max(500).describe('Mana to train.'),
   blurb: z.string().max(200).default(''),
 });
@@ -63,11 +69,14 @@ const BuildingSchema = z.object({
   buildTurns: z.number().int().min(0).max(10).describe('Owner turns to finish. 0 = start-only (the Hall).'),
   trains: z.array(Id).default([]).describe('Unit ids this building trains (one per turn).'),
   foodBonus: z.number().int().min(0).max(10).default(0).describe('Extra Hell Food per turn.'),
-  manaIncome: z.number().int().min(0).max(20).default(0).describe('Mana per turn.'),
   onRift: z.boolean().default(false).describe('Must be placed on a rift site.'),
   upgradeOf: Id.nullable().default(null).describe('Built by upgrading this building in place.'),
   anchor: z.boolean().default(false).describe('Opens a second Hellgate while it stands.'),
   coastal: z.boolean().default(false).describe('Must be built on the shore (launches ships).'),
+  onWater: z
+    .boolean()
+    .default(false)
+    .describe('Must be built on open water (the whole footprint afloat). Needs an amphibious builder.'),
   foodCap: z.number().int().min(0).max(20).default(0).describe('Raises the Hell Food cap.'),
   bridge: z.boolean().default(false).describe('Placed on water; spans to the nearest banks.'),
   blurb: z.string().max(200).default(''),
@@ -83,10 +92,18 @@ export const FactionSchema = z.object({
   name: z.string().min(1).max(40),
   blurb: z.string().max(300).default(''),
   units: z.array(UnitSchema).min(1),
-  buildings: z.array(BuildingSchema).min(1),
+  buildings: z.array(BuildingSchema).default([]),
+  claimsRifts: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).',
+    ),
   start: z.object({
     mana: z.number().int().min(0).max(500),
-    hall: Offset.extend({ defId: Id }),
+    hall: Offset.extend({ defId: Id })
+      .optional()
+      .describe('Starting building; factions without buildings leave it out.'),
     army: z.array(Offset.extend({ defId: Id })).min(1),
   }),
   hell: z
@@ -102,8 +119,9 @@ export const FactionSchema = z.object({
       hellsworn: z.boolean().default(false).describe('Half demon attraction unless Bloodied.'),
       offering: z.boolean().default(false).describe('Wardens can sacrifice themselves to put Heat on a hex.'),
       cleansing: z.boolean().default(false).describe('Cleanse Husks; Delvers wash away Heat and Sin.'),
+      wanderingGate: z.boolean().default(false).describe('Gates are Gate-Shades that move 1 hex a turn.'),
     })
-    .default({ delverMove: null, hellsworn: false, offering: false, cleansing: false }),
+    .default({ delverMove: null, hellsworn: false, offering: false, cleansing: false, wanderingGate: false }),
 });
 
 export type FactionData = z.input<typeof FactionSchema>;
@@ -114,9 +132,10 @@ export type FactionDef = {
   blurb: string;
   units: Record<string, UnitDef>;
   buildings: Record<string, BuildingDef>;
+  claimsRifts: boolean;
   start: {
     mana: number;
-    hall: { defId: string; dx: number; dy: number };
+    hall?: { defId: string; dx: number; dy: number } | undefined;
     army: { defId: string; dx: number; dy: number }[];
   };
   hell: HellTraits;
@@ -133,17 +152,32 @@ export function loadFaction(data: unknown): FactionDef {
   if (Object.keys(units).length !== f.units.length) problems.push('duplicate unit ids');
   if (Object.keys(buildings).length !== f.buildings.length) problems.push('duplicate building ids');
   if (f.units.filter((u) => u.sovereign).length !== 1) problems.push('needs exactly one sovereign unit');
-  if (!f.units.some((u) => u.builder)) problems.push('needs a builder unit');
+  const hasBuildings = f.buildings.some((b) => b.buildTurns > 0);
+  if (hasBuildings && !f.units.some((u) => u.builder)) problems.push('needs a builder unit');
+  const canTrain = f.buildings.some((b) => b.trains.length > 0) || f.units.some((u) => u.trains.length > 0);
+  if (!canTrain) problems.push('nothing can train units (no building or unit with trains)');
+  for (const u of f.units)
+    for (const t of u.trains) if (!units[t]) problems.push(`${u.id} trains unknown unit ${t}`);
   for (const b of f.buildings) {
     for (const t of b.trains) if (!units[t]) problems.push(`${b.id} trains unknown unit ${t}`);
     if (b.upgradeOf && !buildings[b.upgradeOf])
       problems.push(`${b.id} upgrades unknown building ${b.upgradeOf}`);
   }
-  if (!buildings[f.start.hall.defId]) problems.push(`start hall ${f.start.hall.defId} is not a building`);
+  if (f.start.hall && !buildings[f.start.hall.defId])
+    problems.push(`start hall ${f.start.hall.defId} is not a building`);
   for (const a of f.start.army) if (!units[a.defId]) problems.push(`start army has unknown unit ${a.defId}`);
   if (!f.start.army.some((a) => units[a.defId]?.sovereign)) problems.push('start army needs the sovereign');
   if (problems.length) throw new Error(`faction ${f.id}: ${problems.join('; ')}`);
-  return { id: f.id, name: f.name, blurb: f.blurb, units, buildings, start: f.start, hell: f.hell };
+  return {
+    id: f.id,
+    name: f.name,
+    blurb: f.blurb,
+    units,
+    buildings,
+    claimsRifts: f.claimsRifts,
+    start: f.start,
+    hell: f.hell,
+  };
 }
 
 /** JSON Schema for faction files (input shape: defaults are optional). */

@@ -124,6 +124,19 @@ export class OwRenderer {
         .stroke({ width: 2, color: 0xffa040, alpha: 0.7 });
     }
     for (const r of s.map.rifts) this.drawRift(r);
+    // Thornwild: claimed rift sites (owner ring) and Rites (a brighter, double ring).
+    for (const c of s.claims ?? []) {
+      const color = PLAYER_COLORS[c.owner] ?? 0xffffff;
+      this.overlay.circle(c.pos.x, c.pos.y, 26).stroke({ width: 3, color, alpha: 0.85 });
+    }
+    for (const r of s.rites ?? []) {
+      const color = PLAYER_COLORS[r.owner] ?? 0xffffff;
+      this.overlay
+        .circle(r.pos.x, r.pos.y, 34)
+        .fill({ color: 0x7fd58a, alpha: 0.12 })
+        .stroke({ width: 3, color: 0x7fd58a, alpha: 0.9 });
+      this.overlay.circle(r.pos.x, r.pos.y, 42).stroke({ width: 2, color, alpha: 0.8 });
+    }
     for (const b of Object.values(s.buildings)) this.drawBuilding(s, b, ui);
     if (ui.ghost) {
       const d = BUILDING_DEFS[ui.ghost.defId];

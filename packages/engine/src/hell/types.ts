@@ -42,6 +42,11 @@ export type Gate = {
   seal: number;
   /** Set while the gate is overrun: it reopens at the start of this turn. */
   reopenTurn: number | null;
+  /** Gate-Shade (Thornwild's Wandering Gate): moves 1 hex a turn; reforms at `home` after an overrun. */
+  mobile?: boolean;
+  home?: Hex;
+  /** Round it last moved (one step per turn). */
+  movedTurn?: number;
 };
 
 export type Well = { hex: Hex; yield: number };
@@ -70,6 +75,8 @@ export type HellTraits = {
   offering: boolean;
   /** Cleansing (Tidecourt): cleanse adjacent Husks; Delvers wash away Heat and Sin. */
   cleansing?: boolean;
+  /** Wandering Gate (Thornwild): gates are Gate-Shades that move 1 hex a turn. */
+  wanderingGate?: boolean;
 };
 
 export const NO_TRAITS: HellTraits = {
@@ -77,6 +84,7 @@ export const NO_TRAITS: HellTraits = {
   hellsworn: false,
   offering: false,
   cleansing: false,
+  wanderingGate: false,
 };
 
 export type HellPlayer = {
@@ -132,6 +140,7 @@ export type HellCommand =
   | { type: 'attack'; unitId: string; targetId: string }
   | { type: 'offering'; unitId: string; hex: Hex }
   | { type: 'cleanse'; unitId: string; huskId: string }
+  | { type: 'moveGate'; gateId: string; to: Hex }
   | { type: 'endTurn' };
 
 export type HellEvent =
@@ -140,6 +149,7 @@ export type HellEvent =
   | { t: 'attacked'; attackerId: string; targetId: string; damage: number; killed: boolean }
   | { t: 'offering'; unitId: string; hex: Hex; heat: number }
   | { t: 'resupplied'; player: string; amount: number }
+  | { t: 'gateMoved'; gateId: string; from: Hex; to: Hex }
   | { t: 'cleansed'; unitId: string; huskId: string; hex: Hex }
   | { t: 'harvested'; unitId: string; hex: Hex; amount: number }
   | { t: 'larvaHatched'; larvaId: string; hex: Hex }

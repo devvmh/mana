@@ -85,7 +85,7 @@ describe('overworld economy', () => {
     expect(s.buildings[barracks.id]!.remaining).toBe(0);
   });
 
-  it('rift stones must sit on rifts and pay mana each turn; anchors upgrade them', () => {
+  it('rift stones must sit on rifts, pay nothing (mana comes from Hell), and anchors upgrade them', () => {
     let s = newMatchOverworld({ seed: 'eco' });
     const b = mine(s, 'builder');
     const rift = s.map.rifts[1]!;
@@ -95,10 +95,10 @@ describe('overworld economy', () => {
     const stone = Object.values(s.buildings).find((x) => x.defId === 'riftStone')!;
     expect(stone.pos).toEqual(rift);
     s = rounds(s, 2);
-    expect(economyOf(s, 'p1').manaIncome).toBe(2);
+    expect(s.buildings[stone.id]!.remaining).toBe(0);
     const before = s.mana.p1!;
     s = rounds(s, 1);
-    expect(s.mana.p1).toBe(before + 2);
+    expect(s.mana.p1).toBe(before); // no Overworld income
     s.mana.p1 = 50;
     s = ow(s, { type: 'build', unitId: b.id, defId: 'riftAnchor', pos: rift });
     expect(s.buildings[stone.id]!.defId).toBe('riftAnchor');

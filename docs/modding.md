@@ -51,21 +51,24 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Only cliffs block amphibious units.                                         |
 | `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                |
 | `builder`                                         | Can raise buildings.                                                                                                                           |
+| `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at a 25% mana premium. Thornwild's Elders work this way.               |
 
 ### Keywords (`keywords: [...]`)
 
-| Keyword   | Effect                                                                            |
-| --------- | --------------------------------------------------------------------------------- |
-| `dash`    | May attack, then keep moving with the movement it has left.                       |
-| `escape`  | After attacking, gets a fresh half move.                                          |
-| `fortify` | Takes ⅔ damage if it didn't move last turn.                                       |
-| `stiff`   | Never retaliates.                                                                 |
-| `splash`  | Half damage to enemies within 70 of the target.                                   |
-| `persist` | A kill earns another attack.                                                      |
-| `ambush`  | Its attacks never draw retaliation.                                               |
-| `burn`    | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage. |
-| `heal`    | An action instead of attacking: +4 HP to wounded friends within 110.              |
-| `convert` | An action: take over an enemy in range at 40% HP or less (never a Sovereign).     |
+| Keyword   | Effect                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `dash`    | May attack, then keep moving with the movement it has left.                                                              |
+| `escape`  | After attacking, gets a fresh half move.                                                                                 |
+| `fortify` | Takes ⅔ damage if it didn't move last turn.                                                                              |
+| `stiff`   | Never retaliates.                                                                                                        |
+| `splash`  | Half damage to enemies within 70 of the target.                                                                          |
+| `persist` | A kill earns another attack.                                                                                             |
+| `ambush`  | Its attacks never draw retaliation.                                                                                      |
+| `burn`    | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage.                                        |
+| `heal`    | An action instead of attacking: +4 HP to wounded friends within 110.                                                     |
+| `convert` | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                            |
+| `forage`  | An action in a forest: +1 Hell Food this turn.                                                                           |
+| `rite`    | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it. |
 
 ### Buildings
 
@@ -75,18 +78,28 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `buildTurns`                    | Owner turns to finish. `0` means start-only, like the Hall.                                                                                                           |
 | `trains`                        | Unit ids it can train, one per turn.                                                                                                                                  |
 | `foodBonus`, `foodCap`          | Extra Hell Food per turn, and extra Food cap (a Granary is +1 and +2).                                                                                                |
-| `manaIncome`                    | Mana per turn.                                                                                                                                                        |
 | `onRift`, `upgradeOf`, `anchor` | Rift Stone and Rift Anchor mechanics: built on a rift site, built as an in-place upgrade, opens a second Hellgate.                                                    |
+| `onWater`                       | Must be built on open water, the whole footprint afloat. Needs an amphibious builder.                                                                                 |
 | `coastal`                       | Must be on the shore. Needed to launch `naval` units.                                                                                                                 |
 | `bridge`                        | Placed on water and spans to the nearest banks. Armies cross it, ships can't pass under it, and units on it drown if it falls.                                        |
 
+### Faction-wide
+
+| Field         | Meaning                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `buildings`   | Can be empty. A faction with no buildings needs units that `trains`, and can leave out `start.hall`.                                                   |
+| `claimsRifts` | Units claim rift sites by standing on them at the start of your turn. A claim lasts until an enemy ground unit ends a turn on it. It enables the Rite. |
+
+There's no Overworld income field: **all mana comes from Hell** (harvest and gate-overrun bursts).
+
 ### Hell traits (`hell: {...}`)
 
-| Trait        | Effect                                                                                                  |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| `delverMove` | Delvers move this far (Light-footed). `null` is the default of 1.                                       |
-| `hellsworn`  | Units draw half the demons' attraction (rounded down) unless Bloodied.                                  |
-| `offering`   | Wardens can sacrifice themselves to put +5 Heat on a hex up to 3 away.                                  |
-| `cleansing`  | Cleanse adjacent Husks with no Heat. Delvers wash away 1 Heat per demon phase and drain 1 Sin per turn. |
+| Trait           | Effect                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `delverMove`    | Delvers move this far (Light-footed). `null` is the default of 1.                                       |
+| `hellsworn`     | Units draw half the demons' attraction (rounded down) unless Bloodied.                                  |
+| `offering`      | Wardens can sacrifice themselves to put +5 Heat on a hex up to 3 away.                                  |
+| `wanderingGate` | Gates are Gate-Shades that move 1 hex a turn. An overrun one re-forms at home 2 rounds later.           |
+| `cleansing`     | Cleanse adjacent Husks with no Heat. Delvers wash away 1 Heat per demon phase and drain 1 Sin per turn. |
 
 New abilities, such as a new keyword, role or trait, need engine code. Add the rule in the engine, add the name to the enum in `schema.ts`, regenerate the schema, and describe it here.

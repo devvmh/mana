@@ -128,3 +128,22 @@ test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu'
   await expect(page.locator('[data-build="tide-bridge"]')).toBeVisible();
   await expect(page.locator('[data-build="tide-harbor"]')).toBeVisible();
 });
+
+test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#f1').selectOption('thornwild');
+  await page.locator('#match-start').click();
+  await page.waitForURL(/f1=thornwild/);
+  await page.evaluate(() => window.__mana!.ready);
+  const s = await state(page);
+  expect(Object.values(s.ow.buildings).filter((b) => b.owner === 'p1')).toHaveLength(0);
+  const before = Object.values(s.ow.units).filter((u) => u.owner === 'p1').length;
+  const elder = Object.values(s.ow.units).find((u) => u.defId === 'thorn-elder')!;
+  const at = await toScreen(page, elder.pos);
+  await page.mouse.click(at.x, at.y);
+  await page.locator('[data-call="thorn-wolfkin"]').click();
+  await expect(page.locator('#ow-log')).toContainText('calls up a Wolfkin');
+  const after = await state(page);
+  expect(Object.values(after.ow.units).filter((u) => u.owner === 'p1').length).toBe(before + 1);
+  expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 8); // 6 × 1.25, rounded up
+});

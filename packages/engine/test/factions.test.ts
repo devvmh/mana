@@ -46,7 +46,7 @@ describe('faction data', () => {
 
   it('rejects broken faction data with every problem listed', () => {
     const bad = JSON.parse(JSON.stringify(CONCORD)) as typeof CONCORD;
-    bad.buildings[0] = { ...bad.buildings[0]!, trains: ['nope'] };
+    bad.buildings![0] = { ...bad.buildings![0]!, trains: ['nope'] };
     bad.units = bad.units.map((u) => ({ ...u, sovereign: true }));
     expect(() => loadFaction(bad)).toThrow(/trains unknown unit nope.*|exactly one sovereign/);
     expect(() => loadFaction({ ...CINDER, schema: 2 })).toThrow();

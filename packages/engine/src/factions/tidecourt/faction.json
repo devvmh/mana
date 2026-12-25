@@ -81,7 +81,8 @@
       "armor": "light",
       "keywords": ["heal", "stiff"],
       "cost": 7,
-      "blurb": "Heals nearby friends (an action instead of attacking). Never strikes back."
+      "blurb": "Heals nearby friends (an action instead of attacking). Wades through water. Never strikes back.",
+      "domain": "amphibious"
     },
     {
       "id": "tide-siren",
@@ -138,8 +139,9 @@
       "hp": 25,
       "cost": 8,
       "buildTurns": 2,
-      "trains": ["tide-reefguard", "tide-harpooner", "tide-priest", "tide-siren"],
-      "blurb": "Trains reef guards, harpooners, tide-priests and sirens."
+      "trains": ["tide-reefguard", "tide-priest", "tide-siren"],
+      "blurb": "Rises from open water: build it afloat. Trains reef guards, tide-priests and sirens.",
+      "onWater": true
     },
     {
       "id": "tide-harbor",
@@ -150,9 +152,9 @@
       "hp": 25,
       "cost": 10,
       "buildTurns": 2,
-      "coastal": true,
       "trains": ["tide-leviathan"],
-      "blurb": "Must be built on the shore. Raises leviathans."
+      "blurb": "Rises from open water: build it afloat. Raises leviathans.",
+      "onWater": true
     },
     {
       "id": "tide-granary",
@@ -174,11 +176,10 @@
       "role": "riftStone",
       "radius": 18,
       "hp": 15,
-      "cost": 6,
-      "buildTurns": 2,
-      "manaIncome": 2,
+      "cost": 4,
+      "buildTurns": 1,
       "onRift": true,
-      "blurb": "+2 mana per turn. Must sit on a rift site."
+      "blurb": "Claims a rift site. Upgrade it to a Rift Anchor for a second Hellgate."
     },
     {
       "id": "tide-riftAnchor",
@@ -189,7 +190,6 @@
       "hp": 22,
       "cost": 12,
       "buildTurns": 3,
-      "manaIncome": 2,
       "onRift": true,
       "upgradeOf": "tide-riftStone",
       "anchor": true,

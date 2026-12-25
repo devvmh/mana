@@ -146,7 +146,16 @@ export function applyMatchCommand(
       const r = applyOwCommand(s.ow, cmd.cmd, { inPlace: true });
       if (!r.ok) return r;
       owEvents = r.events;
-      // Destroying a Rift Anchor closes its gate at once.
+      // Forage (Thornwild): Food for this turn's Hell phase, up to the cap.
+      for (const e of r.events) {
+        if (e.t !== 'foraged') continue;
+        const hp = s.hell.players[e.player];
+        if (hp) {
+          const cap = s.hell.tuning.food.cap + (hp.foodCapBonus ?? 0);
+          hp.food = Math.min(Math.max(cap, hp.food), hp.food + e.food);
+        }
+      }
+      // Destroying a Rift Anchor (or breaking a Rite) closes its gate at once.
       syncHell(s);
       break;
     }

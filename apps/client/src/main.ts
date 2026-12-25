@@ -57,7 +57,7 @@ declare global {
 }
 
 const MODE_TAGS: Record<Mode, string> = {
-  menu: 'M6',
+  menu: 'M7',
   hell: 'Hell sandbox',
   skirmish: 'Skirmish',
   match: 'Match',

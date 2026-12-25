@@ -176,7 +176,12 @@ export class HellRenderer {
       const p = px(gate.hex);
       const open = isGateOpen(gate);
       const gc = (OWNER_COLORS[gate.owner] ?? OWNER_COLORS.p1!).delver;
-      g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? gc : 0x666666 });
+      if (gate.mobile) {
+        // Gate-Shade: a ghostly ring rather than a square.
+        g.circle(p.x, p.y, 16).fill({ color: gc, alpha: open ? 0.15 : 0.05 });
+        g.circle(p.x, p.y, 16).stroke({ width: 3, color: open ? gc : 0x666666, alpha: 0.9 });
+        g.circle(p.x, p.y, 10).stroke({ width: 1.5, color: open ? gc : 0x666666, alpha: 0.6 });
+      } else g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? gc : 0x666666 });
       for (let i = 0; i < s.tuning.gate.seal; i++) {
         g.circle(p.x - 8 + i * 8, p.y + 20, 3).fill({ color: i < gate.seal ? gc : 0x333333 });
       }

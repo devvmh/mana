@@ -1,0 +1,137 @@
+{
+  "$schema": "../faction.schema.json",
+  "schema": 1,
+  "id": "thornwild",
+  "name": "Thornwild",
+  "blurb": "The wild itself, gone to war. No buildings: Elders call up beasts and treefolk wherever they walk, and the clans live off the rifts they hold. In Hell, their gate is a Gate-Shade that wanders after the good wells.",
+  "units": [
+    {
+      "id": "thorn-sovereign",
+      "name": "Elder Mother",
+      "glyph": "S",
+      "radius": 18,
+      "hp": 30,
+      "move": 190,
+      "range": 8,
+      "attack": 6,
+      "attackType": "melee",
+      "armor": "heavy",
+      "keywords": ["rite"],
+      "trains": ["thorn-elder", "thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-stormcrow"],
+      "sovereign": true,
+      "cost": 0,
+      "blurb": "The heart of the Thornwild. Calls up any of her children, and can perform the Rite on a held rift site to raise a second Gate-Shade. If she falls, you lose."
+    },
+    {
+      "id": "thorn-elder",
+      "name": "Elder",
+      "glyph": "E",
+      "radius": 12,
+      "hp": 10,
+      "move": 180,
+      "range": 6,
+      "attack": 2,
+      "attackType": "melee",
+      "armor": "light",
+      "keywords": ["forage"],
+      "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker"],
+      "cost": 8,
+      "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food. Losing one hurts."
+    },
+    {
+      "id": "thorn-wolfkin",
+      "name": "Wolfkin",
+      "glyph": "W",
+      "radius": 12,
+      "hp": 11,
+      "move": 260,
+      "range": 6,
+      "attack": 5,
+      "attackType": "melee",
+      "armor": "light",
+      "keywords": ["dash", "persist"],
+      "cost": 6,
+      "blurb": "Fast pack hunters that strike and keep running, and keep killing."
+    },
+    {
+      "id": "thorn-spitter",
+      "name": "Thornspitter",
+      "glyph": "T",
+      "radius": 11,
+      "hp": 8,
+      "move": 170,
+      "range": 220,
+      "attack": 4,
+      "attackType": "ranged",
+      "armor": "light",
+      "cost": 6,
+      "blurb": "Spits barbed thorns from cover. Good against fliers."
+    },
+    {
+      "id": "thorn-treewalker",
+      "name": "Treewalker",
+      "glyph": "Y",
+      "radius": 16,
+      "hp": 24,
+      "move": 140,
+      "range": 8,
+      "attack": 6,
+      "attackType": "melee",
+      "armor": "heavy",
+      "keywords": ["fortify"],
+      "cost": 10,
+      "blurb": "A slow, heavy old tree that roots in place and won't be moved."
+    },
+    {
+      "id": "thorn-stormcrow",
+      "name": "Stormcrow",
+      "glyph": "C",
+      "radius": 12,
+      "hp": 8,
+      "move": 400,
+      "range": 6,
+      "attack": 3,
+      "attackType": "magic",
+      "armor": "air",
+      "air": true,
+      "keywords": ["escape"],
+      "cost": 6,
+      "blurb": "A fast air scout that pecks and flies off."
+    }
+  ],
+  "buildings": [],
+  "claimsRifts": true,
+  "start": {
+    "mana": 12,
+    "army": [
+      {
+        "defId": "thorn-sovereign",
+        "dx": -60,
+        "dy": 0
+      },
+      {
+        "defId": "thorn-elder",
+        "dx": -90,
+        "dy": -80
+      },
+      {
+        "defId": "thorn-wolfkin",
+        "dx": 40,
+        "dy": -50
+      },
+      {
+        "defId": "thorn-wolfkin",
+        "dx": 40,
+        "dy": 50
+      },
+      {
+        "defId": "thorn-spitter",
+        "dx": -10,
+        "dy": 110
+      }
+    ]
+  },
+  "hell": {
+    "wanderingGate": true
+  }
+}

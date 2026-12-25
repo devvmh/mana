@@ -17,6 +17,8 @@ export function describeEvent(e: HellEvent, before: HellState, after: HellState)
       return `<b class="gold">+${e.amount}</b> mana harvested.`;
     case 'attacked':
       return `${unitName(before, e.attackerId)} hit ${before.units[e.targetId] ? unitName(before, e.targetId) : 'it'} for ${e.damage}${e.killed ? ' and destroyed it' : ''}. Heat rises.`;
+    case 'gateMoved':
+      return `The Gate-Shade drifts to a new hex.`;
     case 'resupplied':
       return `<b class="good">Supplies arrive: +${e.amount} Food.</b>`;
     case 'cleansed':

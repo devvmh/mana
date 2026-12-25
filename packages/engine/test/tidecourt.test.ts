@@ -84,26 +84,27 @@ describe('water and movement domains', () => {
     expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: { x: 1200, y: 800 } }).ok).toBe(false);
   });
 
-  it('harbors must be on the shore, and launch leviathans onto the water', () => {
+  it('the Harbor must be built afloat, and launches leviathans onto the water', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const shaper = put(s, 'tide-builder', 'p1', 560, 940);
-    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 580, y: 980 })).toMatchObject({ ok: true });
+    const shaper = put(s, 'tide-builder', 'p1', 590, 1080); // wading in the west inlet
+    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 590, y: 1150 })).toMatchObject({ ok: true });
     s.units[shaper.id]!.pos = { x: 300, y: 330 };
     expect(planBuild(s, shaper.id, 'tide-harbor', { x: 320, y: 400 })).toMatchObject({
       ok: false,
-      error: 'must be built on the shore',
+      error: 'must be built on open water',
     });
     s.mana.p1 = 100;
-    s.units[shaper.id]!.pos = { x: 560, y: 940 };
+    s.units[shaper.id]!.pos = { x: 590, y: 1080 };
     let r = applyOwCommand(s, {
       type: 'build',
       unitId: shaper.id,
       defId: 'tide-harbor',
-      pos: { x: 580, y: 980 },
+      pos: { x: 590, y: 1150 },
     });
     if (!r.ok) throw new Error(r.error);
     const harbor = Object.values(r.state.buildings)[0]!;
+    expect(exactClearance(RIVER_DELTA, harbor.pos, 'naval')).toBeGreaterThanOrEqual(24);
     harbor.remaining = 0;
     const spot = trainSpot(r.state, harbor, 'tide-leviathan')!;
     expect(exactClearance(RIVER_DELTA, spot, 'naval')).toBeGreaterThanOrEqual(
@@ -111,6 +112,29 @@ describe('water and movement domains', () => {
     );
     r = applyOwCommand(r.state, { type: 'train', buildingId: harbor.id, defId: 'tide-leviathan' });
     expect(r.ok).toBe(true);
+  });
+});
+
+describe('Tide Temple', () => {
+  it('is built afloat and trains its (amphibious) units straight onto the water', () => {
+    let s = blank();
+    s.activePlayer = 'p1';
+    s.mana.p1 = 100;
+    const shaper = put(s, 'tide-builder', 'p1', 590, 1080);
+    expect(planBuild(s, shaper.id, 'tide-temple', { x: 300, y: 300 })).toMatchObject({ ok: false });
+    let r = applyOwCommand(s, {
+      type: 'build',
+      unitId: shaper.id,
+      defId: 'tide-temple',
+      pos: { x: 590, y: 1150 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    const temple = Object.values(s.buildings)[0]!;
+    temple.remaining = 0;
+    r = applyOwCommand(s, { type: 'train', buildingId: temple.id, defId: 'tide-priest' });
+    if (!r.ok) throw new Error(r.error);
+    expect(UNIT_DEFS['tide-priest']!.domain).toBe('amphibious');
   });
 });
 

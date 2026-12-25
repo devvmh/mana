@@ -138,17 +138,13 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
 
 /** Fill in building defaults. Generic buildings use their id as their role. */
 export const bdef = (
-  d: Omit<
-    BuildingDef,
-    'trains' | 'foodBonus' | 'manaIncome' | 'onRift' | 'upgradeOf' | 'anchor' | 'faction' | 'role'
-  > &
+  d: Omit<BuildingDef, 'trains' | 'foodBonus' | 'onRift' | 'upgradeOf' | 'anchor' | 'faction' | 'role'> &
     Partial<BuildingDef>,
 ): BuildingDef => ({
   faction: 'generic',
   role: d.id as BuildingDef['role'],
   trains: [],
   foodBonus: 0,
-  manaIncome: 0,
   onRift: false,
   upgradeOf: null,
   anchor: false,
@@ -210,9 +206,8 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     hp: 15,
     cost: 6,
     buildTurns: 2,
-    manaIncome: 2,
     onRift: true,
-    blurb: '+2 mana per turn. Must sit on a rift site.',
+    blurb: 'Claims a rift site. Upgrade it to a Rift Anchor for a second Hellgate.',
   }),
   riftAnchor: bdef({
     id: 'riftAnchor',
@@ -222,7 +217,6 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     hp: 22,
     cost: 12,
     buildTurns: 3,
-    manaIncome: 2,
     onRift: true,
     upgradeOf: 'riftStone',
     anchor: true,
