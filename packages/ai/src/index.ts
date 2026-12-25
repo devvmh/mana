@@ -1,10 +1,135 @@
-import type { RngState } from '@mana/engine';
+import {
+  applyHellCommand,
+  attackTargets,
+  canAct,
+  canSpawn,
+  type Danger,
+  type HellCommand,
+  type HellState,
+  type HellUnit,
+  hexDistance,
+  hexKey,
+  huskAt,
+  legalCommands,
+  nextFloat,
+  nextInt,
+  playerUnits,
+  reachableForUnit,
+  type RngState,
+  spawnHexes,
+  unitAt,
+  unitDanger,
+  wellAt,
+  type Hex,
+} from '@mana/engine';
 
 /**
- * A bot chooses commands for one player from that player's view.
- * The view and command types are placeholders until the engine has game state (M1).
+ * A bot picks the active player's next command. The runner calls it repeatedly until it
+ * returns endTurn (or a safety limit is hit). Bots may keep per-game memory, so make one per game.
  */
-export interface Bot<View = unknown, Command = unknown> {
+export interface HellBot {
   readonly name: string;
-  chooseCommands(view: View, rng: RngState): Command[];
+  nextCommand(state: HellState, rng: RngState): HellCommand;
 }
+
+/** Uniformly random legal commands, ending the turn ~1 time in 6. For fuzzing and baselines. */
+export function randomBot(): HellBot {
+  return {
+    name: 'random',
+    nextCommand(state, rng) {
+      const cmds = legalCommands(state);
+      if (cmds.length === 1 || nextFloat(rng) < 1 / 6) return { type: 'endTurn' };
+      return cmds[nextInt(rng, cmds.length - 1)] ?? { type: 'endTurn' };
+    },
+  };
+}
+
+const DANGER_PENALTY: Record<Danger, number> = { red: 100, orange: 1.5, safe: 0 };
+
+/**
+ * One-ply heuristics: harvest the best well it can reach without being caught next phase,
+ * clear husks and larvae with wardens, and keep spawning delvers while there are free wells.
+ */
+export function greedyBot(opts: { orangePenalty?: number } = {}): HellBot {
+  const penalty = { ...DANGER_PENALTY, orange: opts.orangePenalty ?? DANGER_PENALTY.orange };
+  let doneTurn = -1;
+  let done = new Set<string>();
+
+  const freeWellValue = (s: HellState, h: Hex) => {
+    const w = wellAt(s, h);
+    return w && !huskAt(s, h) ? w.yield : 0;
+  };
+
+  /** Value of `unit` standing at `h` after the move: well yield minus the danger it would be in. */
+  const scoreSpot = (s: HellState, unit: HellUnit, cmd: HellCommand | null) => {
+    const after = cmd ? applyHellCommand(s, cmd) : { ok: true as const, state: s };
+    if (!after.ok) return -Infinity;
+    const u = after.state.units[unit.id];
+    if (!u) return -Infinity;
+    const danger = unitDanger(after.state, u.id);
+    if (unit.kind === 'delver') return freeWellValue(after.state, u.hex) * 1.0 - penalty[danger] * 2;
+    // Wardens: get next to husks/larvae, stay out of reach.
+    const targets = [...Object.values(after.state.husks), ...Object.values(after.state.larvae)];
+    const dist = Math.min(99, ...targets.map((t) => hexDistance(t.hex, u.hex)));
+    return -dist * 0.5 - penalty[danger] * 2;
+  };
+
+  return {
+    name: 'greedy',
+    nextCommand(s) {
+      if (doneTurn !== s.turn) {
+        doneTurn = s.turn;
+        done = new Set();
+      }
+      const me = s.activePlayer;
+      const units = playerUnits(s, me).filter((u) => canAct(s, u) && !done.has(u.id));
+
+      for (const u of units) {
+        const targets = attackTargets(s, u).sort((a, b) => a.hp - b.hp);
+        const t = targets.find((x) => s.larvae[x.id]) ?? targets[0];
+        if (t) return { type: 'attack', unitId: u.id, targetId: t.id };
+      }
+
+      for (const u of units) {
+        done.add(u.id);
+        const here = scoreSpot(s, u, null);
+        let best: HellCommand | null = null;
+        let bestScore = here;
+        for (const path of reachableForUnit(s, u).values()) {
+          const to = path[path.length - 1];
+          if (!to) continue;
+          const cmd: HellCommand = { type: 'move', unitId: u.id, to };
+          const score = scoreSpot(s, u, cmd) - path.length * 0.01;
+          if (score > bestScore) {
+            best = cmd;
+            bestScore = score;
+          }
+        }
+        if (best) return best;
+      }
+
+      const p = s.players[me];
+      const needWarden =
+        Object.keys(s.husks).length + Object.keys(s.larvae).length > 0 &&
+        !playerUnits(s, me).some((u) => u.kind === 'warden');
+      const kind = needWarden ? 'warden' : 'delver';
+      const claimed = new Set(playerUnits(s, me).map((u) => hexKey(u.hex)));
+      const freeWells = Object.values(s.map.wells).filter(
+        (w) => !claimed.has(hexKey(w.hex)) && !huskAt(s, w.hex) && !unitAt(s, w.hex),
+      );
+      if (p && canSpawn(s, kind) && (kind === 'warden' || freeWells.length > 0)) {
+        const spots = spawnHexes(s);
+        const nearest = (h: Hex) => Math.min(99, ...freeWells.map((w) => hexDistance(w.hex, h)));
+        const spot = [...spots].sort((a, b) => nearest(a) - nearest(b))[0];
+        if (spot) return { type: 'spawn', kind, hex: spot };
+      }
+      return { type: 'endTurn' };
+    },
+  };
+}
+
+export const BOTS: Record<string, () => HellBot> = {
+  random: randomBot,
+  greedy: () => greedyBot(),
+  bold: () => ({ ...greedyBot({ orangePenalty: 0 }), name: 'bold' }),
+};

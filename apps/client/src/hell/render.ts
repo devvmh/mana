@@ -1,0 +1,356 @@
+import {
+  type DemonIntent,
+  type Hex,
+  type HellEvent,
+  type HellState,
+  type Point,
+  hex,
+  hexCorners,
+  hexDistance,
+  hexKey,
+  hexToPixel,
+  hexesInRange,
+  huskAt,
+  inMap,
+  isGateOpen,
+  ORIGIN,
+  planAllDemons,
+  unitDanger,
+} from '@mana/engine';
+import { Container, Graphics, Text } from 'pixi.js';
+
+export const HEX = 32;
+
+export const COLORS = {
+  tileDeep: 0x5a1a14,
+  tileEdge: 0x2a0d0a,
+  tileStroke: 0x1a0705,
+  heat: 0xff4a1f,
+  well: 0xffc94d,
+  sin: 0xc070ff,
+  lair: 0x050202,
+  lairStroke: 0x8a1410,
+  player: 0x8fc8ff,
+  warden: 0xd9ecff,
+  husk: 0x7c8466,
+  larva: 0xc060ff,
+  demon: 0x000000,
+  demonStroke: 0xff3b2f,
+  wandererStroke: 0xc070ff,
+  red: 0xff3b2f,
+  orange: 0xffa020,
+  reach: 0x6ab0ff,
+  spawn: 0x7fd58a,
+  gold: 0xffd76a,
+} as const;
+
+export type RenderUi = {
+  selectedId: string | null;
+  reachable: Hex[];
+  attackable: Hex[];
+  spawnable: Hex[];
+  hover: Hex | null;
+  /** State after a hypothetical move, used to preview demon intents and danger. */
+  preview: HellState | null;
+  /** Events from the last command, drawn as fading marks (trails, catches, harvest). */
+  lastEvents: HellEvent[];
+  /** Demon positions before the last end turn, for trails. */
+  trailFrom: Record<string, Hex>;
+};
+
+const px = (h: Hex): Point => hexToPixel(h, HEX);
+const flat = (pts: Point[]) => pts.flatMap((p) => [p.x, p.y]);
+const label = (text: string, size: number, fill: number, weight: 'normal' | 'bold' = 'bold') => {
+  const t = new Text({
+    text,
+    style: { fontFamily: 'system-ui, sans-serif', fontSize: size, fill, fontWeight: weight },
+    resolution: 2,
+  });
+  t.anchor.set(0.5);
+  return t;
+};
+
+/** Draws a HellState. Fully redraws on every change; the board is small enough that this is cheap. */
+export class HellRenderer {
+  readonly root = new Container({ label: 'hell' });
+  private readonly tiles = new Graphics({ label: 'tiles' });
+  private readonly overlay = new Graphics({ label: 'overlay' });
+  private readonly marks = new Graphics({ label: 'marks' });
+  private readonly bodies = new Graphics({ label: 'bodies' });
+  private readonly intents = new Graphics({ label: 'intents' });
+  private readonly texts = new Container({ label: 'texts' });
+  private drawnRadius = -1;
+
+  constructor() {
+    this.root.addChild(this.tiles, this.overlay, this.marks, this.intents, this.bodies, this.texts);
+  }
+
+  extent(s: HellState): { width: number; height: number } {
+    const w = (px(hex(s.map.radius, 0)).x + HEX) * 2;
+    return { width: w, height: w };
+  }
+
+  render(s: HellState, ui: RenderUi): void {
+    if (this.drawnRadius !== s.map.radius) this.drawTiles(s);
+    for (const g of [this.overlay, this.marks, this.bodies, this.intents]) g.clear();
+    for (const c of this.texts.removeChildren()) c.destroy();
+
+    const view = ui.preview ?? s;
+    this.drawOverlay(view, ui);
+    this.drawMarks(view);
+    this.drawFx(ui);
+    const intents = planAllDemons(view);
+    this.drawIntents(view, intents);
+    this.drawBodies(view, ui, intents);
+  }
+
+  private drawTiles(s: HellState) {
+    this.tiles.clear();
+    for (const h of hexesInRange(ORIGIN, s.map.radius)) {
+      const t = 1 - hexDistance(h, ORIGIN) / (s.map.radius + 1);
+      const lerp = (a: number, b: number, sh: number) =>
+        Math.round(((a >> sh) & 255) * t + ((b >> sh) & 255) * (1 - t));
+      const color =
+        (lerp(COLORS.tileDeep, COLORS.tileEdge, 16) << 16) |
+        (lerp(COLORS.tileDeep, COLORS.tileEdge, 8) << 8) |
+        lerp(COLORS.tileDeep, COLORS.tileEdge, 0);
+      this.tiles
+        .poly(flat(hexCorners(px(h), HEX - 1)))
+        .fill({ color })
+        .stroke({ width: 1, color: COLORS.tileStroke });
+    }
+    this.drawnRadius = s.map.radius;
+  }
+
+  private hexFill(h: Hex, color: number, alpha: number, inset = 2) {
+    this.overlay.poly(flat(hexCorners(px(h), HEX - inset))).fill({ color, alpha });
+  }
+
+  private drawOverlay(s: HellState, ui: RenderUi) {
+    for (const [k, v] of Object.entries(s.heat)) {
+      const [q, r] = k.split(',').map(Number) as [number, number];
+      this.hexFill(hex(q, r), COLORS.heat, Math.min(0.12 * v, 0.6));
+    }
+    for (const h of ui.spawnable) this.hexFill(h, COLORS.spawn, 0.3, 4);
+    for (const h of ui.reachable) this.hexFill(h, COLORS.reach, 0.22, 4);
+    if (ui.hover && ui.reachable.some((h) => hexKey(h) === hexKey(ui.hover!))) {
+      this.overlay.poly(flat(hexCorners(px(ui.hover), HEX - 3))).stroke({ width: 2, color: COLORS.reach });
+    }
+  }
+
+  private drawMarks(s: HellState) {
+    const g = this.marks;
+    for (const lair of s.map.lairs) {
+      g.poly(flat(hexCorners(px(lair), HEX - 3)))
+        .fill({ color: COLORS.lair })
+        .stroke({ width: 2, color: COLORS.lairStroke });
+    }
+    for (const w of Object.values(s.map.wells)) {
+      const p = px(w.hex);
+      const fouled = !!huskAt(s, w.hex);
+      g.circle(p.x, p.y, 4 + w.yield * 2).fill({ color: fouled ? 0x555544 : COLORS.well, alpha: 0.95 });
+      const sin = s.sin[hexKey(w.hex)] ?? 0;
+      if (sin > 0) {
+        const frac = Math.min(1, sin / s.tuning.sin.threshold);
+        const r = HEX * 0.62;
+        // arc() continues the current path, so start a fresh subpath at the arc's first point.
+        g.moveTo(p.x, p.y - r)
+          .arc(p.x, p.y, r, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2)
+          .stroke({
+            width: 3,
+            color: COLORS.sin,
+            alpha: 0.9,
+          });
+      }
+      const t = label(String(w.yield), 10, 0x2a1200);
+      t.position.set(p.x, p.y);
+      this.texts.addChild(t);
+    }
+    for (const gate of s.gates) {
+      const p = px(gate.hex);
+      const open = isGateOpen(gate);
+      g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? COLORS.player : 0x666666 });
+      for (let i = 0; i < s.tuning.gate.seal; i++) {
+        g.circle(p.x - 8 + i * 8, p.y + 20, 3).fill({ color: i < gate.seal ? COLORS.player : 0x333333 });
+      }
+      if (!open) {
+        g.moveTo(p.x - 10, p.y - 10)
+          .lineTo(p.x + 10, p.y + 10)
+          .moveTo(p.x + 10, p.y - 10)
+          .lineTo(p.x - 10, p.y + 10);
+        g.stroke({ width: 3, color: COLORS.red });
+      }
+    }
+    const crack = s.wanderer.crack;
+    if (crack) {
+      const p = px(crack);
+      g.moveTo(p.x - 14, p.y - 10)
+        .lineTo(p.x - 4, p.y)
+        .lineTo(p.x - 8, p.y + 4)
+        .lineTo(p.x + 6, p.y + 12)
+        .moveTo(p.x + 2, p.y - 12)
+        .lineTo(p.x + 4, p.y - 2)
+        .lineTo(p.x + 14, p.y + 2);
+      g.stroke({ width: 3, color: COLORS.wandererStroke });
+    }
+  }
+
+  private drawIntents(s: HellState, intents: DemonIntent[]) {
+    const g = this.intents;
+    for (const intent of intents) {
+      const demon = s.demons.find((d) => d.id === intent.demonId);
+      if (!demon) continue;
+      // Possible reach after the following phase: faint orange.
+      const later = s.tuning.demon.move + 1;
+      for (const h of hexesInRange(intent.end, later)) {
+        if (inMap(s, h)) g.poly(flat(hexCorners(px(h), HEX - 2))).fill({ color: COLORS.orange, alpha: 0.05 });
+      }
+      for (const h of intent.reach) {
+        g.poly(flat(hexCorners(px(h), HEX - 4))).stroke({ width: 2, color: COLORS.red, alpha: 0.85 });
+      }
+      if (intent.path.length > 0) {
+        const pts = [demon.hex, ...intent.path].map(px);
+        g.moveTo(pts[0]!.x, pts[0]!.y);
+        for (const p of pts.slice(1)) g.lineTo(p.x, p.y);
+        g.stroke({ width: 4, color: COLORS.red, alpha: 0.9 });
+        const a = pts[pts.length - 2]!;
+        const b = pts[pts.length - 1]!;
+        const ang = Math.atan2(b.y - a.y, b.x - a.x);
+        g.poly([
+          b.x,
+          b.y,
+          b.x - 12 * Math.cos(ang - 0.5),
+          b.y - 12 * Math.sin(ang - 0.5),
+          b.x - 12 * Math.cos(ang + 0.5),
+          b.y - 12 * Math.sin(ang + 0.5),
+        ]).fill({ color: COLORS.red });
+      }
+      if (intent.tie || intent.drifting) {
+        const p = px(demon.hex);
+        const t = label(intent.tie ? '?' : '~', 18, COLORS.gold);
+        t.position.set(p.x + HEX * 0.8, p.y - HEX * 0.8);
+        this.texts.addChild(t);
+      }
+    }
+  }
+
+  private drawBodies(s: HellState, ui: RenderUi, intents: DemonIntent[]) {
+    const g = this.bodies;
+    for (const husk of Object.values(s.husks)) {
+      const p = px(husk.hex);
+      g.poly([
+        p.x - 12,
+        p.y - 4,
+        p.x - 4,
+        p.y - 13,
+        p.x + 9,
+        p.y - 10,
+        p.x + 13,
+        p.y + 3,
+        p.x + 4,
+        p.y + 12,
+        p.x - 10,
+        p.y + 9,
+      ])
+        .fill({ color: COLORS.husk })
+        .stroke({ width: 2, color: 0x2a2e22 });
+      this.hpText(p, husk.hp);
+    }
+    for (const larva of Object.values(s.larvae)) {
+      const p = px(larva.hex);
+      g.poly([p.x, p.y - 13, p.x + 11, p.y, p.x, p.y + 13, p.x - 11, p.y])
+        .fill({ color: COLORS.larva })
+        .stroke({ width: 2, color: 0x3a0a55 });
+      this.hpText(p, larva.hp);
+    }
+    for (const u of Object.values(s.units)) {
+      const p = px(u.hex);
+      const fresh = u.spawnedTurn >= s.turn;
+      const selected = u.id === ui.selectedId;
+      const color = u.kind === 'warden' ? COLORS.warden : COLORS.player;
+      if (selected) g.circle(p.x, p.y, 17).stroke({ width: 3, color: 0xffffff });
+      else if (!fresh && (u.movesLeft > 0 || !u.hasAttacked))
+        g.circle(p.x, p.y, 16).stroke({ width: 1.5, color: 0xffffff, alpha: 0.5 });
+      if (u.kind === 'warden') {
+        g.poly(flat(hexCorners(p, 13)))
+          .fill({ color, alpha: fresh ? 0.55 : 1 })
+          .stroke({ width: 2, color: 0x1b3550 });
+      } else {
+        g.circle(p.x, p.y, 11)
+          .fill({ color, alpha: fresh ? 0.55 : 1 })
+          .stroke({ width: 2, color: 0x1b3550 });
+      }
+      const t = label(u.kind === 'warden' ? 'W' : 'D', 11, 0x10243a);
+      t.position.set(p.x, p.y);
+      this.texts.addChild(t);
+      for (let i = 0; i < u.hp; i++) g.rect(p.x - 9 + i * 5, p.y + 14, 4, 3).fill({ color: 0x7fd58a });
+      if (u.bloodiedUntil >= s.turn) g.circle(p.x - 12, p.y - 12, 3.5).fill({ color: 0xb01010 });
+      const danger = unitDanger(s, u.id, intents);
+      if (danger !== 'safe') {
+        g.circle(p.x + 12, p.y - 12, 5.5)
+          .fill({ color: danger === 'red' ? COLORS.red : COLORS.orange })
+          .stroke({ width: 1.5, color: 0x000000 });
+      }
+    }
+    for (const h of ui.attackable) {
+      const p = px(h);
+      g.circle(p.x, p.y, 17).stroke({ width: 3, color: COLORS.red });
+    }
+    for (const d of s.demons) {
+      const p = px(d.hex);
+      const stroke = d.kind === 'wanderer' ? COLORS.wandererStroke : COLORS.demonStroke;
+      g.circle(p.x, p.y, HEX * Math.sqrt(3) * (s.tuning.demon.sense + 0.5)).stroke({
+        width: 1,
+        color: stroke,
+        alpha: 0.18,
+      });
+      g.circle(p.x, p.y, HEX * 0.85)
+        .fill({ color: COLORS.demon })
+        .stroke({ width: 3, color: stroke });
+      g.circle(p.x - 7, p.y - 4, 3).fill({ color: stroke });
+      g.circle(p.x + 7, p.y - 4, 3).fill({ color: stroke });
+    }
+  }
+
+  private hpText(p: Point, hp: number) {
+    const t = label(String(hp), 10, 0xffffff);
+    t.position.set(p.x, p.y);
+    this.texts.addChild(t);
+  }
+
+  /** Marks from the last command: demon trails, catches, bites and harvest. */
+  private drawFx(ui: RenderUi) {
+    const g = this.marks;
+    const trail = { ...ui.trailFrom };
+    for (const e of ui.lastEvents) {
+      if (e.t === 'demonMoved') {
+        const from = trail[e.demonId];
+        if (!from) continue;
+        // Trails can span two phases; draw each step as a dotted segment.
+        const pts = [from, ...e.path].map(px);
+        for (let i = 1; i < pts.length; i++) {
+          const a = pts[i - 1]!;
+          const b = pts[i]!;
+          for (let k = 0; k < 5; k++) {
+            const f = k / 5;
+            g.circle(a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, 2).fill({ color: COLORS.red, alpha: 0.5 });
+          }
+        }
+        trail[e.demonId] = e.path[e.path.length - 1] ?? from;
+      } else if (e.t === 'devoured' || e.t === 'corrupted' || (e.t === 'larvaAttacked' && e.killed)) {
+        const p = px(e.hex);
+        const color = e.t === 'corrupted' ? COLORS.sin : COLORS.red;
+        g.moveTo(p.x - 12, p.y - 12)
+          .lineTo(p.x + 12, p.y + 12)
+          .moveTo(p.x + 12, p.y - 12)
+          .lineTo(p.x - 12, p.y + 12);
+        g.stroke({ width: 4, color });
+      } else if (e.t === 'harvested') {
+        const p = px(e.hex);
+        const t = label(`+${e.amount}`, 13, COLORS.gold);
+        t.position.set(p.x, p.y - HEX * 0.75);
+        this.texts.addChild(t);
+      }
+    }
+  }
+}

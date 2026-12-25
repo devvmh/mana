@@ -237,6 +237,7 @@ Simulation is a first-class use of the engine, not something bolted on. The engi
 - The hot path is the engine, so for the sim it mutates state in place. `applyCommand` has an `inPlace` mode, and clients and the server clone first. Avoid per-command `structuredClone` in sims.
 - Overworld pathfinding is the costly part. The visibility graph is precomputed per map and size class, and cached across games on the same map.
 - **Targets (to verify at M1 and M3):** Hell-only games in the thousands per second per core. Full games with heuristic bots in roughly 10–50 ms each, so tens of thousands per minute on a multi-core box.
+- **Measured at M1 (single core, 15-turn solo Hell games):** about 300 games/s with the random bot and about 65 games/s with the greedy bot. The greedy bot clones state to evaluate each candidate move. That's below target but fine for sweeps of a few hundred games. Next steps if needed: spatial indexes instead of scanning `Object.values`, cheaper danger evaluation, and `worker_threads`.
 - **Caveat:** balance conclusions are only as good as the bots. Sims tell us about degenerate strategies and gross imbalances. Human playtests answer "is it fun".
 
 ## 10. Quality strategy

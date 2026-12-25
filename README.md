@@ -7,7 +7,7 @@ A turn-based fantasy strategy game for the browser. Four elemental factions figh
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
-Status: **M0**, the project skeleton.
+Status: **M1**, the Hell sandbox. Play it at https://medusa.devinhoward.ca/mana/.
 
 ## Development
 
@@ -28,7 +28,7 @@ Open http://127.0.0.1:5173/mana/. To reach it through nginx, see [`deploy/nginx/
 | `npm run e2e`                 | Build, then run the Playwright tests against the real server |
 | `npm run check`               | Everything CI runs                                           |
 | `npm run build && npm start`  | Production-style single server on :8787                      |
-| `npm run sim -- --games 1000` | Headless simulator (placeholder until M1)                    |
+| `npm run sim -- --bot greedy` | Headless Hell simulator (`--help` for options)               |
 
 First time running Playwright: `npx playwright install chromium`.
 

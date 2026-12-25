@@ -1,0 +1,258 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyHellCommand,
+  type HellCommand,
+  type HellState,
+  type HellUnit,
+  hex,
+  hexDistance,
+  hexKey,
+  legalCommands,
+  newHellGame,
+  nextInt,
+  planDemon,
+  reflect,
+  seedRng,
+  unitDanger,
+} from '../src/index.ts';
+
+/** A game with no demons, no wells and no wanderers: a blank board for hand-built scenarios. */
+function blank(seed = 'test'): HellState {
+  const s = newHellGame({ seed, tuning: { wanderer: { baseOdds: 0, oddsStep: 0 } } });
+  s.demons = [];
+  s.map.wells = {};
+  return s;
+}
+
+function addUnit(
+  s: HellState,
+  kind: 'delver' | 'warden',
+  at: { q: number; r: number },
+  extra: Partial<HellUnit> = {},
+) {
+  const id = `u${s.nextId++}`;
+  const stats = s.tuning.units[kind];
+  s.units[id] = {
+    id,
+    owner: 'p1',
+    kind,
+    hex: hex(at.q, at.r),
+    hp: stats.hp,
+    movesLeft: stats.move,
+    hasAttacked: false,
+    spawnedTurn: 0,
+    bloodiedUntil: 0,
+    ...extra,
+  };
+  return s.units[id]!;
+}
+
+function addDemon(s: HellState, at: { q: number; r: number }, lair = hex(at.q, at.r)) {
+  const id = `d${s.nextId++}`;
+  s.demons.push({ id, kind: 'resident', hex: hex(at.q, at.r), lair, exit: null });
+  return id;
+}
+
+function run(s: HellState, ...cmds: HellCommand[]) {
+  let state = s;
+  const events = [];
+  for (const cmd of cmds) {
+    const r = applyHellCommand(state, cmd);
+    if (!r.ok) throw new Error(`${cmd.type}: ${r.error}`);
+    state = r.state;
+    events.push(...r.events);
+  }
+  return { state, events };
+}
+
+describe('map generation', () => {
+  it('is deterministic per seed and point-symmetric', () => {
+    const a = newHellGame({ seed: 'map' });
+    const b = newHellGame({ seed: 'map' });
+    expect(a.map).toEqual(b.map);
+    for (const w of Object.values(a.map.wells)) {
+      expect(a.map.wells[hexKey(reflect(w.hex))]?.yield).toBe(w.yield);
+    }
+  });
+
+  it('places deep wells by the lairs and shallow wells by the gate', () => {
+    const s = newHellGame({ seed: 'wells' });
+    const wells = Object.values(s.map.wells);
+    expect(wells.filter((w) => w.yield === 4).length).toBe(4);
+    const gate = s.gates[0]!.hex;
+    expect(wells.some((w) => w.yield === 1 && hexDistance(w.hex, gate) <= 2)).toBe(true);
+    for (const w of wells)
+      for (const o of wells) if (w !== o) expect(hexDistance(w.hex, o.hex)).toBeGreaterThan(1);
+  });
+});
+
+describe('spawning and moving', () => {
+  it('spends food, respects the cap and stops new units acting', () => {
+    const s = blank();
+    const gate = s.gates[0]!.hex;
+    const { state } = run(s, { type: 'spawn', kind: 'delver', hex: gate });
+    expect(state.players.p1!.food).toBe(2);
+    const id = Object.keys(state.units)[0]!;
+    const r = applyHellCommand(state, { type: 'move', unitId: id, to: reflect(gate) });
+    expect(r.ok).toBe(false);
+    expect(applyHellCommand(state, { type: 'spawn', kind: 'warden', hex: gate }).ok).toBe(false);
+  });
+
+  it('only moves to reachable hexes, spending moves', () => {
+    const s = blank();
+    const u = addUnit(s, 'warden', { q: 0, r: 4 });
+    expect(applyHellCommand(s, { type: 'move', unitId: u.id, to: hex(0, 7) }).ok).toBe(false);
+    const { state } = run(s, { type: 'move', unitId: u.id, to: hex(1, 5) });
+    expect(state.units[u.id]!.hex).toEqual(hex(1, 5));
+    expect(state.units[u.id]!.movesLeft).toBe(0);
+  });
+
+  it('never mutates the input state', () => {
+    const s = blank();
+    const before = JSON.stringify(s);
+    run(s, { type: 'spawn', kind: 'delver', hex: s.gates[0]!.hex }, { type: 'endTurn' });
+    expect(JSON.stringify(s)).toBe(before);
+  });
+});
+
+describe('income, food and sin', () => {
+  it('pays delvers on wells at the start of the next turn and refills food', () => {
+    const s = blank();
+    s.map.wells[hexKey(hex(0, 4))] = { hex: hex(0, 4), yield: 2 };
+    addUnit(s, 'delver', { q: 0, r: 4 });
+    const { state, events } = run(s, { type: 'endTurn' });
+    expect(state.players.p1!.mana).toBe(2);
+    expect(state.players.p1!.food).toBe(8);
+    expect(state.sin[hexKey(hex(0, 4))]).toBe(2);
+    expect(events.some((e) => e.t === 'harvested')).toBe(true);
+  });
+
+  it('hatches a larva when sin is full', () => {
+    const s = blank();
+    s.map.wells[hexKey(hex(0, 4))] = { hex: hex(0, 4), yield: 4 };
+    s.sin[hexKey(hex(0, 4))] = 10;
+    addUnit(s, 'delver', { q: 0, r: 4 });
+    const { state, events } = run(s, { type: 'endTurn' });
+    expect(Object.keys(state.larvae)).toHaveLength(1);
+    expect(state.sin[hexKey(hex(0, 4))]).toBeUndefined();
+    expect(events.some((e) => e.t === 'larvaHatched')).toBe(true);
+  });
+});
+
+describe('demons', () => {
+  it('target the most attractive hex in sense and step toward it', () => {
+    const s = blank();
+    const d = addDemon(s, { q: 0, r: 0 });
+    addUnit(s, 'delver', { q: 3, r: 0 });
+    addUnit(s, 'delver', { q: -3, r: 0 }, { bloodiedUntil: 5 });
+    const intent = planDemon(
+      s,
+      s.demons.find((x) => x.id === d)!,
+    );
+    expect(intent.target).toEqual(hex(-3, 0));
+    expect(intent.path).toHaveLength(1);
+    expect(intent.tie).toBe(false);
+  });
+
+  it('flag ties in the preview and resolve them with the rng', () => {
+    const s = blank();
+    addDemon(s, { q: 0, r: 0 });
+    addUnit(s, 'delver', { q: 3, r: 0 });
+    addUnit(s, 'delver', { q: -3, r: 0 });
+    expect(planDemon(s, s.demons[0]!).tie).toBe(true);
+    expect(planDemon(s, s.demons[0]!, seedRng('x')).target).not.toBeNull();
+  });
+
+  it('corrupt a caught unit on a well into a husk, and devour one off a well', () => {
+    const s = blank();
+    s.map.wells[hexKey(hex(1, 0))] = { hex: hex(1, 0), yield: 2 };
+    addDemon(s, { q: 0, r: 0 });
+    const onWell = addUnit(s, 'delver', { q: 1, r: 0 }, { bloodiedUntil: 9 });
+    const offWell = addUnit(s, 'delver', { q: -1, r: 0 });
+    s.tuning.demonPhasesPerTurn = 1;
+    let { state, events } = run(s, { type: 'endTurn' });
+    expect(state.units[onWell.id]).toBeUndefined();
+    expect(Object.values(state.husks)).toHaveLength(1);
+    expect(events.find((e) => e.t === 'corrupted')).toBeTruthy();
+    expect(state.units[offWell.id]).toBeDefined();
+    ({ state, events } = run(state, { type: 'endTurn' }));
+    expect(state.units[offWell.id]).toBeUndefined();
+    expect(events.find((e) => e.t === 'devoured')).toBeTruthy();
+  });
+
+  it('batter gates and pay an overrun burst at zero seal', () => {
+    const s = blank();
+    const g = s.gates[0]!;
+    g.seal = 1;
+    const next = g.hex.q < 0 ? hex(g.hex.q + 1, g.hex.r) : hex(g.hex.q - 1, g.hex.r);
+    addDemon(s, next);
+    const { state, events } = run(s, { type: 'endTurn' });
+    expect(events.some((e) => e.t === 'gateOverrun')).toBe(true);
+    expect(state.players.p1!.mana).toBe(25);
+    expect(state.gates[0]!.reopenTurn).not.toBeNull();
+  });
+
+  it('are drawn by heat left from combat', () => {
+    const s = blank();
+    addDemon(s, { q: 0, r: 0 });
+    s.heat[hexKey(hex(0, 3))] = 4;
+    expect(planDemon(s, s.demons[0]!).target).toEqual(hex(0, 3));
+  });
+});
+
+describe('combat and danger', () => {
+  it('wardens kill husks, leaving heat and bloodying themselves', () => {
+    const s = blank();
+    s.husks.h1 = { id: 'h1', hex: hex(1, 0), hp: 2 };
+    const w = addUnit(s, 'warden', { q: 0, r: 0 });
+    const { state } = run(s, { type: 'attack', unitId: w.id, targetId: 'h1' });
+    expect(state.husks.h1).toBeUndefined();
+    expect(state.heat[hexKey(hex(1, 0))]).toBe(4);
+    expect(state.units[w.id]!.bloodiedUntil).toBeGreaterThanOrEqual(state.turn);
+  });
+
+  it('badges the unit a demon will catch as red', () => {
+    const s = blank();
+    addDemon(s, { q: 0, r: 0 });
+    const near = addUnit(s, 'delver', { q: 2, r: 0 });
+    const far = addUnit(s, 'delver', { q: 0, r: 6 });
+    expect(unitDanger(s, near.id)).toBe('red');
+    expect(unitDanger(s, far.id)).toBe('safe');
+  });
+});
+
+describe('determinism', () => {
+  it('replays a random game identically from its seed and command log', () => {
+    const play = () => {
+      let s = newHellGame({ seed: 'replay', maxTurns: 12 });
+      const pick = seedRng('bot');
+      const log: HellCommand[] = [];
+      for (let i = 0; i < 400 && s.status === 'playing'; i++) {
+        const cmds = legalCommands(s);
+        const cmd = cmds[nextInt(pick, cmds.length)]!;
+        const r = applyHellCommand(s, cmd);
+        if (!r.ok) throw new Error(r.error);
+        s = r.state;
+        log.push(cmd);
+      }
+      return { s, log };
+    };
+    const a = play();
+    const b = play();
+    expect(b.s).toEqual(a.s);
+    let replay = newHellGame({ seed: 'replay', maxTurns: 12 });
+    for (const cmd of a.log) {
+      const r = applyHellCommand(replay, cmd, { inPlace: true });
+      if (!r.ok) throw new Error(r.error);
+      replay = r.state;
+    }
+    expect(replay).toEqual(a.s);
+  });
+
+  it('ends after maxTurns', () => {
+    let s = newHellGame({ seed: 'end', maxTurns: 3 });
+    for (let i = 0; i < 3; i++) s = run(s, { type: 'endTurn' }).state;
+    expect(s.status).toBe('ended');
+    expect(applyHellCommand(s, { type: 'endTurn' }).ok).toBe(false);
+  });
+});

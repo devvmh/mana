@@ -8,17 +8,104 @@
     <link rel="stylesheet" href="./src/style.css" />
   </head>
   <body>
-    <div id="hud" aria-live="polite">
-      <h1>Mana <span class="tag">M0</span></h1>
-      <dl>
+    <div id="stage"></div>
+
+    <header id="hud" class="panel">
+      <h1>Mana <span class="tag">M1 · Hell sandbox</span></h1>
+      <p class="seed-row">
+        Seed <code id="seed"></code>
+        <button id="btn-new" type="button" class="small">New seed</button>
+      </p>
+      <details id="help">
+        <summary>How to play</summary>
+        <ul>
+          <li>
+            Spawn <b>Delvers</b> (2 Food) at your gate and park them on <b class="gold">wells</b>. They pay
+            mana at the start of your next turn.
+          </li>
+          <li>
+            After every turn <b>demons act twice</b>. Red arrows and outlines show exactly what they'll do in
+            the next phase. Faint orange shows where they could reach after that.
+          </li>
+          <li>
+            Demons hunt whatever is most attractive nearby: units, <b class="red">Bloodied</b> units, and
+            <b class="heat">Heat</b> left by fights. A caught unit on a well becomes a <b>Husk</b> that blocks
+            the well; anywhere else it's devoured.
+          </li>
+          <li>
+            Harvesting builds <b class="sin">Sin</b> (purple ring). A full ring hatches a
+            <b class="sin">Larva</b>. <b>Wardens</b> (3 Food) can kill Larvae and Husks, but fighting makes
+            Heat.
+          </li>
+          <li>
+            Demons next to your gate batter its seal. At zero it's overrun: a big mana burst, but the gate
+            closes for 2 turns.
+          </li>
+          <li>
+            Badges: <b class="red">●</b> caught next phase, <b class="orange">●</b> could be reached after
+            that.
+          </li>
+          <li>
+            Keys: <kbd>D</kbd> Delver, <kbd>W</kbd> Warden, <kbd>Tab</kbd> next unit, <kbd>Enter</kbd> end
+            turn, <kbd>Esc</kbd> cancel.
+          </li>
+        </ul>
+      </details>
+      <dl class="status">
         <dt>Server</dt>
         <dd id="status-server" data-state="pending">checking…</dd>
         <dt>Socket</dt>
         <dd id="status-socket" data-state="pending">connecting…</dd>
       </dl>
-      <p class="hint">Drag to pan · scroll or pinch to zoom</p>
+    </header>
+
+    <aside id="log-panel" class="panel">
+      <h2>Log</h2>
+      <ol id="log" reversed></ol>
+    </aside>
+
+    <footer id="bar" class="panel">
+      <dl class="stats">
+        <div>
+          <dt>Turn</dt>
+          <dd id="stat-turn"></dd>
+        </div>
+        <div>
+          <dt>Mana</dt>
+          <dd id="stat-mana" class="gold"></dd>
+        </div>
+        <div>
+          <dt>Food</dt>
+          <dd id="stat-food"></dd>
+        </div>
+        <div>
+          <dt>Units</dt>
+          <dd id="stat-units"></dd>
+        </div>
+      </dl>
+      <div class="actions">
+        <button id="btn-delver" type="button" aria-pressed="false">Delver <small>2 Food</small></button>
+        <button id="btn-warden" type="button" aria-pressed="false">Warden <small>3 Food</small></button>
+        <button id="btn-end" type="button" class="primary">End turn</button>
+      </div>
+      <p id="selection" aria-live="polite"></p>
+    </footer>
+
+    <div id="toast" class="panel" role="status" hidden></div>
+
+    <div id="gameover" hidden>
+      <div class="panel dialog" role="dialog" aria-labelledby="go-title">
+        <h2 id="go-title">The descent is over</h2>
+        <p class="score">Mana gathered <b id="go-score" class="gold"></b></p>
+        <p id="go-best" class="muted"></p>
+        <dl id="go-stats"></dl>
+        <div class="actions">
+          <button id="go-again" type="button">Same seed again</button>
+          <button id="go-new" type="button" class="primary">New seed</button>
+        </div>
+      </div>
     </div>
-    <div id="stage"></div>
+
     <noscript>Mana needs JavaScript.</noscript>
     <script type="module" src="./src/main.ts"></script>
   </body>
