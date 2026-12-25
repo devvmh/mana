@@ -5,6 +5,7 @@ import {
   type PathResult,
   type Vec,
   buildingDef,
+  BRIDGE_HALF_WIDTH,
   BUILDING_DEFS,
   type OwBuilding,
   previewAttack,
@@ -37,7 +38,7 @@ export type OwRenderUi = {
   selectedId: string | null;
   selectedBuildingId: string | null;
   /** Placing a building: its def and whether the hovered spot is legal (and where it would snap). */
-  ghost: { defId: string; pos: Vec; ok: boolean } | null;
+  ghost: { defId: string; pos: Vec; ok: boolean; span?: { a: Vec; b: Vec } } | null;
   outline: [Vec, Vec][];
   attackable: string[];
   hoverPath: PathResult | null;
@@ -126,7 +127,9 @@ export class OwRenderer {
     for (const b of Object.values(s.buildings)) this.drawBuilding(s, b, ui);
     if (ui.ghost) {
       const d = BUILDING_DEFS[ui.ghost.defId];
-      if (d) {
+      if (d && ui.ghost.span) {
+        this.deck(this.overlay, ui.ghost.span, ui.ghost.ok ? C.good : C.bad, 0.35);
+      } else if (d) {
         this.overlay
           .circle(ui.ghost.pos.x, ui.ghost.pos.y, d.radius)
           .fill({ color: ui.ghost.ok ? C.good : C.bad, alpha: 0.3 })
@@ -171,6 +174,23 @@ export class OwRenderer {
     const r = d.radius;
     const { x, y } = b.pos;
     const building = b.remaining > 0;
+    if (b.span) {
+      // Bridges: a plank deck from bank to bank, owner-coloured rails.
+      if (b.id === ui.selectedBuildingId) this.deck(g, b.span, 0xffffff, 0, 6);
+      if (ui.attackable.includes(b.id)) this.deck(g, b.span, C.bad, 0, 6);
+      this.deck(g, b.span, building ? 0x6b5a45 : 0x8a6a45, building ? 0.45 : 1, 0, color);
+      const w = 30;
+      g.rect(x - w / 2, y - 6, w, 4).fill({ color: 0x000000, alpha: 0.6 });
+      g.rect(x - w / 2, y - 6, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
+        color: b.hp / d.hp > 0.5 ? C.good : C.bad,
+      });
+      if (building) {
+        const t = label(`${b.remaining}`, 12, 0xdddddd);
+        t.position.set(x, y + 8);
+        this.texts.addChild(t);
+      }
+      return;
+    }
     if (b.id === ui.selectedBuildingId) g.circle(x, y, r + 6).stroke({ width: 3, color: 0xffffff });
     if (ui.attackable.includes(b.id)) g.circle(x, y, r + 6).stroke({ width: 3, color: C.bad });
     g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3)
@@ -189,6 +209,43 @@ export class OwRenderer {
     g.rect(x - r, y - r - 9, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
       color: b.hp / d.hp > 0.5 ? C.good : C.bad,
     });
+  }
+
+  /** A bridge deck as a rotated rectangle. `grow` widens it for selection outlines. */
+  private deck(g: Graphics, span: { a: Vec; b: Vec }, fill: number, alpha: number, grow = 0, rail?: number) {
+    const dx = span.b.x - span.a.x;
+    const dy = span.b.y - span.a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const hw = BRIDGE_HALF_WIDTH + grow;
+    const nx = (-dy / len) * hw;
+    const ny = (dx / len) * hw;
+    const pts = [
+      span.a.x + nx,
+      span.a.y + ny,
+      span.b.x + nx,
+      span.b.y + ny,
+      span.b.x - nx,
+      span.b.y - ny,
+      span.a.x - nx,
+      span.a.y - ny,
+    ];
+    if (grow > 0) {
+      g.poly(pts).stroke({ width: 3, color: fill });
+      return;
+    }
+    g.poly(pts)
+      .fill({ color: fill, alpha })
+      .stroke({ width: 3, color: rail ?? fill, alpha: Math.max(alpha, 0.6) });
+    // Planks.
+    const n = Math.floor(len / 12);
+    for (let i = 1; i < n; i++) {
+      const t = i / n;
+      const cx = span.a.x + dx * t;
+      const cy = span.a.y + dy * t;
+      g.moveTo(cx + nx * 0.85, cy + ny * 0.85)
+        .lineTo(cx - nx * 0.85, cy - ny * 0.85)
+        .stroke({ width: 1, color: 0x000000, alpha: 0.25 * Math.max(alpha, 0.4) });
+    }
   }
 
   private dashedCircle(c: Vec, r: number, color: number, alpha = 0.8) {
@@ -248,7 +305,25 @@ export class OwRenderer {
       g.poly([x, y - d.radius, x + d.radius, y, x, y + d.radius, x - d.radius, y])
         .fill({ color, alpha: spent ? 0.5 : 1 })
         .stroke({ width: 2, color: 0x000000 });
-    else
+    else if (d.domain === 'naval') {
+      // Ships: a hull shape with a wake.
+      const r = d.radius;
+      g.ellipse(x, y + r * 0.2, r * 1.25, r * 0.95).fill({ color: 0xbfe6ff, alpha: 0.25 });
+      g.poly([
+        x - r,
+        y - r * 0.5,
+        x + r * 0.6,
+        y - r * 0.5,
+        x + r * 1.1,
+        y,
+        x + r * 0.6,
+        y + r * 0.6,
+        x - r,
+        y + r * 0.6,
+      ])
+        .fill({ color, alpha: spent ? 0.5 : 1 })
+        .stroke({ width: 2, color: 0x000000 });
+    } else
       g.circle(x, y, d.radius)
         .fill({ color, alpha: spent ? 0.5 : 1 })
         .stroke({ width: 2, color: 0x000000 });
@@ -261,6 +336,11 @@ export class OwRenderer {
     g.rect(x - w / 2, y - d.radius - 8, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
       color: u.hp / d.hp > 0.5 ? C.good : u.hp / d.hp > 0.25 ? 0xffd76a : C.bad,
     });
+    // Amphibious units carry a small wave mark.
+    if (d.domain === 'amphibious' && !d.sovereign)
+      g.moveTo(x + 5 * Math.cos(Math.PI * 0.1), y + d.radius + 2 + 5 * Math.sin(Math.PI * 0.1))
+        .arc(x, y + d.radius + 2, 5, Math.PI * 0.1, Math.PI * 0.9)
+        .stroke({ width: 2, color: 0x7fd4ff });
     if (u.fortified && d.keywords.includes('fortify'))
       g.rect(x + d.radius - 4, y + d.radius - 6, 8, 8)
         .fill({ color: 0xd0d0d0 })

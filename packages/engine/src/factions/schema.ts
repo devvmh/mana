@@ -9,7 +9,18 @@ import type { BuildingDef, UnitDef } from '../overworld/types.ts';
 export const FACTION_SCHEMA_VERSION = 1;
 
 const Id = z.string().regex(/^[a-z][a-zA-Z0-9-]*$/, 'ids are lower-case letters, digits and dashes');
-const Keyword = z.enum(['dash', 'escape', 'fortify', 'stiff', 'splash', 'persist', 'ambush', 'burn']);
+const Keyword = z.enum([
+  'dash',
+  'escape',
+  'fortify',
+  'stiff',
+  'splash',
+  'persist',
+  'ambush',
+  'burn',
+  'heal',
+  'convert',
+]);
 
 const UnitSchema = z.object({
   id: Id,
@@ -23,6 +34,7 @@ const UnitSchema = z.object({
   attackType: z.enum(['melee', 'ranged', 'siege', 'magic', 'antiair']),
   armor: z.enum(['light', 'heavy', 'air', 'structure']),
   air: z.boolean().default(false),
+  domain: z.enum(['ground', 'naval', 'amphibious']).default('ground'),
   keywords: z.array(Keyword).default([]),
   sovereign: z.boolean().default(false),
   builder: z.boolean().default(false),
@@ -34,7 +46,7 @@ const BuildingSchema = z.object({
   id: Id,
   name: z.string().min(1).max(40),
   glyph: z.string().min(1).max(2),
-  role: z.enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor']),
+  role: z.enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor', 'harbor', 'bridge']),
   radius: z.number().min(8).max(60),
   hp: z.number().int().min(1).max(500),
   cost: z.number().int().min(0).max(500),
@@ -45,6 +57,9 @@ const BuildingSchema = z.object({
   onRift: z.boolean().default(false),
   upgradeOf: Id.nullable().default(null),
   anchor: z.boolean().default(false),
+  coastal: z.boolean().default(false),
+  foodCap: z.number().int().min(0).max(20).default(0),
+  bridge: z.boolean().default(false),
   blurb: z.string().max(200).default(''),
 });
 
@@ -67,8 +82,9 @@ export const FactionSchema = z.object({
       delverMove: z.number().int().min(1).max(4).nullable().default(null),
       hellsworn: z.boolean().default(false),
       offering: z.boolean().default(false),
+      cleansing: z.boolean().default(false),
     })
-    .default({ delverMove: null, hellsworn: false, offering: false }),
+    .default({ delverMove: null, hellsworn: false, offering: false, cleansing: false }),
 });
 
 export type FactionData = z.input<typeof FactionSchema>;

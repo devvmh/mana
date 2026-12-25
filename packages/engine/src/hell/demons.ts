@@ -214,6 +214,13 @@ function larvaActs(s: HellState, larva: Larva, events: HellEvent[]) {
 }
 
 function endOfPhase(s: HellState, events: HellEvent[]) {
+  // Cleansing Delvers wash 1 extra Heat from the hex they stand on.
+  for (const u of Object.values(s.units)) {
+    if (u.kind === 'delver' && s.players[u.owner]?.traits?.cleansing) {
+      const k = hexKey(u.hex);
+      if (s.heat[k]) s.heat[k] = Math.max(0, s.heat[k]! - 1);
+    }
+  }
   for (const k of Object.keys(s.heat)) {
     const v = (s.heat[k] ?? 0) - s.tuning.heat.decayPerPhase;
     if (v > 0) s.heat[k] = v;

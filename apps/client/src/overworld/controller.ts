@@ -1,6 +1,9 @@
 import {
   applyOwCommand,
   attackableTargets,
+  convertTargets,
+  HEAL_AMOUNT,
+  healTargets,
   buildingDef,
   canTrain,
   type CostField,
@@ -14,6 +17,7 @@ import {
   type OwState,
   type OwUnit,
   type PathResult,
+  planBridge,
   planBuild,
   planMove,
   reachOutline,
@@ -33,6 +37,8 @@ const KEYWORD_TEXT: Record<string, string> = {
   splash: 'Splash: half damage to enemies near the target',
   persist: 'Persist: attacks again after a kill',
   ambush: 'Ambush: its attacks never draw retaliation',
+  heal: 'Heal: an action that restores HP to wounded friends nearby',
+  convert: 'Convert: an action that takes over a badly wounded enemy',
   burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage)',
 };
 
@@ -53,6 +59,8 @@ export class OwController {
   private selectedId: string | null = null;
   private selectedBuildingId: string | null = null;
   private placing: string | null = null;
+  /** Choosing an enemy for a Siren to convert. */
+  private converting = false;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
@@ -167,6 +175,12 @@ export class OwController {
         return `<b class="red">${who(e.owner)}'s ${BUILDING_DEFS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
       case 'trained':
         return `${name(e.unitId)} trained (−${e.cost} mana).`;
+      case 'drowned':
+        return `<b class="red">${name(e.unitId)} is swept away as the bridge falls!</b>`;
+      case 'healed':
+        return `${name(e.unitId)} heals ${e.healed.length} unit${e.healed.length === 1 ? '' : 's'} (+${e.healed.reduce((t, h) => t + h.amount, 0)} HP).`;
+      case 'converted':
+        return `<b class="gold">${name(e.unitId)} converts ${name(e.targetId)}!</b>`;
       case 'burnStarted':
         return `${who(e.owner)} sets the ground <b class="red">ablaze</b>.`;
       case 'burned':
@@ -205,6 +219,16 @@ export class OwController {
       return;
     }
     const hit = this.unitAt(p);
+    if (sel && this.converting) {
+      this.converting = false;
+      if (hit && convertTargets(s, sel).some((o) => o.id === hit.id))
+        this.dispatch({ type: 'convert', unitId: sel.id, targetId: hit.id });
+      else {
+        toast('Convert needs an enemy in range at 40% HP or less (not a Sovereign).');
+        this.update();
+      }
+      return;
+    }
     const hitB = hit ? undefined : this.buildingAt(p);
     const enemy =
       (hit && hit.owner !== s.activePlayer ? hit.id : null) ??
@@ -307,7 +331,8 @@ export class OwController {
   }
 
   cancel() {
-    if (this.placing) this.placing = null;
+    if (this.converting) this.converting = false;
+    else if (this.placing) this.placing = null;
     else this.clearSelection();
     this.update();
   }
@@ -315,7 +340,13 @@ export class OwController {
   private ghost(sel: OwUnit | undefined) {
     if (!sel || !this.placing || !this.hoverPoint) return null;
     const plan = planBuild(this.state, sel.id, this.placing, this.hoverPoint);
-    return { defId: this.placing, pos: plan.ok ? plan.pos : this.hoverPoint, ok: plan.ok };
+    const span = plan.ok ? plan.span : planBridge(this.state.map, this.hoverPoint);
+    return {
+      defId: this.placing,
+      pos: plan.ok ? plan.pos : this.hoverPoint,
+      ok: plan.ok,
+      ...(span && BUILDING_DEFS[this.placing]?.bridge ? { span } : {}),
+    };
   }
 
   update() {
@@ -363,9 +394,17 @@ export class OwController {
       const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
-      }<br><span class="muted">${this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      if (d.keywords.includes('heal')) {
+        const n = healTargets(s, sel).length;
+        buttons += `<button type="button" data-act="heal" ${n === 0 ? 'disabled title="Nobody wounded nearby, or already acted"' : `title="Heal ${n} wounded friend${n === 1 ? '' : 's'} nearby (+${HEAL_AMOUNT} HP)"`}>Heal${n ? ` (${n})` : ''}</button>`;
+      }
+      if (d.keywords.includes('convert')) {
+        const n = convertTargets(s, sel).length;
+        buttons += `<button type="button" data-act="convert" aria-pressed="${this.converting}" ${n === 0 ? 'disabled title="No enemy in range at 40% HP or less"' : 'title="Choose a badly wounded enemy to take over"'}>Convert${n ? ` (${n})` : ''}</button>`;
+      }
       if (d.builder && this.host) {
-        buttons = Object.values(BUILDING_DEFS)
+        buttons += Object.values(BUILDING_DEFS)
           .filter((bd) => bd.buildTurns > 0 && bd.faction === (s.factions?.[me] ?? 'generic'))
           .map(
             (bd) =>
@@ -419,6 +458,12 @@ export class OwController {
       if (!btn) return;
       if (btn.dataset.build) this.startPlacing(btn.dataset.build);
       if (btn.dataset.train) this.train(btn.dataset.train);
+      const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
+      if (btn.dataset.act === 'heal' && sel) this.dispatch({ type: 'heal', unitId: sel.id });
+      if (btn.dataset.act === 'convert' && sel) {
+        this.converting = !this.converting;
+        this.update();
+      }
     });
     if (!this.host) {
       $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));

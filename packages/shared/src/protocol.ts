@@ -11,6 +11,8 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('build'), unitId: Id, defId: Id, pos: Vec }),
   z.object({ type: z.literal('train'), buildingId: Id, defId: Id }),
+  z.object({ type: z.literal('heal'), unitId: Id }),
+  z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
 ]);
 
 const HellAction = z.discriminatedUnion('type', [
@@ -18,6 +20,7 @@ const HellAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), unitId: Id, to: Hex }),
   z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('offering'), unitId: Id, hex: Hex }),
+  z.object({ type: z.literal('cleanse'), unitId: Id, huskId: Id }),
 ]);
 
 export const MatchCommandSchema = z.discriminatedUnion('type', [
@@ -41,7 +44,10 @@ export const PlayerResponse = z.object({
 export type PlayerResponse = z.infer<typeof PlayerResponse>;
 
 export const FactionId = z.string().min(1).max(24);
-export const CreateGameRequest = z.object({ faction: FactionId.optional() });
+export const CreateGameRequest = z.object({
+  faction: FactionId.optional(),
+  map: z.string().max(40).optional(),
+});
 export const JoinRequest = z.object({ invite: z.string().min(1).max(40), faction: FactionId.optional() });
 
 export const SeatInfo = z.object({ seat: z.string(), name: z.string().nullable() });

@@ -15,11 +15,17 @@ export type OwMap = {
   starts: Vec[];
   /** Rift sites: build a Rift Stone here for mana, then anchor it for a second Hellgate. */
   rifts: Vec[];
+  /** Finished bridges (added and removed during play): ground can cross water on them, ships can't pass. */
+  bridges?: Bridge[];
 };
+
+/** A bridge deck: the strip within halfWidth of segment a→b. */
+export type Bridge = { id: string; a: Vec; b: Vec; halfWidth: number };
 
 export type AttackType = 'melee' | 'ranged' | 'siege' | 'magic' | 'antiair';
 export type ArmorType = 'light' | 'heavy' | 'air' | 'structure';
-export type Keyword = 'dash' | 'escape' | 'fortify' | 'stiff' | 'splash' | 'persist' | 'ambush' | 'burn';
+export type Keyword =
+  'dash' | 'escape' | 'fortify' | 'stiff' | 'splash' | 'persist' | 'ambush' | 'burn' | 'heal' | 'convert';
 
 export type UnitDef = {
   id: string;
@@ -37,6 +43,8 @@ export type UnitDef = {
   attackType: AttackType;
   armor: ArmorType;
   air: boolean;
+  /** Surface movement: ground (default), naval (water only) or amphibious (both). */
+  domain?: 'ground' | 'naval' | 'amphibious';
   keywords: Keyword[];
   sovereign: boolean;
   /** Can construct buildings. */
@@ -47,7 +55,8 @@ export type UnitDef = {
 };
 
 /** What a building is for, so bots and UI can treat factions alike. */
-export type BuildingRole = 'hall' | 'barracks' | 'aerie' | 'granary' | 'riftStone' | 'riftAnchor';
+export type BuildingRole =
+  'hall' | 'barracks' | 'aerie' | 'granary' | 'riftStone' | 'riftAnchor' | 'harbor' | 'bridge';
 
 export type BuildingDef = {
   id: string;
@@ -64,6 +73,8 @@ export type BuildingDef = {
   trains: string[];
   /** Extra Hell Food per turn. */
   foodBonus: number;
+  /** Extra Hell Food cap. */
+  foodCap?: number;
   /** Mana per turn. */
   manaIncome: number;
   /** Must be placed on a rift site. */
@@ -72,6 +83,10 @@ export type BuildingDef = {
   upgradeOf: string | null;
   /** Opens a second Hellgate while it stands. */
   anchor: boolean;
+  /** Must be placed on the shore (deep water close by), so it can launch ships. */
+  coastal?: boolean;
+  /** A bridge: placed on water, spans to the nearest banks. */
+  bridge?: boolean;
   blurb: string;
 };
 
@@ -87,6 +102,8 @@ export type OwBuilding = {
   /** Owner turns until finished; 0 = finished. */
   remaining: number;
   trainedThisTurn: boolean;
+  /** Bridges only: the deck's two ends. */
+  span?: { a: Vec; b: Vec };
 };
 
 export type OwUnit = {
@@ -128,9 +145,14 @@ export type OwCommand =
   | { type: 'attack'; unitId: string; targetId: string }
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
   | { type: 'train'; buildingId: string; defId: string }
+  | { type: 'heal'; unitId: string }
+  | { type: 'convert'; unitId: string; targetId: string }
   | { type: 'endTurn' };
 
 export type OwEvent =
+  | { t: 'drowned'; unitId: string }
+  | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
+  | { t: 'converted'; unitId: string; targetId: string; from: string; to: string }
   | { t: 'moved'; unitId: string; path: Vec[]; cost: number }
   | {
       t: 'attacked';

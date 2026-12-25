@@ -6,6 +6,7 @@ import {
   ENGINE_VERSION,
   FACTIONS,
   type HellTuning,
+  OW_MAPS,
   PLAYABLE_FACTIONS,
   resolveTuning,
 } from '@mana/engine';
@@ -19,6 +20,7 @@ const { values } = parseArgs({
     rounds: { type: 'string', default: '60' },
     factions: { type: 'string' },
     matchups: { type: 'boolean', default: false },
+    map: { type: 'string' },
     bot: { type: 'string', default: 'greedy' },
     games: { type: 'string', default: '200' },
     seed: { type: 'string', default: '1' },
@@ -38,6 +40,7 @@ Match mode:
   --bots <a,b>       seat 1 and seat 2 bots: ${Object.keys(MATCH_BOTS).join(' | ')} (default greedy,greedy)
   --rounds <n>       round limit; unfinished matches are draws (default 60)
   --factions <a,b>   seat 1 and seat 2 factions: ${PLAYABLE_FACTIONS.join(' | ')} | generic (default generic)
+  --map <id>         Overworld map: ${Object.keys(OW_MAPS).join(' | ')} (default river-crossing)
   --matchups         play every faction pairing, both seat orders, and print a win-rate table
   --games, --seed, --out, --json as below (default 40 games)
 
@@ -61,6 +64,11 @@ if (values.mode === 'match') {
   }
   const games = values.games === '200' ? 40 : Number(values.games);
   const maxRounds = Number(values.rounds);
+  const map = values.map ? OW_MAPS[values.map] : undefined;
+  if (values.map && !map) {
+    console.error(`unknown map ${values.map}`);
+    process.exit(1);
+  }
   if (values.matchups) {
     const rows: Record<string, string>[] = [];
     const start = performance.now();
@@ -74,6 +82,7 @@ if (values.mode === 'match') {
               bots: [makers[0]!(), makers[1]!()],
               maxRounds,
               factions: { p1: f1, p2: f2 },
+              ...(map ? { map } : {}),
             }),
           );
         }
@@ -127,6 +136,7 @@ if (values.mode === 'match') {
         bots: [makers[0]!(), makers[1]!()],
         maxRounds,
         ...(factions ? { factions } : {}),
+        ...(map ? { map } : {}),
       }),
     );
   }

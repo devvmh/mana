@@ -1,5 +1,5 @@
 import { seedRng } from '../rng.ts';
-import { dist, roundVec } from './geometry.ts';
+import { dist, distToSegment, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
   type CostField,
@@ -59,7 +59,8 @@ function baseState(seed: string, map: OwMap, playerOrder: string[]): OwState {
     version: 0,
     seed,
     rng: seedRng(seed),
-    map,
+    // A per-game copy: bridges are added to and removed from it during play.
+    map: JSON.parse(JSON.stringify(map)) as OwMap,
     turn: 1,
     status: 'playing',
     winner: null,
@@ -152,11 +153,14 @@ export function moveQuery(s: OwState, u: OwUnit, budget = u.movesLeft): MoveQuer
   const sameLayer = others.filter((o) => unitDef(o).air === d.air);
   const structures = d.air
     ? []
-    : Object.values(s.buildings).map((b) => ({ pos: b.pos, r: buildingDef(b).radius }));
+    : Object.values(s.buildings)
+        .filter((b) => !b.span)
+        .map((b) => ({ pos: b.pos, r: buildingDef(b).radius }));
   return {
     from: u.pos,
     radius: d.radius,
     air: d.air,
+    domain: d.domain ?? 'ground',
     budget,
     blockers: d.air ? [] : [...sameLayer.filter((o) => o.owner !== u.owner).map(body), ...structures],
     occupants: d.air ? sameLayer.map(body) : sameLayer.filter((o) => o.owner === u.owner).map(body),
@@ -184,6 +188,8 @@ export type Target = {
   armor: ArmorType;
   fortified: boolean;
   building: boolean;
+  /** Bridges: distances are measured to the deck, not its middle. */
+  span?: { a: Vec; b: Vec };
 };
 
 export function targetOf(s: OwState, id: string): Target | null {
@@ -213,6 +219,7 @@ export function targetOf(s: OwState, id: string): Target | null {
       armor: 'structure',
       fortified: false,
       building: true,
+      ...(b.span ? { span: b.span, radius: BRIDGE_HALF_WIDTH } : {}),
     };
   }
   return null;
@@ -224,6 +231,7 @@ const allTargets = (s: OwState): Target[] =>
 /** Edge-to-edge distance between a unit and a target. */
 export const gap = (a: OwUnit, b: Target | OwUnit): number => {
   const rb = 'radius' in b ? b.radius : unitDef(b).radius;
+  if ('span' in b && b.span) return distToSegment(a.pos, b.span.a, b.span.b) - unitDef(a).radius - rb;
   return dist(a.pos, b.pos) - unitDef(a).radius - rb;
 };
 
@@ -291,6 +299,50 @@ export function attackableTargets(s: OwState, u: OwUnit): Target[] {
   return allTargets(s).filter((o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o));
 }
 
+/** Heal: an action that restores HP to wounded friendly units around the healer (not itself). */
+export const HEAL_RADIUS = 110;
+export const HEAL_AMOUNT = 4;
+/** Convert: take an enemy unit (not a Sovereign) that's down to this share of its HP. */
+export const CONVERT_THRESHOLD = 0.4;
+
+export function healTargets(s: OwState, u: OwUnit): OwUnit[] {
+  if (!canActOw(s, u) || u.hasAttacked || !unitDef(u).keywords.includes('heal')) return [];
+  return Object.values(s.units).filter(
+    (o) =>
+      o.id !== u.id &&
+      o.owner === u.owner &&
+      o.hp < unitDef(o).hp &&
+      dist(o.pos, u.pos) - unitDef(o).radius <= HEAL_RADIUS,
+  );
+}
+
+export function convertTargets(s: OwState, u: OwUnit): OwUnit[] {
+  if (!canActOw(s, u) || u.hasAttacked || !unitDef(u).keywords.includes('convert')) return [];
+  return Object.values(s.units).filter((o) => {
+    const d = unitDef(o);
+    return (
+      o.owner !== u.owner &&
+      !d.sovereign &&
+      o.hp <= d.hp * CONVERT_THRESHOLD &&
+      gap(u, o) <= unitDef(u).range + 0.01
+    );
+  });
+}
+
+/** Coastal buildings need water deep enough for a ship within a short way of their edge. */
+export function isCoastal(map: OwMap, pos: Vec, r: number): boolean {
+  for (const ring of [r + 24, r + 48]) {
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      if (
+        exactClearance(map, { x: pos.x + ring * Math.cos(a), y: pos.y + ring * Math.sin(a) }, 'naval') >= 16
+      )
+        return true;
+    }
+  }
+  return false;
+}
+
 function removeTarget(s: OwState, id: string, events: OwEvent[]) {
   const u = s.units[id];
   if (u) {
@@ -307,6 +359,18 @@ function removeTarget(s: OwState, id: string, events: OwEvent[]) {
   if (b) {
     delete s.buildings[id];
     events.push({ t: 'buildingDestroyed', buildingId: id, defId: b.defId, owner: b.owner });
+    if (b.span && s.map.bridges?.some((x) => x.id === id)) {
+      s.map.bridges = s.map.bridges.filter((x) => x.id !== id);
+      // Anyone on the deck who can't swim goes into the river.
+      for (const u of Object.values(s.units)) {
+        const d = unitDef(u);
+        if (d.air || d.domain === 'amphibious' || d.domain === 'naval') continue;
+        if (exactClearance(s.map, u.pos) < 0) {
+          events.push({ t: 'drowned', unitId: u.id });
+          removeTarget(s, u.id, events);
+        }
+      }
+    }
   }
 }
 
@@ -330,7 +394,47 @@ function siteClear(s: OwState, p: Vec, r: number, ignoreBuildingId?: string): bo
   );
 }
 
-export type BuildPlan = { ok: true; pos: Vec; upgradeId: string | null } | { ok: false; error: string };
+export type BuildPlan =
+  { ok: true; pos: Vec; upgradeId: string | null; span?: { a: Vec; b: Vec } } | { ok: false; error: string };
+
+/** Bridges: longest span, deck half-width, and how far each end reaches onto the bank. */
+export const BRIDGE_MAX_SPAN = 320;
+export const BRIDGE_HALF_WIDTH = 24;
+const BRIDGE_LANDING = 28;
+
+/**
+ * Where a bridge tapped at `at` would go: the shortest crossing through that point (tried every
+ * 10°), from bank to bank, with landings onto solid ground at both ends. Null if there's no water
+ * here or no crossing short enough.
+ */
+export function planBridge(map: OwMap, at: Vec): { a: Vec; b: Vec } | null {
+  const ground = (p: Vec) => exactClearance(map, p, 'ground');
+  if (ground(at) >= 0) return null; // not on water
+  let best: { a: Vec; b: Vec; len: number } | null = null;
+  for (let deg = 0; deg < 180; deg += 10) {
+    const th = (deg * Math.PI) / 180;
+    const dir = { x: Math.cos(th), y: Math.sin(th) };
+    const bank = (sign: number): number | null => {
+      for (let t = 5; t <= BRIDGE_MAX_SPAN; t += 5) {
+        if (ground({ x: at.x + dir.x * sign * t, y: at.y + dir.y * sign * t }) >= 4) return t;
+      }
+      return null;
+    };
+    const t1 = bank(1);
+    const t2 = bank(-1);
+    if (t1 === null || t2 === null || t1 + t2 > BRIDGE_MAX_SPAN) continue;
+    const len = t1 + t2;
+    if (best && best.len <= len) continue;
+    const e1 = t1 + BRIDGE_LANDING;
+    const e2 = t2 + BRIDGE_LANDING;
+    best = {
+      a: roundVec({ x: at.x - dir.x * e2, y: at.y - dir.y * e2 }),
+      b: roundVec({ x: at.x + dir.x * e1, y: at.y + dir.y * e1 }),
+      len,
+    };
+  }
+  return best ? { a: best.a, b: best.b } : null;
+}
 
 /** Validate a build order and resolve where it lands (rift snapping, in-place upgrades). */
 export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): BuildPlan {
@@ -345,6 +449,17 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
   if (u.hasAttacked) return { ok: false, error: 'this builder already acted this turn' };
   if ((s.mana[u.owner] ?? 0) < d.cost) return { ok: false, error: `needs ${d.cost} mana` };
   const reach = (pos: Vec, r: number) => dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
+  if (d.bridge) {
+    const span = planBridge(s.map, at);
+    if (!span) return { ok: false, error: `bridges go on water, at most ${BRIDGE_MAX_SPAN} across` };
+    if (!reach(span.a, 0) && !reach(span.b, 0)) return { ok: false, error: 'too far from the builder' };
+    const pos = roundVec({ x: (span.a.x + span.b.x) / 2, y: (span.a.y + span.b.y) / 2 });
+    const crowded = Object.values(s.buildings).some(
+      (o) => o.span && distToSegment(pos, o.span.a, o.span.b) < BRIDGE_HALF_WIDTH * 3,
+    );
+    if (crowded) return { ok: false, error: 'too close to another bridge' };
+    return { ok: true, pos, upgradeId: null, span };
+  }
   if (d.upgradeOf) {
     const base = Object.values(s.buildings).find(
       (b) =>
@@ -374,6 +489,8 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
   }
   if (!reach(pos, d.radius)) return { ok: false, error: 'too far from the builder' };
   if (!siteClear(s, pos, d.radius)) return { ok: false, error: 'no room there' };
+  if (d.coastal && !isCoastal(s.map, pos, d.radius))
+    return { ok: false, error: 'must be built on the shore' };
   return { ok: true, pos, upgradeId: null };
 }
 
@@ -383,13 +500,16 @@ export function trainSpot(s: OwState, b: OwBuilding, defId: string): Vec | null 
   if (!d) return null;
   const r = buildingDef(b).radius + d.radius + 6;
   const facing = b.pos.x < s.map.width / 2 ? 0 : Math.PI;
-  for (const ring of [r, r + d.radius * 2 + 6]) {
+  // Ships look further out, for water deep enough to float in.
+  const rings =
+    d.domain === 'naval' ? [0, 1, 2, 3, 4, 5].map((i) => r + i * (d.radius + 8)) : [r, r + d.radius * 2 + 6];
+  for (const ring of rings) {
     for (let i = 0; i < 18; i++) {
       // Alternate either side of "towards the enemy" so new troops step forward first.
       const k = i % 2 === 0 ? i / 2 : -(i + 1) / 2;
       const a = facing + (k * Math.PI) / 9;
       const p = roundVec({ x: b.pos.x + ring * Math.cos(a), y: b.pos.y + ring * Math.sin(a) });
-      const okTerrain = d.air || exactClearance(s.map, p) >= d.radius;
+      const okTerrain = d.air || exactClearance(s.map, p, d.domain ?? 'ground') >= d.radius;
       const inMap =
         p.x > d.radius && p.y > d.radius && p.x < s.map.width - d.radius && p.y < s.map.height - d.radius;
       const free =
@@ -421,18 +541,20 @@ export function canTrain(s: OwState, buildingId: string, defId: string): string 
 export function economyOf(
   s: OwState,
   player: string,
-): { foodBonus: number; manaIncome: number; anchor: boolean } {
+): { foodBonus: number; foodCap: number; manaIncome: number; anchor: boolean } {
   let foodBonus = 0;
+  let foodCap = 0;
   let manaIncome = 0;
   let anchor = false;
   for (const b of Object.values(s.buildings)) {
     if (b.owner !== player || b.remaining > 0) continue;
     const d = buildingDef(b);
     foodBonus += d.foodBonus;
+    foodCap += d.foodCap ?? 0;
     manaIncome += d.manaIncome;
     anchor ||= d.anchor;
   }
-  return { foodBonus, manaIncome, anchor };
+  return { foodBonus, foodCap, manaIncome, anchor };
 }
 
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
@@ -524,6 +646,7 @@ export function applyOwCommand(
         b.hp = Math.min(d.hp, b.hp + (d.hp - buildingDef({ defId: d.upgradeOf ?? d.id }).hp));
       } else {
         b = addBuilding(s, u.owner, d.id, plan.pos, d.buildTurns);
+        if (plan.span) b.span = plan.span;
       }
       u.hasAttacked = true;
       u.movesLeft = 0;
@@ -540,6 +663,35 @@ export function applyOwCommand(
       b.trainedThisTurn = true;
       const u = addUnit(s, b.owner, cmd.defId, spot, true);
       events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost });
+      break;
+    }
+    case 'heal': {
+      const u = s.units[cmd.unitId];
+      if (!u || !canActOw(s, u)) return fail('not your unit');
+      if (!unitDef(u).keywords.includes('heal') || u.hasAttacked) return fail('cannot heal now');
+      const healed = healTargets(s, u).map((o) => {
+        const amount = Math.min(HEAL_AMOUNT, unitDef(o).hp - o.hp);
+        o.hp += amount;
+        return { unitId: o.id, amount };
+      });
+      if (healed.length === 0) return fail('nobody nearby needs healing');
+      u.hasAttacked = true;
+      events.push({ t: 'healed', unitId: u.id, healed });
+      break;
+    }
+    case 'convert': {
+      const u = s.units[cmd.unitId];
+      if (!u || !canActOw(s, u)) return fail('not your unit');
+      const target = convertTargets(s, u).find((o) => o.id === cmd.targetId);
+      if (!target) return fail('cannot convert that');
+      const from = target.owner;
+      target.owner = u.owner;
+      target.hasAttacked = true;
+      target.movesLeft = 0;
+      target.fortified = false;
+      u.hasAttacked = true;
+      u.movesLeft = 0;
+      events.push({ t: 'converted', unitId: u.id, targetId: target.id, from, to: u.owner });
       break;
     }
     case 'endTurn': {
@@ -581,8 +733,15 @@ export function applyOwCommand(
         b.trainedThisTurn = false;
         if (b.remaining > 0) {
           b.remaining--;
-          if (b.remaining === 0)
+          if (b.remaining === 0) {
+            if (b.span) {
+              s.map.bridges = [
+                ...(s.map.bridges ?? []),
+                { id: b.id, a: b.span.a, b: b.span.b, halfWidth: BRIDGE_HALF_WIDTH },
+              ];
+            }
             events.push({ t: 'buildingFinished', buildingId: b.id, defId: b.defId, owner: pid });
+          }
         }
       }
       const income = economyOf(s, pid).manaIncome;

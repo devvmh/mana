@@ -54,4 +54,58 @@ export const RIVER_CROSSING: OwMap = {
   ],
 };
 
-export const OW_MAPS: Record<string, OwMap> = { [RIVER_CROSSING.id]: RIVER_CROSSING };
+const lagoon = poly(1010, 590, 1390, 570, 1480, 800, 1390, 1030, 1010, 1010, 920, 800);
+const northChannel = poly(1125, 360, 1285, 360, 1290, 780, 1110, 780);
+const northMouth = poly(1135, 0, 1275, 0, 1265, 170, 1145, 170);
+const westChannel = poly(640, 1060, 1000, 860, 1060, 980, 700, 1190);
+const westInlet = poly(470, 1060, 650, 1020, 730, 1180, 600, 1290, 460, 1200);
+const deltaForest = poly(560, 300, 760, 260, 830, 420, 700, 520, 560, 450);
+const deltaForest2 = poly(1500, 1120, 1680, 1080, 1720, 1240, 1560, 1290);
+const deltaCliff = poly(820, 620, 930, 560, 960, 700, 860, 740);
+
+/**
+ * River Delta: a lagoon in the middle, with channels to the north and south edges and an inlet
+ * reaching towards each base. The channels have fords: armies cross there, ships can't.
+ * Point-symmetric. Water polygons overlap generously so ships sail across the seams.
+ */
+export const RIVER_DELTA: OwMap = {
+  id: 'river-delta',
+  name: 'River Delta',
+  width: W,
+  height: H,
+  terrain: [
+    { kind: 'water', points: lagoon },
+    { kind: 'water', points: northChannel },
+    { kind: 'water', points: mirror(W, H, northChannel) },
+    { kind: 'water', points: northMouth },
+    { kind: 'water', points: mirror(W, H, northMouth) },
+    { kind: 'water', points: westChannel },
+    { kind: 'water', points: mirror(W, H, westChannel) },
+    { kind: 'water', points: westInlet },
+    { kind: 'water', points: mirror(W, H, westInlet) },
+    { kind: 'forest', points: deltaForest },
+    { kind: 'forest', points: mirror(W, H, deltaForest) },
+    { kind: 'forest', points: deltaForest2 },
+    { kind: 'forest', points: mirror(W, H, deltaForest2) },
+    { kind: 'cliff', points: deltaCliff },
+    { kind: 'cliff', points: mirror(W, H, deltaCliff) },
+  ],
+  starts: [
+    { x: 260, y: 800 },
+    { x: W - 260, y: H - 800 },
+  ],
+  // Two rifts per side, and one on the bank beside each ford (never on it: buildings block).
+  rifts: [
+    { x: 420, y: 1420 },
+    { x: 760, y: 820 },
+    { x: 1020, y: 265 },
+    { x: W - 1020, y: H - 265 },
+    { x: W - 760, y: H - 820 },
+    { x: W - 420, y: H - 1420 },
+  ],
+};
+
+export const OW_MAPS: Record<string, OwMap> = {
+  [RIVER_CROSSING.id]: RIVER_CROSSING,
+  [RIVER_DELTA.id]: RIVER_DELTA,
+};

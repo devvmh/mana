@@ -9,6 +9,7 @@ import {
   newMatch,
   type HellEvent,
   type OwEvent,
+  type OwMap,
 } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import type { Container } from 'pixi.js';
@@ -60,11 +61,17 @@ export class MatchController {
   constructor(
     seed: string,
     parts: MatchParts,
-    opts: { initial?: MatchState; remote?: MatchRemote; factions?: Record<string, string> } = {},
+    opts: { initial?: MatchState; remote?: MatchRemote; factions?: Record<string, string>; map?: OwMap } = {},
   ) {
     this.parts = parts;
     this.remote = opts.remote ?? null;
-    this.state = opts.initial ?? newMatch({ seed, ...(opts.factions ? { factions: opts.factions } : {}) });
+    this.state =
+      opts.initial ??
+      newMatch({
+        seed,
+        ...(opts.factions ? { factions: opts.factions } : {}),
+        ...(opts.map ? { map: opts.map } : {}),
+      });
     this.lastPlayer = activePlayer(this.state);
     this.ow = new OwController(seed, parts.owRenderer, {
       state: this.state.ow,

@@ -187,7 +187,8 @@ describe('match', () => {
     s = m(s, { type: 'endTurn' }, { type: 'endTurn' });
     expect(s.hell.gates.filter((g) => g.owner === 'p1')).toHaveLength(2);
     expect(unitCap(s.hell, 'p1')).toBe(10);
-    expect(s.hell.players.p1!.foodBonus).toBe(2);
+    expect(s.hell.players.p1!.foodBonus).toBe(1);
+    expect(s.hell.players.p1!.foodCapBonus).toBe(2);
     // Destroy the anchor: the gate closes.
     delete s.ow.buildings.ra;
     s = m(s, { type: 'endTurn' });
@@ -255,5 +256,22 @@ describe('views and replays', () => {
     go({ type: 'hell', cmd: { type: 'spawn', kind: 'delver', hex: spawnHexes(s.hell)[0]! } });
     for (let i = 0; i < 9; i++) go({ type: 'endTurn' });
     expect(replayMatch({ seed: 'replay' }, log)).toEqual(s);
+  });
+});
+
+describe('match Food', () => {
+  it('starts at 2, grows by 1 a turn, and stops at a cap of 8', () => {
+    const s = newMatch({ seed: 'food' });
+    expect(s.hell.players.p1!.food).toBe(2);
+    let m = s;
+    // Each full round gives p1 one more Food; it never passes 8.
+    for (let i = 0; i < 12; i++) {
+      for (let k = 0; k < 2; k++) {
+        const r = applyMatchCommand(m, { type: 'endTurn' });
+        if (!r.ok) throw new Error(r.error);
+        m = r.state;
+      }
+    }
+    expect(m.hell.players.p1!.food).toBe(8);
   });
 });

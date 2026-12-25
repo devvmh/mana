@@ -12,6 +12,7 @@ import {
   spawnHexes,
   wellAt,
   huskAt,
+  cleanseTargets,
   offeringHexes,
   unitMove,
 } from './query.ts';
@@ -72,7 +73,7 @@ export function newHellGame(opts: NewHellGameOptions): HellState {
         id,
         {
           id,
-          food: tuning.food.ration,
+          food: tuning.food.start,
           mana: 0,
           foodBonus: 0,
           traits: { ...NO_TRAITS, ...opts.traits?.[id] },
@@ -129,7 +130,8 @@ function startTurn(s: HellState, events: HellEvent[]) {
     events.push({ t: 'harvested', unitId: u.id, hex: u.hex, amount: well.yield });
     const k = hexKey(u.hex);
     harvestedWells.add(k);
-    s.sin[k] = (s.sin[k] ?? 0) + well.yield;
+    // Cleansing Delvers drain 1 Sin from their well every turn.
+    s.sin[k] = (s.sin[k] ?? 0) + well.yield - (p.traits?.cleansing ? 1 : 0);
     if ((s.sin[k] ?? 0) >= s.tuning.sin.threshold) {
       const spot = hexNeighbors(u.hex).find((h) => isWalkable(s, h));
       if (spot) {
@@ -148,7 +150,14 @@ function startTurn(s: HellState, events: HellEvent[]) {
   }
 
   const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
-  p.food = Math.min(ration * s.tuning.food.carryMultiplier, p.food + ration);
+  const cap = s.tuning.food.cap + (p.foodCapBonus ?? 0);
+  if (ration > 0) p.food = Math.max(p.food, Math.min(cap, p.food + ration));
+  for (const r of s.tuning.food.resupply ?? []) {
+    if (r.turn === s.turn) {
+      p.food += r.amount;
+      events.push({ t: 'resupplied', player: pid, amount: r.amount });
+    }
+  }
   for (const u of Object.values(s.units)) {
     if (u.owner !== pid) continue;
     u.movesLeft = unitMove(s, u);
@@ -275,6 +284,18 @@ export function applyHellCommand(
       const k = hexKey(cmd.hex);
       s.heat[k] = (s.heat[k] ?? 0) + s.tuning.offering.heat;
       events.push({ t: 'offering', unitId: u.id, hex: cmd.hex, heat: s.tuning.offering.heat });
+      break;
+    }
+    case 'cleanse': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== pid) return fail('not your unit');
+      const husk = cleanseTargets(s, u).find((h) => h.id === cmd.huskId);
+      if (!husk) return fail('nothing to cleanse there');
+      delete s.husks[husk.id];
+      p.stats.husksCleared++;
+      u.hasAttacked = true;
+      u.movesLeft = 0;
+      events.push({ t: 'cleansed', unitId: u.id, huskId: husk.id, hex: husk.hex });
       break;
     }
     case 'endTurn':

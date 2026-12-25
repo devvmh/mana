@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyHellCommand,
+  applyOwCommand,
+  costField,
+  exactClearance,
+  FACTIONS,
+  newMatch,
+  type OwState,
+  type OwUnit,
+  planBuild,
+  RIVER_DELTA,
+  spawnHexes,
+  trainSpot,
+  UNIT_DEFS,
+} from '../src/index.ts';
+
+const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
+  const d = UNIT_DEFS[defId]!;
+  const id = `t${s.nextId++}`;
+  s.units[id] = {
+    id,
+    owner,
+    defId,
+    pos: { x, y },
+    hp: d.hp,
+    movesLeft: d.move,
+    hasAttacked: false,
+    movedThisTurn: false,
+    fortified: false,
+    ...extra,
+  };
+  return s.units[id]!;
+};
+
+const delta = () => newMatch({ seed: 'td', map: RIVER_DELTA, factions: { p1: 'tidecourt', p2: 'cinder' } });
+const blank = () => {
+  const s = delta().ow;
+  s.units = {};
+  s.buildings = {};
+  return s;
+};
+const cellCost = (f: ReturnType<typeof costField>, p: { x: number; y: number }) =>
+  f.cost[Math.floor(p.y / 20) * f.cols + Math.floor(p.x / 20)]!;
+
+describe('water and movement domains', () => {
+  it('ships stay in water, ground stays on land, amphibious goes anywhere but cliffs', () => {
+    const m = RIVER_DELTA;
+    const lagoon = { x: 1200, y: 800 };
+    const land = { x: 300, y: 300 };
+    expect(exactClearance(m, lagoon, 'naval')).toBeGreaterThan(100);
+    expect(exactClearance(m, lagoon, 'ground')).toBeLessThan(0);
+    expect(exactClearance(m, lagoon, 'amphibious')).toBeGreaterThan(100);
+    expect(exactClearance(m, land, 'naval')).toBeLessThan(0);
+  });
+
+  it('the fords let armies cross but stop ships', () => {
+    const q = (domain: 'naval' | 'ground', from: { x: number; y: number }) =>
+      costField(RIVER_DELTA, {
+        from,
+        radius: 14,
+        air: false,
+        budget: 1e9,
+        blockers: [],
+        occupants: [],
+        domain,
+      });
+    // Ground: from one base to the other.
+    expect(cellCost(q('ground', RIVER_DELTA.starts[0]!), RIVER_DELTA.starts[1]!)).toBeLessThan(Infinity);
+    // Ships: from the west inlet across the lagoon to the east inlet, but not out to the north edge.
+    const ships = q('naval', { x: 560, y: 1150 });
+    expect(cellCost(ships, { x: 1840, y: 450 })).toBeLessThan(Infinity);
+    expect(cellCost(ships, { x: 1200, y: 60 })).toBe(Infinity);
+  });
+
+  it('a Tide Queen wades across the lagoon; a Cinder Thrall cannot', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const queen = put(s, 'tide-sovereign', 'p1', 900, 800, { movesLeft: 600 });
+    const r = applyOwCommand(s, { type: 'move', unitId: queen.id, to: { x: 1200, y: 800 } });
+    expect(r.ok).toBe(true);
+    s.activePlayer = 'p2';
+    const thrall = put(s, 'cin-thrall', 'p2', 900, 800, { movesLeft: 600 });
+    expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: { x: 1200, y: 800 } }).ok).toBe(false);
+  });
+
+  it('harbors must be on the shore, and launch leviathans onto the water', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const shaper = put(s, 'tide-builder', 'p1', 560, 940);
+    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 580, y: 980 })).toMatchObject({ ok: true });
+    s.units[shaper.id]!.pos = { x: 300, y: 330 };
+    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 320, y: 400 })).toMatchObject({
+      ok: false,
+      error: 'must be built on the shore',
+    });
+    s.mana.p1 = 100;
+    s.units[shaper.id]!.pos = { x: 560, y: 940 };
+    let r = applyOwCommand(s, {
+      type: 'build',
+      unitId: shaper.id,
+      defId: 'tide-harbor',
+      pos: { x: 580, y: 980 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    const harbor = Object.values(r.state.buildings)[0]!;
+    harbor.remaining = 0;
+    const spot = trainSpot(r.state, harbor, 'tide-leviathan')!;
+    expect(exactClearance(RIVER_DELTA, spot, 'naval')).toBeGreaterThanOrEqual(
+      UNIT_DEFS['tide-leviathan']!.radius,
+    );
+    r = applyOwCommand(r.state, { type: 'train', buildingId: harbor.id, defId: 'tide-leviathan' });
+    expect(r.ok).toBe(true);
+  });
+});
+
+describe('Heal and Convert', () => {
+  it('a Tide-Priest heals wounded friends nearby, capped at full HP', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const priest = put(s, 'tide-priest', 'p1', 300, 300);
+    const a = put(s, 'tide-reefguard', 'p1', 350, 300, { hp: 5 });
+    const b = put(s, 'tide-reefguard', 'p1', 300, 360, { hp: 14 });
+    const far = put(s, 'tide-reefguard', 'p1', 700, 300, { hp: 5 });
+    const r = applyOwCommand(s, { type: 'heal', unitId: priest.id });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[a.id]!.hp).toBe(9);
+    expect(r.state.units[b.id]!.hp).toBe(15);
+    expect(r.state.units[far.id]!.hp).toBe(5);
+    expect(applyOwCommand(r.state, { type: 'heal', unitId: priest.id }).ok).toBe(false);
+  });
+
+  it('a Siren converts a badly wounded enemy, but never a Sovereign', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const siren = put(s, 'tide-siren', 'p1', 300, 300);
+    const healthy = put(s, 'cin-brute', 'p2', 380, 300);
+    expect(applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: healthy.id }).ok).toBe(false);
+    const tyrant = put(s, 'cin-sovereign', 'p2', 300, 380, { hp: 1 });
+    expect(applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: tyrant.id }).ok).toBe(false);
+    s.units[healthy.id]!.hp = 4;
+    const r = applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: healthy.id });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[healthy.id]!.owner).toBe('p1');
+    expect(r.state.units[healthy.id]!.hasAttacked).toBe(true);
+  });
+});
+
+describe('Cleansing (Tidecourt in Hell)', () => {
+  it('cleanses an adjacent Husk with no Heat; other factions have to fight it', () => {
+    const m = delta();
+    const s = m.hell;
+    s.husks.h1 = { id: 'h1', hex: { q: 1, r: 0 }, hp: 3 };
+    s.units.w = {
+      id: 'w',
+      owner: 'p1',
+      kind: 'warden',
+      hex: { q: 0, r: 0 },
+      hp: 4,
+      movesLeft: 2,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    };
+    const heatBefore = JSON.stringify(s.heat);
+    const r = applyHellCommand(s, { type: 'cleanse', unitId: 'w', huskId: 'h1' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.husks.h1).toBeUndefined();
+    expect(JSON.stringify(r.state.heat)).toBe(heatBefore);
+    s.activePlayer = 'p2';
+    s.units.w.owner = 'p2';
+    expect(applyHellCommand(s, { type: 'cleanse', unitId: 'w', huskId: 'h1' }).ok).toBe(false);
+  });
+
+  it('the Cleansing trait belongs to Tidecourt only', () => {
+    const m = delta();
+    expect(FACTIONS.tidecourt!.hell.cleansing).toBe(true);
+    let s = m.hell;
+    const hex = spawnHexes(s)[0]!;
+    const r = applyHellCommand(s, { type: 'spawn', kind: 'delver', hex });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    expect(s.players.p1!.traits.cleansing).toBe(true);
+    expect(s.players.p2!.traits.cleansing).toBe(false);
+  });
+});
+
+describe('bridges', () => {
+  // A narrow point on River Crossing's river (x≈1140–1270 at y≈560).
+  const setup = () => {
+    const m = newMatch({ seed: 'br', factions: { p1: 'concord', p2: 'cinder' } });
+    const s = m.ow;
+    s.units = {};
+    s.buildings = {};
+    s.activePlayer = 'p1';
+    s.mana.p1 = 50;
+    return s;
+  };
+
+  it('spans the river at its narrowest through the tap, bank to bank', () => {
+    const s = setup();
+    const mason = put(s, 'sky-builder', 'p1', 1080, 560);
+    const plan = planBuild(s, mason.id, 'sky-bridge', { x: 1200, y: 560 });
+    if (!plan.ok) throw new Error(plan.error);
+    expect(plan.span!.a.x).toBeLessThan(1140);
+    expect(plan.span!.b.x).toBeGreaterThan(1270);
+    expect(Math.abs(plan.span!.a.y - plan.span!.b.y)).toBeLessThan(60);
+    expect(planBuild(s, mason.id, 'sky-bridge', { x: 1000, y: 560 })).toMatchObject({ ok: false });
+  });
+
+  it('once finished, armies cross it, ships cannot pass, and it falls easily, drowning those on it', () => {
+    let s = setup();
+    const mason = put(s, 'sky-builder', 'p1', 1080, 560);
+    const spear = put(s, 'sky-spearman', 'p1', 1060, 640, { movesLeft: 400 });
+    let r = applyOwCommand(s, {
+      type: 'build',
+      unitId: mason.id,
+      defId: 'sky-bridge',
+      pos: { x: 1200, y: 560 },
+    });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    const bridgeId = Object.keys(s.buildings)[0]!;
+    // Not walkable until finished.
+    expect(applyOwCommand(s, { type: 'move', unitId: spear.id, to: { x: 1340, y: 560 } }).ok).toBe(false);
+    for (let i = 0; i < 2; i++) {
+      r = applyOwCommand(s, { type: 'endTurn' });
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+    }
+    expect(s.map.bridges).toHaveLength(1);
+    s.units[spear.id]!.movesLeft = 400;
+    r = applyOwCommand(s, { type: 'move', unitId: spear.id, to: { x: 1205, y: 560 } });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    expect(exactClearance(s.map, { x: 1200, y: 560 }, 'naval')).toBeLessThan(0);
+    // The shared map constant is untouched.
+    expect(newMatch({ seed: 'x' }).ow.map.bridges ?? []).toHaveLength(0);
+    // An enemy catapult-equivalent knocks it down: 6 HP.
+    s.activePlayer = 'p2';
+    const brute = put(s, 'cin-brute', 'p2', 1390, 520);
+    s.buildings[bridgeId]!.hp = 1;
+    s.units[brute.id]!.pos = { x: 1330, y: 520 };
+    r = applyOwCommand(s, { type: 'attack', unitId: brute.id, targetId: bridgeId });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.buildings[bridgeId]).toBeUndefined();
+    expect(r.state.map.bridges).toHaveLength(0);
+    expect(r.state.units[spear.id]).toBeUndefined();
+    expect(r.events).toContainEqual({ t: 'drowned', unitId: spear.id });
+  });
+});

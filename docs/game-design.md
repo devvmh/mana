@@ -134,7 +134,7 @@ Koster's four needs, applied:
 - **Air:** ignores terrain. Only ranged, magic, and anti-air attacks can hit it.
 - **Water:** naval units are restricted to water polygons. Amphibious units can use both.
 - **Buildings** (all factions except Thornwild): placed anywhere valid with a circular footprint. A builder starts them, and they take N turns to complete (the builder must stay within range). They train units (cost mana, appear next turn) and give passive bonuses. Key economic buildings:
-  - **Granary** (faction-flavoured name): +1 Food per turn to your Hell ration. You can have at most 3.
+  - **Granary** (faction-flavoured name): +1 Food per turn to your Hell ration and +2 to your Food cap. You can have at most 3.
   - **Rift Anchor:** see §6.2 (second Hellgate).
 - **Rift Stones:** fixed points on the map. A player who has a unit within the stone's radius at the start of their turn, with no enemy present, controls it. Each Rift Stone gives **+1 mana per turn**, and it's the only place a **Rift Anchor** can be built.
 - **Sovereign:** a strong but irreplaceable unit that also builds. Losing it means losing the match. It provides +2 base mana per turn, so a player wiped out in Hell can still claw back.
@@ -142,7 +142,8 @@ Koster's four needs, applied:
 ### 6.2 Hell
 
 - **Map:** hex, axial coordinates, radius ~7. Main Hellgates are at the edge, one per player and spaced evenly. **Wells:** shallow (1 mana, near gates), middling (2), deep (4, near the centre and near **Demon Lairs**). **Rift sites** are hexes partway in, each linked to one Overworld Rift Stone.
-- **Food:** each of your gates receives a fixed Food ration at the start of your turn. Your main gate gets **4**, and each Granary adds +1. Unspent Food carries over, up to 2× your ration. Food is the _only_ cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
+- **Food:** each of your gates receives a fixed Food ration at the start of your turn. You start with **2** and your main gate gets **1** a turn; each Granary adds +1. Unspent Food carries over, up to a cap of 8, and each Granary raises the cap by 2. Food is the _only_ cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
+  - **Solo Hell sandbox:** much leaner. You get **8 Food to start and 8 more at the start of turn 10**, with no per-turn ration, so every unit you send down counts.
 - **Units** (common to all factions, with faction twists in §8):
   - **Delver:** 2 Food, HP 2, move 1. Harvests the well it stands on. Can't attack.
   - **Warden:** 3 Food, HP 4, move 2, attack 2 (adjacent).

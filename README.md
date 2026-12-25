@@ -7,7 +7,7 @@ A turn-based fantasy strategy game for the browser. Four elemental factions figh
 - [Roadmap](docs/roadmap.md)
 - [Changelog](CHANGELOG.md)
 
-Status: **M5**: two factions (Skyhold Concord and Cinder Throne), online 1v1 (invite a friend), a hot-seat full match across both worlds, the Hell sandbox (solo) and an Overworld-only skirmish. Play at https://medusa.devinhoward.ca/mana/.
+Status: **M6**: three factions (Skyhold Concord, Cinder Throne and Tidecourt), water (ships, amphibious units, bridges) and two maps, online 1v1 (invite a friend), a hot-seat full match across both worlds, the Hell sandbox (solo) and an Overworld-only skirmish. Play at https://medusa.devinhoward.ca/mana/.
 
 ## Development
 

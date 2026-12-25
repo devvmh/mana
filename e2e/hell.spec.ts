@@ -20,8 +20,8 @@ test('spawn a delver at the gate through the UI', async ({ page }) => {
   await clickHex(page, gate);
   const s = await state(page);
   expect(Object.values(s.units)).toHaveLength(1);
-  expect(s.players.p1!.food).toBe(2);
-  await expect(page.locator('#stat-food')).toHaveText('2 / 8');
+  expect(s.players.p1!.food).toBe(6); // 8 starting Food − 2 for a Delver
+  await expect(page.locator('#stat-food')).toHaveText('6 (+8 on turn 10)');
 });
 
 test('select a unit and move it by clicking', async ({ page }) => {

@@ -56,6 +56,9 @@ body {
 .red {
   color: var(--red);
 }
+.good {
+  color: var(--ok);
+}
 .orange {
   color: var(--orange);
 }
@@ -261,6 +264,8 @@ kbd {
   z-index: 4;
   display: grid;
   place-items: center;
+  overflow-y: auto;
+  padding: 16px 0;
   background: rgb(0 0 0 / 0.55);
 }
 #gameover .dialog,

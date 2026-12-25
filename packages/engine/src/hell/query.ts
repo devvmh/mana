@@ -52,6 +52,12 @@ export function offeringHexes(s: HellState, u: HellUnit): Hex[] {
   return hexesInRange(u.hex, s.tuning.offering.range).filter((h) => inMap(s, h));
 }
 
+/** Husks a Tidecourt unit can cleanse (adjacent, unit can still act). */
+export function cleanseTargets(s: HellState, u: HellUnit): Husk[] {
+  if (!canAct(s, u) || u.hasAttacked || !s.players[u.owner]?.traits?.cleansing) return [];
+  return Object.values(s.husks).filter((h) => hexDistance(h.hex, u.hex) <= 1);
+}
+
 /** Attraction of a hex = Heat + (unit there ? 1 + Bloodied : 0). docs/game-design.md §6.2 */
 export function hexAttraction(s: HellState, h: Hex): number {
   const u = unitAt(s, h);

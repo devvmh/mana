@@ -198,8 +198,9 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     hp: 15,
     cost: 6,
     buildTurns: 2,
-    foodBonus: 2,
-    blurb: '+2 Food per turn in Hell: more units through the gate.',
+    foodBonus: 1,
+    foodCap: 2,
+    blurb: '+1 Food per turn and +2 Food cap in Hell: more units through the gate.',
   }),
   riftStone: bdef({
     id: 'riftStone',
