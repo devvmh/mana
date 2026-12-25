@@ -56,7 +56,8 @@ export async function initMenu(): Promise<void> {
   }
   $('match-start').addEventListener('click', () => {
     const map = $<HTMLSelectElement>('match-map').value;
-    const ai = $<HTMLSelectElement>('match-opp').value === 'ai' ? '&ai=p2' : '';
+    const opp = $<HTMLSelectElement>('match-opp').value;
+    const ai = opp === 'hotseat' ? '' : `&ai=p2&level=${opp}`;
     location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}&map=${map}${ai}`;
   });
   // Online: your side.
