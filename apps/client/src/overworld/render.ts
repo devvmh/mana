@@ -44,6 +44,8 @@ export type OwRenderUi = {
   hoverPath: PathResult | null;
   hoverPoint: Vec | null;
   hoverTargetId: string | null;
+  /** Hovering an enemy out of range: where the unit would step to strike it. */
+  hoverApproach?: Vec | null;
   showThreats: boolean;
   lastEvents: OwEvent[];
   movedFrom: Record<string, Vec>;
@@ -152,9 +154,13 @@ export class OwRenderer {
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
       this.drawUnit(s, u, ui);
     }
-    if (sel && ui.hoverTargetId && ui.attackable.includes(ui.hoverTargetId)) {
+    const approach = ui.hoverApproach;
+    if (sel && ui.hoverTargetId && (approach || ui.attackable.includes(ui.hoverTargetId))) {
       const target = targetOf(s, ui.hoverTargetId);
-      const p = previewAttack(s, sel, ui.hoverTargetId);
+      // Preview from where the unit would strike (after stepping in, if it has to).
+      const mover = approach ? { ...sel, pos: approach, movedThisTurn: true } : sel;
+      const from = approach ? { ...s, units: { ...s.units, [sel.id]: mover } } : s;
+      const p = previewAttack(from, mover, ui.hoverTargetId);
       if (target && p) {
         const t = label(
           `−${p.damage}${p.kills ? ' ✝' : ''}${p.splash ? ` +${p.splash} splash` : ''}${p.retaliation ? `   ↩ −${p.retaliation}${p.attackerDies ? ' ✝' : ''}` : ''}`,

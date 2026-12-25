@@ -195,3 +195,43 @@ describe('turns', () => {
     expect(state.units[a.id]!.movesLeft).toBe(180);
   });
 });
+
+describe('closing to melee', () => {
+  // A Wolfkin (melee, range 6) with another enemy standing in the straight line to its target,
+  // so moves fall back to the nav grid.
+  const setup = () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const wolf = put(s, 'thorn-wolfkin', 'p1', 860, 800);
+    const foe = put(s, 'sky-spearman', 'p2', 1040, 800);
+    put(s, 'sky-spearman', 'p2', 950, 800);
+    return { s, wolf, foe };
+  };
+
+  it('can end a path touching an enemy, even when the path has to bend (regression)', () => {
+    const { s, wolf, foe } = setup();
+    const r = unitDef(wolf).radius + unitDef(foe).radius + 3;
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const to = { x: Math.round(foe.pos.x + r * Math.cos(a)), y: Math.round(foe.pos.y + r * Math.sin(a)) };
+      expect(findPath(s.map, moveQuery(s, wolf), to), `angle ${k}`).not.toBeNull();
+    }
+  });
+
+  it('moveAttack steps into range and strikes in one command', () => {
+    const { s, wolf, foe } = setup();
+    expect(attackableTargets(s, wolf)).toHaveLength(0);
+    const { state, events } = run(s, { type: 'moveAttack', unitId: wolf.id, targetId: foe.id });
+    expect(events.map((e) => e.t)).toEqual(expect.arrayContaining(['moved', 'attacked']));
+    expect(state.units[foe.id]?.hp ?? 0).toBeLessThan(foe.hp);
+    expect(state.version).toBe(s.version + 1);
+  });
+
+  it('moveAttack refuses (and changes nothing) when the target is out of reach this turn', () => {
+    const { s, wolf } = setup();
+    const far = put(s, 'sky-spearman', 'p2', 1500, 300);
+    const r = applyOwCommand(s, { type: 'moveAttack', unitId: wolf.id, targetId: far.id });
+    expect(r.ok).toBe(false);
+    expect(s.units[wolf.id]!.pos).toEqual({ x: 860, y: 800 });
+  });
+});

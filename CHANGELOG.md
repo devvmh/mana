@@ -8,6 +8,8 @@
   - **Rift claims:** a Thornwild unit on a rift site at the start of your turn, with no enemy there, claims it (a ring in your colour). The claim lasts until an enemy ground unit ends a turn on it.
   - **The Rite:** the Elder Mother on a claimed rift spends 15 mana to raise a second Gate-Shade in Hell (Thornwild's Rift Anchor). Enemy ground units ending a turn on it break it.
   - **Gate-Shades in Hell:** Thornwild's gates wander. Tap your Gate-Shade, then a highlighted neighbouring hex, to move it 1 hex a turn. An overrun shade re-forms at home.
+- **Move and strike in one click:** with a unit selected, click an enemy that's out of range and the unit steps to the cheapest spot in range and attacks. Hovering the enemy previews the path and the damage. This is the new `moveAttack` command.
+- **Fix:** melee units sometimes couldn't get close enough to strike. When a path had to bend (around another unit, terrain or a forest edge), the nav grid refused any spot touching an enemy, because that spot's grid cell counted as blocked. Paths can now end there.
 - **All mana comes from Hell.** Rift Stones and claims no longer pay mana. A Rift Stone is now cheap (4 mana, 1 turn) and its only job is to host a Rift Anchor.
 - **Tidecourt builds on water:** its strongest buildings, the **Tide Temple** and the **Coral Harbor**, must be built afloat on open water (the new `onWater` building field). A Coral-Shaper wades out to raise them. Tide-Priests are now amphibious, so the Temple can train them onto the water.
 - **Modding:** new fields `trains` (on units), `onWater`, `claimsRifts` and the `forage` and `rite` keywords. `manaIncome` is gone. A faction can have no buildings.

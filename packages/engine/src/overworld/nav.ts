@@ -277,8 +277,29 @@ export function findPath(
   const { cols, rows } = field;
   const tc = Math.min(cols - 1, Math.max(0, Math.floor(to.x / CELL)));
   const tr = Math.min(rows - 1, Math.max(0, Math.floor(to.y / CELL)));
-  let i = tr * cols + tc;
-  if (!Number.isFinite(field.cost[i] ?? Infinity)) return null;
+  // The destination's own cell can be marked blocked even when the exact spot is free: a spot
+  // touching another body (as a melee attacker must) sits in a cell whose centre is inside that
+  // body's inflated footprint. So finish from the cheapest nearby reachable cell that has a clear
+  // straight line to the spot.
+  let i = -1;
+  let best = Infinity;
+  for (let dr = -2; dr <= 2; dr++) {
+    for (let dc = -2; dc <= 2; dc++) {
+      const c = tc + dc;
+      const r = tr + dr;
+      if (c < 0 || r < 0 || c >= cols || r >= rows) continue;
+      const ci = r * cols + c;
+      const k = field.cost[ci] ?? Infinity;
+      if (!Number.isFinite(k)) continue;
+      const centre = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
+      const total = k + dist(centre, to);
+      if (total >= best) continue;
+      if (!(dr === 0 && dc === 0) && !segmentClear(map, q, centre, to)) continue;
+      best = total;
+      i = ci;
+    }
+  }
+  if (i === -1) return null;
   const cells: Vec[] = [];
   while (i !== -1 && i !== field.start) {
     cells.push({ x: ((i % cols) + 0.5) * CELL, y: (Math.floor(i / cols) + 0.5) * CELL });
