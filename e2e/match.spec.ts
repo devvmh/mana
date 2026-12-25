@@ -147,3 +147,40 @@ test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ p
   expect(Object.values(after.ow.units).filter((u) => u.owner === 'p1').length).toBe(before + 1);
   expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 8); // 6 × 1.25, rounded up
 });
+
+test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#match-opp').selectOption('ai');
+  await page.locator('#match-start').click();
+  await page.waitForURL(/ai=p2/);
+  // Speed the computer up for the test.
+  await page.goto(page.url() + '&aiDelay=5&seed=e2e-ai');
+  await page.evaluate(() => window.__mana!.ready);
+  await expect(page.locator('#phase-status')).toHaveText('Your turn');
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'enterHell' }));
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+  // Red's whole turn (Overworld, then Hell) runs by itself, and play comes back to Blue.
+  await expect
+    .poll(
+      async () => {
+        const s = await state(page);
+        return `${s.ow.activePlayer}:${s.phase}`;
+      },
+      { timeout: 20000 },
+    )
+    .toBe('p1:overworld');
+  await expect(page.locator('#ow-handoff')).toBeHidden();
+  await expect(page.locator('#phase-status')).toHaveText('Your turn');
+  const s = await page.evaluate(
+    () => window.__mana!.state() as { ow: { turn: number; units: Record<string, { owner: string }> } },
+  );
+  expect(s.ow.turn).toBe(2);
+});
+
+test('hot-seat is still available', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#match-opp').selectOption('hotseat');
+  await page.locator('#match-start').click();
+  await page.waitForURL(/mode=match/);
+  expect(page.url()).not.toContain('ai=');
+});
