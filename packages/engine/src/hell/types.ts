@@ -33,6 +33,8 @@ export type Demon = {
   lair: Hex | null;
   /** Wanderers head for this edge hex and leave. */
   exit: Hex | null;
+  /** Wanderers: demon phases in a row it couldn't move. At 2 it fades back out through the rift. */
+  stuck?: number;
 };
 
 export type Gate = {

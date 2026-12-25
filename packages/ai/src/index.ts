@@ -109,9 +109,18 @@ export function greedyBot(opts: { orangePenalty?: number } = {}): HellBot {
       }
 
       const p = s.players[me];
+      // Economy first: a Warden only once a Delver is harvesting (else Wardens that keep dying
+      // to Larvae starve the player forever).
+      const mine = playerUnits(s, me);
+      const wardens = mine.filter((u) => u.kind === 'warden').length;
+      // Larvae camped at our gate kill every Delver we spawn: clear them first (2 Wardens kill one).
+      const myGates = s.gates.filter((g) => g.owner === me);
+      const camped = Object.values(s.larvae).some((l) => myGates.some((g) => hexDistance(g.hex, l.hex) <= 4));
       const needWarden =
-        Object.keys(s.husks).length + Object.keys(s.larvae).length > 0 &&
-        !playerUnits(s, me).some((u) => u.kind === 'warden');
+        (camped && wardens < 2) ||
+        (Object.keys(s.husks).length + Object.keys(s.larvae).length > 0 &&
+          mine.some((u) => u.kind === 'delver') &&
+          wardens === 0);
       const kind = needWarden ? 'warden' : 'delver';
       const claimed = new Set(playerUnits(s, me).map((u) => hexKey(u.hex)));
       const freeWells = Object.values(s.map.wells).filter(

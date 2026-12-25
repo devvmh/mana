@@ -240,6 +240,8 @@ function endOfPhase(s: HellState, events: HellEvent[]) {
     }
     return;
   }
+  // One wanderer at a time: none stir (and the odds don't build) while one is still crossing.
+  if (s.demons.some((d) => d.kind === 'wanderer')) return;
   if (nextFloat(s.rng) < w.odds) {
     const options = edgeHexes(s).filter(
       (h) => !isOccupied(s, h) && !s.gates.some((g) => hexDistance(g.hex, h) <= 1),
@@ -264,9 +266,14 @@ export function runDemonPhase(s: HellState, index: number, events: HellEvent[]):
       events.push({ t: 'demonMoved', demonId: demon.id, path: intent.path });
     }
     demonFeeds(s, demon, intent, events);
-    if (demon.kind === 'wanderer' && demon.exit && hexEquals(demon.hex, demon.exit)) {
-      s.demons = s.demons.filter((d) => d.id !== demon.id);
-      events.push({ t: 'wandererLeft', demonId: demon.id });
+    if (demon.kind === 'wanderer') {
+      // A wanderer boxed in (by other bodies or a jam) fades back out rather than staying forever.
+      demon.stuck = intent.path.length > 0 ? 0 : (demon.stuck ?? 0) + 1;
+      const atExit = demon.exit && hexEquals(demon.hex, demon.exit);
+      if (atExit || demon.stuck >= s.tuning.wanderer.fadeAfter) {
+        s.demons = s.demons.filter((d) => d.id !== demon.id);
+        events.push({ t: 'wandererLeft', demonId: demon.id });
+      }
     }
   }
   for (const larva of Object.values(s.larvae)) larvaActs(s, larva, events);

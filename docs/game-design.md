@@ -176,7 +176,7 @@ Koster's four needs, applied:
      - If that unit is standing **on a well**, it's **corrupted**: it becomes a neutral **Husk** on that hex. A Husk blocks the well's harvest, emits Heat, and has to be killed (HP 3) by a Warden, which generates more Heat. Tidecourt can cleanse it instead.
      - If it is **not on a well**, it's **devoured** (destroyed).
   5. **Batter gates:** if a gate is within the demon's reach, the gate loses 1 Seal (see below).
-- **Wanderers:** each demon phase there's a 5% chance (rising 1% per phase with no wanderer, reset on arrival) that a wanderer tears in at a random edge hex, crosses the map toward the opposite edge, and leaves. Wanderers telegraph one phase ahead (a "rift crack" on the entry hex).
+- **Wanderers:** each demon phase there's a 5% chance (rising 1% per phase with no wanderer, reset on arrival) that a wanderer tears in at a random edge hex, crosses the map toward the opposite edge, and leaves. **Only one wanderer at a time:** none stir while one is crossing. A wanderer boxed in for 2 demon phases in a row fades back out through the rift. Wanderers telegraph one phase ahead (a "rift crack" on the entry hex).
 - **Intent display:** each demon's projected move and reach for the _next_ demon phase is drawn as an arrow plus a red reach outline. It's recomputed after every action. Hidden RNG means a tie can resolve differently from what's shown, and ties are marked with a "?". For the phase after that one, the client shows only a softer orange "possible reach" (sense radius + movement), because it depends on the opponent.
 - **Demons can't be fought in Hell.** Later (long-term roadmap): very expensive faction abilities to repel or banish one for a round.
 
