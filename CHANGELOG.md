@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.6 — M6: Tidecourt and water
+
+- **Tidecourt**, the third faction: the Tide Queen (amphibious, Heal), Coral-Shapers (amphibious builders), amphibious Reef Guards, anti-air Harpooners, **Tide-Priests** (Heal), **Sirens** (Convert) and naval **Leviathans** (siege, Splash). It builds a Tide Temple and a **Coral Harbor** (must be on the shore; launches ships onto the water).
+- **Water:** units now have a movement domain. Ground units stay on land, naval units stay in water, and amphibious units go anywhere except cliffs. Pathfinding keeps a clearance field per domain.
+- **New actions:** **Heal** (+4 HP to wounded friends within 110) and **Convert** (take over an enemy at 40% HP or less, never a Sovereign). Both are buttons on the unit panel.
+- **Bridges** (all building factions): tap water near a builder and the bridge spans the narrowest crossing through that point (up to 320). Once finished, armies cross it and ships can't pass under it. A bridge is fragile (6 HP, attackable along its whole deck), and when it falls, ground units on it drown.
+- **Cleansing** (Tidecourt in Hell): tap a Husk next to your unit to cleanse it, with no Heat and no fight. Tidecourt Delvers wash 1 extra Heat from their hex every demon phase and drain 1 Sin a turn from their well.
+- **River Delta**, a new map: a central lagoon with channels and fords (armies cross at the fords, ships can't) and an inlet near each base. Pick the map on the menu for hot-seat and online games. The sim takes `--map`.
+- **Leaner Hell sandbox:** 8 Food to start and 8 more at the start of turn 10, with no per-turn ration (the HUD shows the next resupply). Full matches keep the steady ration that Granaries add to.
+- **Bots:** they steer by path distance for their movement domain, so they walk round water to the fords. They heal and convert. Ranged units keep at range measured along the path.
+- **Fixes:** the menu scrolls when it's taller than the screen. Ford rift sites moved to the riverbank, because a Rift Stone on a ford blocked it.
+- Tests: 89 unit tests (domains, fords, harbors, Heal, Convert, Cleansing, bridges and drowning, lean Food) and 18 Playwright tests.
+
+**Sim findings (greedy bots, 10 matches per pairing, 60-round cap):**
+
+| Map            | Concord win % | Cinder win % | Tidecourt win % | Note                                   |
+| -------------- | ------------- | ------------ | --------------- | -------------------------------------- |
+| River Crossing | 48            | 70           | 22              | Tidecourt is weak on a mostly-land map |
+| River Delta    | 47            | 48           | 45              | Seat 2 wins 85 of 90 decisive games    |
+
+Two balance problems to fix in M8:
+
+- **Tidecourt on land maps.** The bots don't build Harbors or use ships yet, so they leave Tidecourt's water strength unused.
+- **Seat 2 on River Delta.** The map is point-symmetric, so the bias is probably timing at the fords: the first army to arrive gets caught crossing.
+
 ## v0.5 — M5: Concord vs Cinder
 
 - **Two factions**, each with its own roster, buildings, start and Hell trait:

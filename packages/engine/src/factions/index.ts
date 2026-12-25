@@ -1,7 +1,7 @@
 import { NO_TRAITS } from '../hell/types.ts';
 import { GENERIC_BUILDINGS, GENERIC_ROSTER, MATCH_START } from '../overworld/roster.ts';
 import type { BuildingDef, UnitDef } from '../overworld/types.ts';
-import { CINDER, CONCORD } from './data.ts';
+import { CINDER, CONCORD, TIDECOURT } from './data.ts';
 import { type FactionDef, loadFaction } from './schema.ts';
 
 export * from './data.ts';
@@ -22,10 +22,11 @@ export const FACTIONS: Record<string, FactionDef> = {
   generic: GENERIC_FACTION,
   concord: loadFaction(CONCORD),
   cinder: loadFaction(CINDER),
+  tidecourt: loadFaction(TIDECOURT),
 };
 
 /** Factions offered in lobbies. */
-export const PLAYABLE_FACTIONS = ['concord', 'cinder'] as const;
+export const PLAYABLE_FACTIONS = ['concord', 'cinder', 'tidecourt'] as const;
 
 /** Every unit and building def across factions (ids are globally unique). */
 export const UNIT_DEFS: Record<string, UnitDef> = Object.assign(

@@ -46,7 +46,11 @@ export type NewMatchOptions = {
 };
 
 /** Match defaults for Hell: one demon phase after each player's turn, and no turn limit. */
-export const MATCH_HELL_TUNING: DeepPartial<HellTuning> = { demonPhasesPerTurn: 1 };
+export const MATCH_HELL_TUNING: DeepPartial<HellTuning> = {
+  demonPhasesPerTurn: 1,
+  // Matches run on a steady ration that Granaries add to, not the sandbox's lean supply drops.
+  food: { start: 4, ration: 4, carryMultiplier: 2, resupply: [] },
+};
 export const MATCH_MAX_TURNS = 10_000;
 
 export function newMatch(opts: NewMatchOptions): MatchState {

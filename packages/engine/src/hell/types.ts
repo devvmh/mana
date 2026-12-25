@@ -68,9 +68,16 @@ export type HellTraits = {
   hellsworn: boolean;
   /** Offering (Cinder): Wardens can sacrifice themselves to put Heat on a hex. */
   offering: boolean;
+  /** Cleansing (Tidecourt): cleanse adjacent Husks; Delvers wash away Heat and Sin. */
+  cleansing?: boolean;
 };
 
-export const NO_TRAITS: HellTraits = { delverMove: null, hellsworn: false, offering: false };
+export const NO_TRAITS: HellTraits = {
+  delverMove: null,
+  hellsworn: false,
+  offering: false,
+  cleansing: false,
+};
 
 export type HellPlayer = {
   id: PlayerId;
@@ -122,6 +129,7 @@ export type HellCommand =
   | { type: 'move'; unitId: string; to: Hex }
   | { type: 'attack'; unitId: string; targetId: string }
   | { type: 'offering'; unitId: string; hex: Hex }
+  | { type: 'cleanse'; unitId: string; huskId: string }
   | { type: 'endTurn' };
 
 export type HellEvent =
@@ -129,6 +137,8 @@ export type HellEvent =
   | { t: 'moved'; unitId: string; path: Hex[] }
   | { t: 'attacked'; attackerId: string; targetId: string; damage: number; killed: boolean }
   | { t: 'offering'; unitId: string; hex: Hex; heat: number }
+  | { t: 'resupplied'; player: string; amount: number }
+  | { t: 'cleansed'; unitId: string; huskId: string; hex: Hex }
   | { t: 'harvested'; unitId: string; hex: Hex; amount: number }
   | { t: 'larvaHatched'; larvaId: string; hex: Hex }
   | { t: 'demonPhase'; index: number }

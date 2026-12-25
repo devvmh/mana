@@ -101,3 +101,30 @@ test('pick factions from the menu: Concord vs Cinder', async ({ page }) => {
   await page.locator('#peek').click();
   await expect(page.locator('#btn-offering')).toBeHidden();
 });
+
+test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#f1').selectOption('tidecourt');
+  await page.locator('#match-map').selectOption('river-delta');
+  await page.locator('#match-start').click();
+  await page.waitForURL(/map=river-delta/);
+  await page.evaluate(() => window.__mana!.ready);
+  const s = await page.evaluate(
+    () =>
+      window.__mana!.state() as {
+        ow: { map: { id: string }; units: Record<string, { defId: string; pos: { x: number; y: number } }> };
+      },
+  );
+  expect(s.ow.map.id).toBe('river-delta');
+  const units = Object.values(s.ow.units);
+  const priest = units.find((u) => u.defId === 'tide-priest')!;
+  let at = await page.evaluate((v) => window.__mana!.worldToScreen(v), priest.pos);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('[data-act="heal"]')).toBeDisabled(); // nobody is hurt yet
+  await page.keyboard.press('Escape');
+  const shaper = units.find((u) => u.defId === 'tide-builder')!;
+  at = await page.evaluate((v) => window.__mana!.worldToScreen(v), shaper.pos);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('[data-build="tide-bridge"]')).toBeVisible();
+  await expect(page.locator('[data-build="tide-harbor"]')).toBeVisible();
+});

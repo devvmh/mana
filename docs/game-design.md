@@ -143,6 +143,7 @@ Koster's four needs, applied:
 
 - **Map:** hex, axial coordinates, radius ~7. Main Hellgates are at the edge, one per player and spaced evenly. **Wells:** shallow (1 mana, near gates), middling (2), deep (4, near the centre and near **Demon Lairs**). **Rift sites** are hexes partway in, each linked to one Overworld Rift Stone.
 - **Food:** each of your gates receives a fixed Food ration at the start of your turn. Your main gate gets **4**, and each Granary adds +1. Unspent Food carries over, up to 2× your ration. Food is the _only_ cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
+  - **Solo Hell sandbox:** much leaner. You get **8 Food to start and 8 more at the start of turn 10**, with no per-turn ration, so every unit you send down counts.
 - **Units** (common to all factions, with faction twists in §8):
   - **Delver:** 2 Food, HP 2, move 1. Harvests the well it stands on. Can't attack.
   - **Warden:** 3 Food, HP 4, move 2, attack 2 (adjacent).

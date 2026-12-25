@@ -5,6 +5,7 @@ import {
   inMap,
   type MatchCommand,
   type MatchState,
+  OW_MAPS,
   type OwEvent,
   pixelToHex,
   type Vec,
@@ -56,7 +57,7 @@ declare global {
 }
 
 const MODE_TAGS: Record<Mode, string> = {
-  menu: 'M5',
+  menu: 'M6',
   hell: 'Hell sandbox',
   skirmish: 'Skirmish',
   match: 'Match',
@@ -238,6 +239,9 @@ async function start(hook: ManaTestHook): Promise<void> {
       const f2 = url.searchParams.get('f2');
       match = new MatchController(seed ?? randomSeed(), parts, {
         ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
+        ...(OW_MAPS[url.searchParams.get('map') ?? '']
+          ? { map: OW_MAPS[url.searchParams.get('map')!]! }
+          : {}),
       });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {

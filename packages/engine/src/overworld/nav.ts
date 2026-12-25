@@ -1,5 +1,5 @@
-import { dist, pointInPolygon, signedDistToPolygon } from './geometry.ts';
-import type { OwMap, Vec } from './types.ts';
+import { dist, distToSegment, pointInPolygon, signedDistToPolygon } from './geometry.ts';
+import type { Bridge, OwMap, Vec } from './types.ts';
 
 /**
  * Pathfinding for continuous space. Players never see a grid: internally we run Dijkstra on a
@@ -20,10 +20,17 @@ export type NavField = {
 
 const cache = new Map<string, NavField>();
 
-const blocksGround = (kind: string) => kind === 'water' || kind === 'cliff';
+/**
+ * How a unit moves on the surface. Ground: land only (water and cliffs block).
+ * Naval: water only. Amphibious: land and water (only cliffs block). Air is separate (`air: true`).
+ */
+export type Domain = 'ground' | 'naval' | 'amphibious';
 
-export function navField(map: OwMap): NavField {
-  const key = `${map.id}:${map.width}x${map.height}:${map.terrain.length}`;
+export function navField(map: OwMap, domain: Domain = 'ground'): NavField {
+  const bridges = (map.bridges ?? [])
+    .map((b) => `${b.a.x},${b.a.y},${b.b.x},${b.b.y},${b.halfWidth}`)
+    .join(';');
+  const key = `${map.id}:${map.width}x${map.height}:${map.terrain.length}:${domain}:${bridges}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const cols = Math.ceil(map.width / CELL);
@@ -33,20 +40,51 @@ export function navField(map: OwMap): NavField {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
-      clearance[r * cols + c] = exactClearance(map, p);
+      clearance[r * cols + c] = exactClearance(map, p, domain);
       mult[r * cols + c] = inForest(map, p) ? FOREST_COST : 1;
     }
   }
   const field = { cols, rows, clearance, mult };
+  if (cache.size > 64) cache.clear(); // bridges come and go
   cache.set(key, field);
   return field;
 }
 
-/** Exact clearance at a point: distance to the nearest blocking polygon or map edge. */
-export function exactClearance(map: OwMap, p: Vec): number {
-  let d = Math.min(p.x, p.y, map.width - p.x, map.height - p.y);
-  for (const t of map.terrain) if (blocksGround(t.kind)) d = Math.min(d, signedDistToPolygon(p, t.points));
+/**
+ * Exact clearance at a point for a movement domain: distance to the nearest thing that blocks it
+ * (negative when inside it). For naval units that's the depth inside water: overlapping water
+ * polygons count as one body as long as they overlap by more than a hull's width.
+ */
+export function exactClearance(map: OwMap, p: Vec, domain: Domain = 'ground'): number {
+  const edge = Math.min(p.x, p.y, map.width - p.x, map.height - p.y);
+  let d = edge;
+  let depth = -Infinity;
+  for (const t of map.terrain) {
+    if (t.kind === 'cliff' || (t.kind === 'water' && domain === 'ground'))
+      d = Math.min(d, signedDistToPolygon(p, t.points));
+    else if (t.kind === 'water' && domain === 'naval')
+      depth = Math.max(depth, -signedDistToPolygon(p, t.points));
+  }
+  if (domain === 'naval') {
+    // Ships can't pass under bridges.
+    for (const b of map.bridges ?? []) d = Math.min(d, distToSegment(p, b.a, b.b) - b.halfWidth);
+    return Math.min(d, depth);
+  }
+  // On a bridge deck, the room you have is the distance to the deck's edges.
+  for (const b of map.bridges ?? []) d = Math.max(d, Math.min(deckClearance(p, b), edge));
   return d;
+}
+
+/** Clearance on a bridge deck: distance to its long edges while level with it, else -Infinity. */
+function deckClearance(p: Vec, b: Bridge): number {
+  const dx = b.b.x - b.a.x;
+  const dy = b.b.y - b.a.y;
+  const len2 = dx * dx + dy * dy;
+  if (len2 === 0) return -Infinity;
+  const t = ((p.x - b.a.x) * dx + (p.y - b.a.y) * dy) / len2;
+  if (t < 0 || t > 1) return -Infinity;
+  const lateral = Math.abs((p.x - b.a.x) * dy - (p.y - b.a.y) * dx) / Math.sqrt(len2);
+  return b.halfWidth - lateral;
 }
 
 export const inForest = (map: OwMap, p: Vec): boolean =>
@@ -63,13 +101,15 @@ export type MoveQuery = {
   blockers: Blocker[];
   /** Bodies you may pass but not stop on (friendly units). */
   occupants: Blocker[];
+  /** Surface movement domain (default ground). Ignored for air. */
+  domain?: Domain;
 };
 
 /** Can a unit of this radius stand exactly here? */
 export function canStand(map: OwMap, q: MoveQuery, p: Vec): boolean {
   if (p.x < q.radius || p.y < q.radius || p.x > map.width - q.radius || p.y > map.height - q.radius)
     return false;
-  if (!q.air && exactClearance(map, p) < q.radius) return false;
+  if (!q.air && exactClearance(map, p, q.domain) < q.radius) return false;
   return [...q.blockers, ...q.occupants].every((b) => dist(b.pos, p) >= b.r + q.radius - 0.01);
 }
 
@@ -80,7 +120,7 @@ function segmentClear(map: OwMap, q: MoveQuery, a: Vec, b: Vec): boolean {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    if (exactClearance(map, p) < q.radius - 0.5) return false;
+    if (exactClearance(map, p, q.domain) < q.radius - 0.5) return false;
     if (q.blockers.some((bl) => dist(bl.pos, p) < bl.r + q.radius - 0.5)) return false;
   }
   return true;
@@ -160,7 +200,7 @@ const NEIGHBOURS: [number, number, number][] = [
 
 /** Dijkstra from the unit over the nav grid, out to its budget (plus a margin). */
 export function costField(map: OwMap, q: MoveQuery): CostField {
-  const nav = navField(map);
+  const nav = navField(map, q.domain);
   const { cols, rows } = nav;
   const n = cols * rows;
   const cost = new Float64Array(n).fill(Infinity);

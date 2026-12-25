@@ -1,4 +1,4 @@
-import { FACTIONS, PLAYABLE_FACTIONS } from '@mana/engine';
+import { FACTIONS, OW_MAPS, PLAYABLE_FACTIONS } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { createGame, ensureIdentity, gameLink, listGames, loadIdentity } from './online.ts';
 import { $, toast } from './ui.ts';
@@ -49,8 +49,14 @@ export async function initMenu(): Promise<void> {
   const f2 = $<HTMLSelectElement>('f2');
   fillFactionSelect(f1, PLAYABLE_FACTIONS[0]);
   fillFactionSelect(f2, PLAYABLE_FACTIONS[1] ?? PLAYABLE_FACTIONS[0]);
+  for (const sel of document.querySelectorAll<HTMLSelectElement>('.map-select')) {
+    sel.innerHTML = Object.values(OW_MAPS)
+      .map((m) => `<option value="${m.id}">${esc(m.name)}</option>`)
+      .join('');
+  }
   $('match-start').addEventListener('click', () => {
-    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}`;
+    const map = $<HTMLSelectElement>('match-map').value;
+    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}&map=${map}`;
   });
   // Online: your side.
   const mine = $<HTMLSelectElement>('online-faction');
@@ -81,7 +87,7 @@ export async function initMenu(): Promise<void> {
   $('online-new').addEventListener('click', async () => {
     try {
       const id = await ensureIdentity(nameInput.value.trim() || undefined);
-      const g = await createGame(id, mine.value);
+      const g = await createGame(id, mine.value, $<HTMLSelectElement>('online-map').value);
       location.href = gameLink(g.gameId);
     } catch (err) {
       toast(`Couldn't create a game: ${err instanceof Error ? err.message : String(err)}`);

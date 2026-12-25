@@ -1,5 +1,5 @@
 import type { MatchBot } from '@mana/ai';
-import { applyMatchCommand, type MatchCommand, newMatch, seedRng } from '@mana/engine';
+import { applyMatchCommand, type MatchCommand, newMatch, seedRng, type OwMap } from '@mana/engine';
 
 export type MatchGameResult = {
   seed: string;
@@ -26,10 +26,15 @@ export function playMatch(opts: {
   maxRounds?: number;
   checkpoint?: number;
   factions?: Record<string, string>;
+  map?: OwMap;
 }): MatchGameResult {
   const maxRounds = opts.maxRounds ?? 60;
   const checkpoint = opts.checkpoint ?? 10;
-  const s = newMatch({ seed: opts.seed, ...(opts.factions ? { factions: opts.factions } : {}) });
+  const s = newMatch({
+    seed: opts.seed,
+    ...(opts.factions ? { factions: opts.factions } : {}),
+    ...(opts.map ? { map: opts.map } : {}),
+  });
   const seats = s.ow.playerOrder;
   const rngs = seats.map((p) => seedRng(`${opts.seed}:${p}`));
   let commands = 0;

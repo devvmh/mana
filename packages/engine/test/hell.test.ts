@@ -90,12 +90,25 @@ describe('spawning and moving', () => {
   it('spends food, respects the cap and stops new units acting', () => {
     const s = blank();
     const gate = s.gates[0]!.hex;
+    s.players.p1!.food = 4;
     const { state } = run(s, { type: 'spawn', kind: 'delver', hex: gate });
     expect(state.players.p1!.food).toBe(2);
     const id = Object.keys(state.units)[0]!;
     const r = applyHellCommand(state, { type: 'move', unitId: id, to: reflect(gate) });
     expect(r.ok).toBe(false);
     expect(applyHellCommand(state, { type: 'spawn', kind: 'warden', hex: gate }).ok).toBe(false);
+  });
+
+  it('solo Food is lean: 8 to start, no ration, and 8 more on turn 10', () => {
+    let s = blank();
+    expect(s.players.p1!.food).toBe(8);
+    for (let t = 1; t < 9; t++) s = run(s, { type: 'endTurn' }).state;
+    expect(s.turn).toBe(9);
+    expect(s.players.p1!.food).toBe(8);
+    const r = run(s, { type: 'endTurn' });
+    expect(r.state.turn).toBe(10);
+    expect(r.state.players.p1!.food).toBe(16);
+    expect(r.events).toContainEqual({ t: 'resupplied', player: 'p1', amount: 8 });
   });
 
   it('only moves to reachable hexes, spending moves', () => {

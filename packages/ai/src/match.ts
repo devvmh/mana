@@ -6,6 +6,8 @@ import {
   CELL,
   dist,
   BUILDING_DEFS,
+  convertTargets,
+  healTargets,
   DAMAGE_TABLE,
   factionOf,
   UNIT_DEFS,
@@ -21,6 +23,8 @@ import {
   unitCostField,
   unitDef,
   type Vec,
+  costField,
+  type CostField,
 } from '@mana/engine';
 import { greedyBot, type HellBot } from './index.ts';
 
@@ -78,6 +82,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
     for (const id of OW_ORDER) {
+      if (!forRole(s, me, id)) continue; // this faction has no such building
       if (id === 'granary' && count('granary') >= wantGranaries) continue;
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
@@ -91,17 +96,53 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   }
 
   /** Best reachable point for a unit toward a goal: the nav cell within budget closest to it. */
+  /**
+   * Terrain-aware distance to a goal: Dijkstra outwards from the goal over static terrain for the
+   * unit's movement domain, so armies walk round lagoons to the fords instead of hugging the shore.
+   * Cached per goal cell, domain and size. Air (and unreachable goals) use straight-line distance.
+   */
+  const goalFields = new Map<string, CostField>();
+  function goalDistance(s: OwState, u: OwUnit, goal: Vec): (p: Vec) => number {
+    const d = unitDef(u);
+    const straight = (p: Vec) => dist(p, goal);
+    if (d.air) return straight;
+    const domain = d.domain ?? 'ground';
+    const key = `${s.map.id}:${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}:${domain}:${d.radius}`;
+    let f = goalFields.get(key);
+    if (!f) {
+      if (goalFields.size > 400) goalFields.clear();
+      f = costField(s.map, {
+        from: goal,
+        radius: d.radius,
+        air: false,
+        domain,
+        budget: 1e7,
+        blockers: [],
+        occupants: [],
+      });
+      goalFields.set(key, f);
+    }
+    const field = f;
+    return (p: Vec) => {
+      const c = field.cost[Math.floor(p.y / CELL) * field.cols + Math.floor(p.x / CELL)] ?? Infinity;
+      return Number.isFinite(c) ? c : straight(p) + 1e5;
+    };
+  }
+
   function stepToward(s: OwState, u: OwUnit, goal: Vec, keepAway = 0): OwAction | null {
     const field = unitCostField(s, u);
+    const far = goalDistance(s, u, goal);
+    // Ranged units keep at range, measured along the path, so they don't park across a lake from the enemy.
+    const score = (p: Vec) => (keepAway > 0 ? Math.abs(far(p) - keepAway) : far(p));
     const cands: { p: Vec; d: number }[] = [];
     for (let i = 0; i < field.cost.length; i++) {
       const c = field.cost[i]!;
       if (!(c <= u.movesLeft - 2)) continue;
       const p = { x: ((i % field.cols) + 0.5) * CELL, y: (Math.floor(i / field.cols) + 0.5) * CELL };
-      cands.push({ p, d: Math.abs(dist(p, goal) - keepAway) });
+      cands.push({ p, d: score(p) });
     }
     cands.sort((a, b) => a.d - b.d);
-    const here = Math.abs(dist(u.pos, goal) - keepAway);
+    const here = score(u.pos);
     for (const c of cands.slice(0, 8)) {
       if (c.d >= here - 5) break;
       if (planMove(s, u, c.p, field)) return { type: 'move', unitId: u.id, to: c.p };
@@ -188,6 +229,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
   function armyCommand(s: OwState, me: string, u: OwUnit, army: OwUnit[]): OwAction | null {
     const d = unitDef(u);
+    // Convert a wounded enemy (always worth it), then heal if two or more friends need it.
+    const convert = convertTargets(s, u).sort((a, b) => unitDef(b).cost - unitDef(a).cost)[0];
+    if (convert) return { type: 'convert', unitId: u.id, targetId: convert.id };
+    if (healTargets(s, u).length >= 2) return { type: 'heal', unitId: u.id };
     // Attack: prefer kills, then the most damage for the least retaliation.
     const targets = attackableTargets(s, u)
       .map((t) => ({ t, p: previewAttack(s, u, t.id)! }))

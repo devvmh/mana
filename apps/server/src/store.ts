@@ -10,6 +10,7 @@ import {
   type MatchState,
   newMatch,
   type OwEvent,
+  OW_MAPS,
   PLAYABLE_FACTIONS,
   replayMatch,
 } from '@mana/engine';
@@ -107,13 +108,14 @@ export class GameStore {
 
   // ── Games ──
 
-  createGame(creator: Player, faction?: string): { gameId: string; invite: string } {
+  createGame(creator: Player, faction?: string, mapId?: string): { gameId: string; invite: string } {
     const gameId = id(6);
     const seed = id(12);
     const mine = playable(faction) ?? PLAYABLE_FACTIONS[0];
     // The joiner may pick their own faction; until then they default to the other one.
     const theirs = PLAYABLE_FACTIONS.find((f) => f !== mine) ?? mine;
-    const state = newMatch({ seed, factions: { p1: mine, p2: theirs } });
+    const map = OW_MAPS[mapId ?? ''];
+    const state = newMatch({ seed, factions: { p1: mine, p2: theirs }, ...(map ? { map } : {}) });
     const invite = id(6);
     const now = Date.now();
     this.tx(() => {
@@ -155,6 +157,7 @@ export class GameStore {
     if (current && pick && current.version === 0 && current.ow.factions[seat.seat] !== pick) {
       // Nothing has been played yet: rebuild the opening with the joiner's faction.
       rebuilt = newMatch({
+        map: current.ow.map,
         seed: this.game(gameId)!.seed,
         factions: { ...current.ow.factions, [seat.seat]: pick },
       });

@@ -17,6 +17,10 @@ export function describeEvent(e: HellEvent, before: HellState, after: HellState)
       return `<b class="gold">+${e.amount}</b> mana harvested.`;
     case 'attacked':
       return `${unitName(before, e.attackerId)} hit ${before.units[e.targetId] ? unitName(before, e.targetId) : 'it'} for ${e.damage}${e.killed ? ' and destroyed it' : ''}. Heat rises.`;
+    case 'resupplied':
+      return `<b class="good">Supplies arrive: +${e.amount} Food.</b>`;
+    case 'cleansed':
+      return `<b class="good">A Husk is cleansed</b>: the well runs clean again.`;
     case 'offering':
       return `<b class="red">A Warden makes an Offering</b>: +${e.heat} Heat. The demons will come.`;
     case 'larvaHatched':

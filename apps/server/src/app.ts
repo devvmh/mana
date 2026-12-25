@@ -73,7 +73,11 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     const me = auth(req);
     if (!me) return reply.code(401).send({ error: 'unknown player' });
     const body = CreateGameRequest.safeParse(req.body ?? {});
-    const { gameId } = store.createGame(me, body.success ? body.data.faction : undefined);
+    const { gameId } = store.createGame(
+      me,
+      body.success ? body.data.faction : undefined,
+      body.success ? body.data.map : undefined,
+    );
     return store.summary(gameId, me);
   });
   app.post<{ Params: { id: string } }>(`${base}api/games/:id/join`, async (req, reply) => {

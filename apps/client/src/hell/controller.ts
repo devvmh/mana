@@ -1,6 +1,7 @@
 import {
   applyHellCommand,
   attackTargets,
+  cleanseTargets,
   canAct,
   canSpawn,
   type Hex,
@@ -161,6 +162,12 @@ export class HellController {
     }
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
     if (sel) {
+      // Cleansing (Tidecourt): a Husk next to you is cleansed, not fought: no Heat, no combat.
+      const husk = cleanseTargets(s, sel).find((t) => hexKey(t.hex) === hexKey(h));
+      if (husk) {
+        this.dispatch({ type: 'cleanse', unitId: sel.id, huskId: husk.id });
+        return;
+      }
       const target = attackTargets(s, sel).find((t) => hexKey(t.hex) === hexKey(h));
       if (target) {
         this.dispatch({ type: 'attack', unitId: sel.id, targetId: target.id });
@@ -245,7 +252,7 @@ export class HellController {
       reachable: sel
         ? [...reachableForUnit(s, sel).values()].map((p) => p[p.length - 1]!).filter(Boolean)
         : [],
-      attackable: sel ? attackTargets(s, sel).map((t) => t.hex) : [],
+      attackable: sel ? [...attackTargets(s, sel), ...cleanseTargets(s, sel)].map((t) => t.hex) : [],
       spawnable: this.spawnKind ? spawnHexes(s) : this.offering && sel ? offeringHexes(s, sel) : [],
       hover: this.hover,
       preview: this.previewState(sel),
@@ -260,7 +267,8 @@ export class HellController {
     const s = this.state;
     const p = s.players[s.activePlayer];
     if (!p) return;
-    const cap = (s.tuning.food.ration + (p.foodBonus ?? 0)) * s.tuning.food.carryMultiplier;
+    const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
+    const cap = ration > 0 ? ration * s.tuning.food.carryMultiplier : null;
     $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
     $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
     const who = document.getElementById('stat-player');
@@ -268,7 +276,11 @@ export class HellController {
       who.textContent = s.activePlayer === 'p2' ? 'Red' : 'Blue';
       who.dataset.player = s.activePlayer;
     }
-    $('stat-food').textContent = `${p.food} / ${cap}`;
+    const next = (s.tuning.food.resupply ?? []).find((r) => r.turn > s.turn);
+    $('stat-food').textContent =
+      cap !== null
+        ? `${p.food} / ${cap}`
+        : `${p.food}${next ? ` (+${next.amount} on turn ${next.turn})` : ''}`;
     $('stat-units').textContent = `${playerUnits(s, s.activePlayer).length} / ${unitCap(s, s.activePlayer)}`;
     const dBtn = $<HTMLButtonElement>('btn-delver');
     const wBtn = $<HTMLButtonElement>('btn-warden');
