@@ -25,10 +25,11 @@ export function playMatch(opts: {
   bots: [MatchBot, MatchBot];
   maxRounds?: number;
   checkpoint?: number;
+  factions?: Record<string, string>;
 }): MatchGameResult {
   const maxRounds = opts.maxRounds ?? 60;
   const checkpoint = opts.checkpoint ?? 10;
-  const s = newMatch({ seed: opts.seed });
+  const s = newMatch({ seed: opts.seed, ...(opts.factions ? { factions: opts.factions } : {}) });
   const seats = s.ow.playerOrder;
   const rngs = seats.map((p) => seedRng(`${opts.seed}:${p}`));
   let commands = 0;

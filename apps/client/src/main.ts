@@ -16,6 +16,7 @@ import { type DispatchResult, HellController, randomSeed } from './hell/controll
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
+import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
 import { toast } from './ui.ts';
 import { MatchController, type MatchParts } from './match/controller.ts';
@@ -55,7 +56,7 @@ declare global {
 }
 
 const MODE_TAGS: Record<Mode, string> = {
-  menu: 'M4',
+  menu: 'M5',
   hell: 'Hell sandbox',
   skirmish: 'Skirmish',
   match: 'Match',
@@ -165,20 +166,24 @@ async function start(hook: ManaTestHook): Promise<void> {
     if (mode === 'online') {
       const gameId = url.searchParams.get('game') ?? '';
       const invite = url.searchParams.get('invite');
-      // First visit via an invite: ask for a name (cancel = a guest name).
-      const asked =
-        !loadIdentity() && invite ? window.prompt('Your name for this match?')?.trim() : undefined;
-      const id = await ensureIdentity(asked || undefined);
-      if (invite) {
+      let id = loadIdentity();
+      let first = await fetchGame(id, gameId).catch(() => null);
+      if (!first) throw new Error('No such game.');
+      if (invite && !first.game.yourSeat && first.game.status === 'waiting') {
+        const choice = await askToJoin(first.game, id?.name ?? '');
+        id = await ensureIdentity(choice.name || undefined);
         try {
-          await joinGame(id, gameId, invite);
+          await joinGame(id, gameId, invite, choice.faction);
         } catch (err) {
           toast(`Couldn't join: ${err instanceof Error ? err.message : String(err)}. Watching instead.`);
         }
+      }
+      if (invite) {
         url.searchParams.delete('invite');
         history.replaceState(null, '', url);
       }
-      const first = await fetchGame(id, gameId);
+      id ??= await ensureIdentity();
+      first = await fetchGame(id, gameId);
       const remote = {
         seat: first.game.yourSeat,
         game: first.game,
@@ -229,7 +234,11 @@ async function start(hook: ManaTestHook): Promise<void> {
         status: remote.game.status,
       });
     } else {
-      match = new MatchController(seed ?? randomSeed(), parts);
+      const f1 = url.searchParams.get('f1');
+      const f2 = url.searchParams.get('f2');
+      match = new MatchController(seed ?? randomSeed(), parts, {
+        ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
+      });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {
       const l = owRenderer.root.toLocal(new Point(p.x, p.y));

@@ -12,15 +12,27 @@ import {
   spawnHexes,
   wellAt,
   huskAt,
+  offeringHexes,
+  unitMove,
 } from './query.ts';
 import { type DeepPartial, type HellTuning, resolveTuning } from './tuning.ts';
-import type { ApplyResult, HellCommand, HellEvent, HellPlayer, HellState } from './types.ts';
+import {
+  type ApplyResult,
+  type HellCommand,
+  type HellEvent,
+  type HellPlayer,
+  type HellState,
+  type HellTraits,
+  NO_TRAITS,
+} from './types.ts';
 
 export type NewHellGameOptions = {
   seed: string;
   players?: string[];
   maxTurns?: number;
   tuning?: DeepPartial<HellTuning>;
+  /** Faction twists per player. */
+  traits?: Record<string, Partial<HellTraits>>;
 };
 
 const emptyStats = (): HellPlayer['stats'] => ({
@@ -58,7 +70,14 @@ export function newHellGame(opts: NewHellGameOptions): HellState {
     players: Object.fromEntries(
       playerOrder.map((id) => [
         id,
-        { id, food: tuning.food.ration, mana: 0, foodBonus: 0, stats: emptyStats() },
+        {
+          id,
+          food: tuning.food.ration,
+          mana: 0,
+          foodBonus: 0,
+          traits: { ...NO_TRAITS, ...opts.traits?.[id] },
+          stats: emptyStats(),
+        },
       ]),
     ),
     units: {},
@@ -132,7 +151,7 @@ function startTurn(s: HellState, events: HellEvent[]) {
   p.food = Math.min(ration * s.tuning.food.carryMultiplier, p.food + ration);
   for (const u of Object.values(s.units)) {
     if (u.owner !== pid) continue;
-    u.movesLeft = s.tuning.units[u.kind].move;
+    u.movesLeft = unitMove(s, u);
     u.hasAttacked = false;
   }
 }
@@ -200,7 +219,7 @@ export function applyHellCommand(
         kind: cmd.kind,
         hex: cmd.hex,
         hp: stats.hp,
-        movesLeft: stats.move,
+        movesLeft: unitMove(s, { owner: pid, kind: cmd.kind }),
         hasAttacked: false,
         spawnedTurn: s.turn,
         bloodiedUntil: 0,
@@ -246,6 +265,16 @@ export function applyHellCommand(
         }
       }
       events.push({ t: 'attacked', attackerId: u.id, targetId: target.id, damage, killed });
+      break;
+    }
+    case 'offering': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== pid) return fail('not your unit');
+      if (!offeringHexes(s, u).some((h) => hexEquals(h, cmd.hex))) return fail('no Offering there');
+      delete s.units[u.id];
+      const k = hexKey(cmd.hex);
+      s.heat[k] = (s.heat[k] ?? 0) + s.tuning.offering.heat;
+      events.push({ t: 'offering', unitId: u.id, hex: cmd.hex, heat: s.tuning.offering.heat });
       break;
     }
     case 'endTurn':

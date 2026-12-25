@@ -5,6 +5,7 @@ import fastifyWebsocket from '@fastify/websocket';
 import { ENGINE_VERSION, type MatchCommand, viewForMatch } from '@mana/engine';
 import {
   ClientMessage,
+  CreateGameRequest,
   CreatePlayerRequest,
   type GameSummary,
   type HealthResponse,
@@ -71,7 +72,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   app.post(`${base}api/games`, async (req, reply) => {
     const me = auth(req);
     if (!me) return reply.code(401).send({ error: 'unknown player' });
-    const { gameId } = store.createGame(me);
+    const body = CreateGameRequest.safeParse(req.body ?? {});
+    const { gameId } = store.createGame(me, body.success ? body.data.faction : undefined);
     return store.summary(gameId, me);
   });
   app.post<{ Params: { id: string } }>(`${base}api/games/:id/join`, async (req, reply) => {
@@ -79,7 +81,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!me) return reply.code(401).send({ error: 'unknown player' });
     const body = JoinRequest.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'missing invite' });
-    const r = store.join(req.params.id, body.data.invite, me);
+    const r = store.join(req.params.id, body.data.invite, me, body.data.faction);
     if (!r.ok) return reply.code(409).send({ error: r.error });
     const summary = store.summary(req.params.id, me)!;
     broadcastView(req.params.id);

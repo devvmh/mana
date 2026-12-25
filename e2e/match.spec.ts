@@ -72,3 +72,32 @@ test('peek at the other world without acting in it', async ({ page }) => {
   await page.locator('#peek').click();
   expect(await page.evaluate(() => window.__mana!.view())).toBe('overworld');
 });
+
+test('pick factions from the menu: Concord vs Cinder', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#f1').selectOption('concord');
+  await page.locator('#f2').selectOption('cinder');
+  await page.locator('#match-start').click();
+  await page.waitForURL(/f1=concord&f2=cinder/);
+  await page.evaluate(() => window.__mana!.ready);
+  const s = await page.evaluate(
+    () =>
+      window.__mana!.state() as {
+        ow: {
+          factions: Record<string, string>;
+          units: Record<string, { defId: string; owner: string; pos: { x: number; y: number } }>;
+        };
+      },
+  );
+  expect(s.ow.factions).toEqual({ p1: 'concord', p2: 'cinder' });
+  await expect(page.locator('#phase-player')).toContainText('Skyhold Concord');
+  // The Concord builder offers Concord buildings only.
+  const mason = Object.values(s.ow.units).find((u) => u.defId === 'sky-builder')!;
+  const at = await page.evaluate((v) => window.__mana!.worldToScreen(v), mason.pos);
+  await page.mouse.click(at.x, at.y);
+  await expect(page.locator('[data-build="sky-aerie"]')).toBeVisible();
+  await expect(page.locator('[data-build="cin-forge"]')).toHaveCount(0);
+  // Cinder gets the Offering in Hell; Concord doesn't.
+  await page.locator('#peek').click();
+  await expect(page.locator('#btn-offering')).toBeHidden();
+});

@@ -28,6 +28,8 @@ export const DEFAULT_HELL_TUNING = {
   husk: { hp: 3 },
   sin: { threshold: 12, drainPerTurn: 1 },
   gate: { seal: 3, overrunBurst: 25, reopenTurns: 2 },
+  /** Cinder's Offering: a Warden burns itself to put this much Heat on a hex within range. */
+  offering: { heat: 5, range: 3 },
   wanderer: { baseOdds: 0.05, oddsStep: 0.01 },
 };
 

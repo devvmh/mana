@@ -3,6 +3,7 @@ import type { DeepPartial, HellTuning } from '../hell/tuning.ts';
 import type { HellCommand, HellEvent, HellState } from '../hell/types.ts';
 import { applyOwCommand, cloneOwState, economyOf, newMatchOverworld } from '../overworld/game.ts';
 import type { OwCommand, OwEvent, OwMap, OwState } from '../overworld/types.ts';
+import { factionOf } from '../factions/index.ts';
 
 /**
  * A full match (docs/game-design.md §5): each player's turn is income → Overworld → Hell,
@@ -40,6 +41,8 @@ export type NewMatchOptions = {
   players?: string[];
   map?: OwMap;
   hellTuning?: DeepPartial<HellTuning>;
+  /** Faction per player (default: the generic mirror roster). */
+  factions?: Record<string, string>;
 };
 
 /** Match defaults for Hell: one demon phase after each player's turn, and no turn limit. */
@@ -48,12 +51,18 @@ export const MATCH_MAX_TURNS = 10_000;
 
 export function newMatch(opts: NewMatchOptions): MatchState {
   const players = opts.players ?? ['p1', 'p2'];
-  const ow = newMatchOverworld({ seed: opts.seed, players, ...(opts.map ? { map: opts.map } : {}) });
+  const ow = newMatchOverworld({
+    seed: opts.seed,
+    players,
+    ...(opts.map ? { map: opts.map } : {}),
+    ...(opts.factions ? { factions: opts.factions } : {}),
+  });
   const hell = newHellGame({
     seed: `${opts.seed}/hell`,
     players,
     maxTurns: MATCH_MAX_TURNS,
     tuning: { ...MATCH_HELL_TUNING, ...opts.hellTuning },
+    traits: Object.fromEntries(players.map((p) => [p, factionOf(ow.factions[p]).hell])),
   });
   return {
     version: 0,

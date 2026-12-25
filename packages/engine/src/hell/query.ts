@@ -34,7 +34,22 @@ export const isGateOpen = (g: Gate): boolean => g.reopenTurn === null;
 
 /** How strongly a unit draws demons: itself, plus Bloodied, plus the Heat it stands in. */
 export function unitAttraction(s: HellState, u: HellUnit): number {
-  return 1 + (isBloodied(s, u) ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
+  const bloodied = isBloodied(s, u);
+  const base = 1 + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
+  // Hellsworn: demons barely notice Cinder units unless they're Bloodied.
+  return s.players[u.owner]?.traits?.hellsworn && !bloodied ? Math.floor(base / 2) : base;
+}
+
+/** A unit's move per turn, after faction traits (Light-footed Delvers). */
+export function unitMove(s: HellState, u: Pick<HellUnit, 'owner' | 'kind'>): number {
+  const override = u.kind === 'delver' ? s.players[u.owner]?.traits?.delverMove : null;
+  return override ?? s.tuning.units[u.kind].move;
+}
+
+/** Hexes a Warden may target with an Offering. */
+export function offeringHexes(s: HellState, u: HellUnit): Hex[] {
+  if (u.kind !== 'warden' || !canAct(s, u) || !s.players[u.owner]?.traits?.offering) return [];
+  return hexesInRange(u.hex, s.tuning.offering.range).filter((h) => inMap(s, h));
 }
 
 /** Attraction of a hex = Heat + (unit there ? 1 + Bloodied : 0). docs/game-design.md §6.2 */

@@ -60,6 +60,18 @@ export type HellPlayerStats = {
   unitsKilled: number;
 };
 
+/** Faction twists in Hell (docs/game-design.md §8). */
+export type HellTraits = {
+  /** Light-footed (Concord): Delver move override. */
+  delverMove: number | null;
+  /** Hellsworn (Cinder): half attraction, rounded down, while not Bloodied. */
+  hellsworn: boolean;
+  /** Offering (Cinder): Wardens can sacrifice themselves to put Heat on a hex. */
+  offering: boolean;
+};
+
+export const NO_TRAITS: HellTraits = { delverMove: null, hellsworn: false, offering: false };
+
 export type HellPlayer = {
   id: PlayerId;
   food: number;
@@ -67,6 +79,7 @@ export type HellPlayer = {
   mana: number;
   /** Extra Food per turn from Overworld investment (Granaries). */
   foodBonus: number;
+  traits: HellTraits;
   stats: HellPlayerStats;
 };
 
@@ -108,12 +121,14 @@ export type HellCommand =
   | { type: 'spawn'; kind: UnitKind; hex: Hex }
   | { type: 'move'; unitId: string; to: Hex }
   | { type: 'attack'; unitId: string; targetId: string }
+  | { type: 'offering'; unitId: string; hex: Hex }
   | { type: 'endTurn' };
 
 export type HellEvent =
   | { t: 'spawned'; unitId: string; kind: UnitKind; hex: Hex }
   | { t: 'moved'; unitId: string; path: Hex[] }
   | { t: 'attacked'; attackerId: string; targetId: string; damage: number; killed: boolean }
+  | { t: 'offering'; unitId: string; hex: Hex; heat: number }
   | { t: 'harvested'; unitId: string; hex: Hex; amount: number }
   | { t: 'larvaHatched'; larvaId: string; hex: Hex }
   | { t: 'demonPhase'; index: number }

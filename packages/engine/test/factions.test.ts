@@ -1,0 +1,189 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyHellCommand,
+  applyOwCommand,
+  CINDER,
+  CONCORD,
+  FACTIONS,
+  type HellUnit,
+  hexKey,
+  loadFaction,
+  newMatch,
+  type OwState,
+  type OwUnit,
+  planBuild,
+  spawnHexes,
+  unitAttraction,
+  UNIT_DEFS,
+} from '../src/index.ts';
+
+const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
+  const d = UNIT_DEFS[defId]!;
+  const id = `t${s.nextId++}`;
+  s.units[id] = {
+    id,
+    owner,
+    defId,
+    pos: { x, y },
+    hp: d.hp,
+    movesLeft: d.move,
+    hasAttacked: false,
+    movedThisTurn: false,
+    fortified: false,
+    ...extra,
+  };
+  return s.units[id]!;
+};
+
+const match = () => newMatch({ seed: 'fx', factions: { p1: 'concord', p2: 'cinder' } });
+
+describe('faction data', () => {
+  it('loads the built-in factions through the same validator a mod would use', () => {
+    expect(FACTIONS.concord!.name).toBe('Skyhold Concord');
+    expect(FACTIONS.cinder!.hell.hellsworn).toBe(true);
+    expect(Object.keys(FACTIONS.concord!.units)).toContain('sky-griffon');
+  });
+
+  it('rejects broken faction data with every problem listed', () => {
+    const bad = JSON.parse(JSON.stringify(CONCORD)) as typeof CONCORD;
+    bad.buildings[0] = { ...bad.buildings[0]!, trains: ['nope'] };
+    bad.units = bad.units.map((u) => ({ ...u, sovereign: true }));
+    expect(() => loadFaction(bad)).toThrow(/trains unknown unit nope.*|exactly one sovereign/);
+    expect(() => loadFaction({ ...CINDER, schema: 2 })).toThrow();
+  });
+});
+
+describe('asymmetric matches', () => {
+  it('each side starts with its own hall and army', () => {
+    const s = match();
+    const defs = (p: string) =>
+      Object.values(s.ow.units)
+        .filter((u) => u.owner === p)
+        .map((u) => u.defId);
+    expect(defs('p1')).toContain('sky-sovereign');
+    expect(defs('p2')).toContain('cin-sovereign');
+    expect(
+      Object.values(s.ow.buildings)
+        .map((b) => b.defId)
+        .sort(),
+    ).toEqual(['cin-hall', 'sky-hall']);
+    expect(s.ow.factions).toEqual({ p1: 'concord', p2: 'cinder' });
+  });
+
+  it("can't build the other faction's buildings", () => {
+    const s = match();
+    const b = Object.values(s.ow.units).find((u) => u.defId === 'sky-builder')!;
+    const site = { x: b.pos.x + 20, y: b.pos.y - 70 };
+    expect(planBuild(s.ow, b.id, 'sky-barracks', site).ok).toBe(true);
+    expect(planBuild(s.ow, b.id, 'cin-forge', site)).toMatchObject({ ok: false });
+  });
+
+  it('Light-footed: Concord delvers move 2 in Hell', () => {
+    let s = match().hell;
+    const hex = spawnHexes(s)[0]!;
+    const r = applyHellCommand(s, { type: 'spawn', kind: 'delver', hex });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    expect(Object.values(s.units)[0]!.movesLeft).toBe(2);
+  });
+
+  it('Hellsworn: Cinder units draw half attraction unless Bloodied', () => {
+    const s = match().hell;
+    const mk = (owner: string, id: string): HellUnit => ({
+      id,
+      owner,
+      kind: 'delver',
+      hex: { q: 0, r: 5 },
+      hp: 2,
+      movesLeft: 1,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    });
+    s.heat[hexKey({ q: 0, r: 5 })] = 3;
+    expect(unitAttraction(s, mk('p1', 'a'))).toBe(4);
+    expect(unitAttraction(s, mk('p2', 'b'))).toBe(2);
+    expect(unitAttraction(s, { ...mk('p2', 'c'), bloodiedUntil: 99 })).toBe(6);
+  });
+
+  it('Offering: a Cinder warden burns itself to put Heat on a hex within 3', () => {
+    const s = match().hell;
+    s.activePlayer = 'p2';
+    s.units.w = {
+      id: 'w',
+      owner: 'p2',
+      kind: 'warden',
+      hex: { q: 3, r: 0 },
+      hp: 4,
+      movesLeft: 2,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    };
+    expect(applyHellCommand(s, { type: 'offering', unitId: 'w', hex: { q: -3, r: 0 } }).ok).toBe(false);
+    const r = applyHellCommand(s, { type: 'offering', unitId: 'w', hex: { q: 1, r: 1 } });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units.w).toBeUndefined();
+    expect(r.state.heat[hexKey({ q: 1, r: 1 })]).toBe(5);
+    // Concord has no Offering.
+    s.activePlayer = 'p1';
+    s.units.w2 = { ...s.units.w, id: 'w2', owner: 'p1' };
+    expect(applyHellCommand(s, { type: 'offering', unitId: 'w2', hex: { q: 1, r: 1 } }).ok).toBe(false);
+  });
+});
+
+describe('new keywords', () => {
+  const blank = () => {
+    const s = match().ow;
+    s.units = {};
+    s.buildings = {};
+    return s;
+  };
+
+  it('Ambush: imps take no retaliation', () => {
+    const s = blank();
+    s.activePlayer = 'p2';
+    const imp = put(s, 'cin-imp', 'p2', 400, 400);
+    const bow = put(s, 'sky-longbow', 'p1', 425, 400);
+    const r = applyOwCommand(s, { type: 'attack', unitId: imp.id, targetId: bow.id });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[imp.id]!.hp).toBe(UNIT_DEFS['cin-imp']!.hp);
+  });
+
+  it('Persist: a kill earns another attack', () => {
+    const s = blank();
+    s.activePlayer = 'p2';
+    const thrall = put(s, 'cin-thrall', 'p2', 400, 400);
+    const a = put(s, 'sky-longbow', 'p1', 425, 400, { hp: 1 });
+    const b = put(s, 'sky-longbow', 'p1', 400, 425);
+    let r = applyOwCommand(s, { type: 'attack', unitId: thrall.id, targetId: a.id });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[thrall.id]!.hasAttacked).toBe(false);
+    r = applyOwCommand(r.state, { type: 'attack', unitId: thrall.id, targetId: b.id });
+    expect(r.ok).toBe(true);
+  });
+
+  it('Burn: fire hurts enemy ground units that end their turn inside, then dies out', () => {
+    let s = blank();
+    s.activePlayer = 'p2';
+    const pyro = put(s, 'cin-pyromancer', 'p2', 400, 400);
+    const spear = put(s, 'sky-spearman', 'p1', 600, 400);
+    let r = applyOwCommand(s, { type: 'attack', unitId: pyro.id, targetId: spear.id });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    const griffon = put(s, 'sky-griffon', 'p1', 610, 430); // flies in over the fire afterwards
+    expect(s.burns).toHaveLength(1);
+    const hp = s.units[spear.id]!.hp;
+    r = applyOwCommand(s, { type: 'endTurn' }); // p2 → p1
+    if (!r.ok) throw new Error(r.error);
+    r = applyOwCommand(r.state, { type: 'endTurn' }); // p1 ends inside the fire
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[spear.id]!.hp).toBe(hp - 2);
+    expect(r.state.units[griffon.id]!.hp).toBe(13); // fliers are above it
+    // Cinder's next two turn starts burn it down.
+    expect(r.state.burns).toHaveLength(1);
+    r = applyOwCommand(r.state, { type: 'endTurn' });
+    r = r.ok ? applyOwCommand(r.state, { type: 'endTurn' }) : r;
+    expect(r.ok && r.state.burns).toHaveLength(0);
+  });
+});

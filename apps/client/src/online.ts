@@ -68,16 +68,23 @@ async function rename(id: Identity, name: string): Promise<Identity> {
   return next;
 }
 
-export async function createGame(id: Identity): Promise<GameSummary> {
-  return GameSummarySchema.parse(await api('games', { method: 'POST', token: id.token }));
+export async function createGame(id: Identity, faction?: string): Promise<GameSummary> {
+  return GameSummarySchema.parse(
+    await api('games', { method: 'POST', token: id.token, body: JSON.stringify({ faction }) }),
+  );
 }
 
-export async function joinGame(id: Identity, gameId: string, invite: string): Promise<GameSummary> {
+export async function joinGame(
+  id: Identity,
+  gameId: string,
+  invite: string,
+  faction?: string,
+): Promise<GameSummary> {
   return GameSummarySchema.parse(
     await api(`games/${encodeURIComponent(gameId)}/join`, {
       method: 'POST',
       token: id.token,
-      body: JSON.stringify({ invite }),
+      body: JSON.stringify({ invite, faction }),
     }),
   );
 }

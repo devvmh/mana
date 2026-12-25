@@ -10,6 +10,7 @@ import {
   type MatchState,
   newMatch,
   type OwEvent,
+  PLAYABLE_FACTIONS,
   replayMatch,
 } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
@@ -35,6 +36,9 @@ CREATE TABLE IF NOT EXISTS snapshots (
   game_id TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (game_id, version)
 );
 `;
+
+const playable = (f: string | undefined): string | undefined =>
+  (PLAYABLE_FACTIONS as readonly string[]).includes(f ?? '') ? f : undefined;
 
 const id = (bytes = 9) => randomBytes(bytes).toString('base64url');
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
@@ -103,10 +107,13 @@ export class GameStore {
 
   // ── Games ──
 
-  createGame(creator: Player): { gameId: string; invite: string } {
+  createGame(creator: Player, faction?: string): { gameId: string; invite: string } {
     const gameId = id(6);
     const seed = id(12);
-    const state = newMatch({ seed });
+    const mine = playable(faction) ?? PLAYABLE_FACTIONS[0];
+    // The joiner may pick their own faction; until then they default to the other one.
+    const theirs = PLAYABLE_FACTIONS.find((f) => f !== mine) ?? mine;
+    const state = newMatch({ seed, factions: { p1: mine, p2: theirs } });
     const invite = id(6);
     const now = Date.now();
     this.tx(() => {
@@ -133,6 +140,7 @@ export class GameStore {
     gameId: string,
     invite: string,
     player: Player,
+    faction?: string,
   ): { ok: true; seat: string } | { ok: false; error: string } {
     const seats = this.seats(gameId);
     if (seats.length === 0) return { ok: false, error: 'no such game' };
@@ -141,16 +149,32 @@ export class GameStore {
     const seat = seats.find((s) => s.invite_code === invite);
     if (!seat) return { ok: false, error: 'invalid invite' };
     if (seat.player_id) return { ok: false, error: 'that seat is taken' };
+    const current = this.load(gameId);
+    const pick = playable(faction);
+    let rebuilt: MatchState | null = null;
+    if (current && pick && current.version === 0 && current.ow.factions[seat.seat] !== pick) {
+      // Nothing has been played yet: rebuild the opening with the joiner's faction.
+      rebuilt = newMatch({
+        seed: this.game(gameId)!.seed,
+        factions: { ...current.ow.factions, [seat.seat]: pick },
+      });
+    }
     this.tx(() => {
       this.db
         .prepare('UPDATE seats SET player_id = ? WHERE game_id = ? AND seat = ?')
         .run(player.id, gameId, seat.seat);
+      if (rebuilt) {
+        this.db
+          .prepare('INSERT OR REPLACE INTO snapshots (game_id, version, state) VALUES (?, 0, ?)')
+          .run(gameId, JSON.stringify(rebuilt));
+      }
       if (seats.every((s) => s.player_id || s.seat === seat.seat)) {
         this.db
           .prepare("UPDATE games SET status = 'playing', updated_at = ? WHERE id = ?")
           .run(Date.now(), gameId);
       }
     });
+    if (rebuilt) this.live.set(gameId, rebuilt);
     return { ok: true, seat: seat.seat };
   }
 
@@ -262,6 +286,7 @@ export class GameStore {
       seats: seats.map((s) => ({ seat: s.seat, name: s.name })),
       yourSeat,
       yourTurn: g.status === 'playing' && yourSeat !== null && activePlayer(state) === yourSeat,
+      factions: { ...state.ow.factions },
       turn: state.ow.turn,
       winner: state.winner,
       // Only seated players get the invite link to pass on.

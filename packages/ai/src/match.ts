@@ -5,8 +5,10 @@ import {
   canTrain,
   CELL,
   dist,
-  GENERIC_BUILDINGS,
-  GENERIC_ROSTER,
+  BUILDING_DEFS,
+  DAMAGE_TABLE,
+  factionOf,
+  UNIT_DEFS,
   type MatchCommand,
   type MatchState,
   type OwCommand,
@@ -56,13 +58,23 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   let doneKey = '';
   let done = new Set<string>();
 
+  /** Roles of the buildings a player owns, so the plan works for every faction. */
   const ownedDefs = (s: OwState, me: string) =>
     Object.values(s.buildings)
       .filter((b) => b.owner === me)
-      .map((b) => b.defId);
+      .map((b) => buildingDef(b).role as string);
 
-  /** Which building a builder should go for next, if any. */
+  /** This faction's building for a role. */
+  const forRole = (s: OwState, me: string, role: string): string | null =>
+    Object.values(factionOf(s.factions?.[me]).buildings).find((b) => b.role === role)?.id ?? null;
+
+  /** Which building (def id) a builder should go for next, if any. */
   function nextBuild(s: OwState, me: string): string | null {
+    const role = nextRole(s, me);
+    return role ? forRole(s, me, role) : null;
+  }
+
+  function nextRole(s: OwState, me: string): string | null {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
     for (const id of OW_ORDER) {
@@ -100,7 +112,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   function builderCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
     const want = nextBuild(s, me);
     if (!want) return null;
-    const d = GENERIC_BUILDINGS[want]!;
+    const d = BUILDING_DEFS[want]!;
     if ((s.mana[me] ?? 0) < d.cost) return null;
     let goal: Vec | null;
     if (d.upgradeOf) {
@@ -113,7 +125,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const free = s.map.rifts.filter((r) => taken.every((t) => dist(t, r) > 1));
       goal = free.sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0] ?? null;
     } else {
-      const hall = Object.values(s.buildings).find((b) => b.owner === me && b.defId === 'hall');
+      const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
       const base = hall?.pos ?? u.pos;
       // Try a ring of sites around the hall, nearest the builder first.
       const sites: Vec[] = [];
@@ -136,18 +148,38 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
   function trainCommand(s: OwState, me: string): OwAction | null {
     const units = Object.values(s.units).filter((u) => u.owner === me);
+    // Counter-buy: weigh each option by how well it hurts the enemy's current army, per mana.
+    const enemies = Object.values(s.units).filter((u) => u.owner !== me);
+    const armorMix = enemies.reduce<Record<string, number>>((m, u) => {
+      const a = unitDef(u).armor;
+      m[a] = (m[a] ?? 0) + 1;
+      return m;
+    }, {});
+    const total = Math.max(1, enemies.length);
+    const value = (id: string) => {
+      const d = UNIT_DEFS[id];
+      if (!d) return -Infinity;
+      if (d.builder) return 1000;
+      const vsArmy = Object.entries(armorMix).reduce(
+        (t, [armor, n]) =>
+          t + (DAMAGE_TABLE[d.attackType][armor as keyof (typeof DAMAGE_TABLE)['melee']] * n) / total,
+        0,
+      );
+      // Prefer strong units (cost) that can actually hurt what the enemy fields.
+      return d.cost * (0.25 + vsArmy);
+    };
     const builders = units.filter((u) => unitDef(u).builder).length;
     // Save for the next building when an idle builder is waiting on it.
     const want = nextBuild(s, me);
-    const reserve = want && builders > 0 ? (GENERIC_BUILDINGS[want]?.cost ?? 0) : 0;
+    const reserve = want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0;
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
-        .trains.filter((id) => (id === 'builder' ? builders === 0 : true))
-        .sort((a, c) => (GENERIC_ROSTER[c]?.cost ?? 0) - (GENERIC_ROSTER[a]?.cost ?? 0));
+        .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
+        .sort((a, c) => value(c) - value(a));
       for (const id of options) {
-        const cost = GENERIC_ROSTER[id]?.cost ?? 0;
-        if (id !== 'builder' && (s.mana[me] ?? 0) - cost < reserve) continue;
+        const cost = UNIT_DEFS[id]?.cost ?? 0;
+        if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < reserve) continue;
         if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
       }
     }

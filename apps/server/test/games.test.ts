@@ -79,6 +79,19 @@ describe('GameStore', () => {
     reopened.close();
   });
 
+  it('players pick factions: the creator at creation, the joiner when joining', () => {
+    const store = new GameStore(':memory:');
+    const a = store.createPlayer('Ana');
+    const b = store.createPlayer('Bo');
+    const { gameId, invite } = store.createGame(a, 'cinder');
+    expect(store.summary(gameId, a)!.factions).toEqual({ p1: 'cinder', p2: 'concord' });
+    store.join(gameId, invite, b, 'cinder');
+    expect(store.summary(gameId, b)!.factions).toEqual({ p1: 'cinder', p2: 'cinder' });
+    const units = Object.values(store.load(gameId)!.ow.units).filter((u) => u.owner === 'p2');
+    expect(units.some((u) => u.defId === 'cin-sovereign')).toBe(true);
+    expect(store.load(gameId)!.hell.players.p2!.traits.hellsworn).toBe(true);
+  });
+
   it('only reveals the seed and log once the game is over', () => {
     const store = new GameStore(':memory:');
     const { gameId } = twoPlayers(store);

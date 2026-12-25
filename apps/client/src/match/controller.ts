@@ -5,6 +5,7 @@ import {
   type MatchCommand,
   type MatchPhase,
   type MatchState,
+  FACTIONS,
   newMatch,
   type HellEvent,
   type OwEvent,
@@ -56,10 +57,14 @@ export class MatchController {
   /** Online: an end of turn is in flight. */
   private pending = false;
 
-  constructor(seed: string, parts: MatchParts, opts: { initial?: MatchState; remote?: MatchRemote } = {}) {
+  constructor(
+    seed: string,
+    parts: MatchParts,
+    opts: { initial?: MatchState; remote?: MatchRemote; factions?: Record<string, string> } = {},
+  ) {
     this.parts = parts;
     this.remote = opts.remote ?? null;
-    this.state = opts.initial ?? newMatch({ seed });
+    this.state = opts.initial ?? newMatch({ seed, ...(opts.factions ? { factions: opts.factions } : {}) });
     this.lastPlayer = activePlayer(this.state);
     this.ow = new OwController(seed, parts.owRenderer, {
       state: this.state.ow,
@@ -223,7 +228,8 @@ export class MatchController {
     const s = this.state;
     const p = activePlayer(s);
     const name = $('phase-player');
-    name.textContent = this.nameOf(p);
+    const faction = s.ow.factions?.[p];
+    name.textContent = `${this.nameOf(p)}${faction && faction !== 'generic' ? ` · ${FACTIONS[faction]?.name ?? faction}` : ''}`;
     name.dataset.player = p;
     const status = $('phase-status');
     if (!this.remote) status.textContent = '';

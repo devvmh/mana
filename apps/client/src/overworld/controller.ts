@@ -5,8 +5,8 @@ import {
   canTrain,
   type CostField,
   dist,
-  GENERIC_BUILDINGS,
-  GENERIC_ROSTER,
+  BUILDING_DEFS,
+  UNIT_DEFS,
   newSkirmish,
   type OwApplyResult,
   type OwCommand,
@@ -31,6 +31,9 @@ const KEYWORD_TEXT: Record<string, string> = {
   fortify: 'Fortify: takes less damage if it held still last turn',
   stiff: 'Stiff: never strikes back',
   splash: 'Splash: half damage to enemies near the target',
+  persist: 'Persist: attacks again after a kill',
+  ambush: 'Ambush: its attacks never draw retaliation',
+  burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage)',
 };
 
 /** In a match the Overworld is one half of the turn: the match owns state and the end-of-phase step. */
@@ -157,13 +160,17 @@ export class OwController {
       case 'splashed':
         return `Splash hits ${name(e.unitId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}.`;
       case 'buildStarted':
-        return `${who(e.owner)} starts a ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
+        return `${who(e.owner)} starts a ${BUILDING_DEFS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
       case 'buildingFinished':
-        return `${who(e.owner)}'s ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} is finished.`;
+        return `${who(e.owner)}'s ${BUILDING_DEFS[e.defId]?.name ?? e.defId} is finished.`;
       case 'buildingDestroyed':
-        return `<b class="red">${who(e.owner)}'s ${GENERIC_BUILDINGS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
+        return `<b class="red">${who(e.owner)}'s ${BUILDING_DEFS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
       case 'trained':
         return `${name(e.unitId)} trained (−${e.cost} mana).`;
+      case 'burnStarted':
+        return `${who(e.owner)} sets the ground <b class="red">ablaze</b>.`;
+      case 'burned':
+        return `${name(e.unitId)} burns for ${e.damage}${e.killed ? ', <b class="red">and dies</b>' : ''}.`;
       case 'income':
         return `${who(e.player)} gets <b class="gold">+${e.amount}</b> mana from rifts.`;
       case 'turnStarted':
@@ -356,10 +363,10 @@ export class OwController {
       const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
-      }<br><span class="muted">${this.placing ? `Placing ${GENERIC_BUILDINGS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      }<br><span class="muted">${this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
       if (d.builder && this.host) {
-        buttons = Object.values(GENERIC_BUILDINGS)
-          .filter((bd) => bd.buildTurns > 0)
+        buttons = Object.values(BUILDING_DEFS)
+          .filter((bd) => bd.buildTurns > 0 && bd.faction === (s.factions?.[me] ?? 'generic'))
           .map(
             (bd) =>
               `<button type="button" data-build="${bd.id}" aria-pressed="${this.placing === bd.id}" ${mana < bd.cost || sel.hasAttacked ? 'disabled' : ''} title="${bd.blurb}">${bd.name} <span class="cost">${bd.cost}</span></button>`,
@@ -373,7 +380,7 @@ export class OwController {
       }<br><span class="muted">${d.blurb}</span>`;
       buttons = d.trains
         .map((id) => {
-          const u = GENERIC_ROSTER[id]!;
+          const u = UNIT_DEFS[id]!;
           const why = canTrain(s, b.id, id);
           return `<button type="button" data-train="${id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
         })

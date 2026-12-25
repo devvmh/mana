@@ -5,7 +5,7 @@ import {
   type PathResult,
   type Vec,
   buildingDef,
-  GENERIC_BUILDINGS,
+  BUILDING_DEFS,
   type OwBuilding,
   previewAttack,
   targetOf,
@@ -116,10 +116,16 @@ export class OwRenderer {
     }
 
     this.drawFx(s, ui);
+    for (const f of s.burns ?? []) {
+      this.overlay
+        .circle(f.pos.x, f.pos.y, f.r)
+        .fill({ color: 0xff6a1a, alpha: 0.12 + 0.06 * f.turnsLeft })
+        .stroke({ width: 2, color: 0xffa040, alpha: 0.7 });
+    }
     for (const r of s.map.rifts) this.drawRift(r);
     for (const b of Object.values(s.buildings)) this.drawBuilding(s, b, ui);
     if (ui.ghost) {
-      const d = GENERIC_BUILDINGS[ui.ghost.defId];
+      const d = BUILDING_DEFS[ui.ghost.defId];
       if (d) {
         this.overlay
           .circle(ui.ghost.pos.x, ui.ghost.pos.y, d.radius)

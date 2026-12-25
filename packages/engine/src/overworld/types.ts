@@ -19,10 +19,12 @@ export type OwMap = {
 
 export type AttackType = 'melee' | 'ranged' | 'siege' | 'magic' | 'antiair';
 export type ArmorType = 'light' | 'heavy' | 'air' | 'structure';
-export type Keyword = 'dash' | 'escape' | 'fortify' | 'stiff' | 'splash';
+export type Keyword = 'dash' | 'escape' | 'fortify' | 'stiff' | 'splash' | 'persist' | 'ambush' | 'burn';
 
 export type UnitDef = {
   id: string;
+  /** Owning faction id ('generic' for the M2–M4 roster). */
+  faction: string;
   name: string;
   /** One-letter glyph for placeholder art. */
   glyph: string;
@@ -44,8 +46,13 @@ export type UnitDef = {
   blurb: string;
 };
 
+/** What a building is for, so bots and UI can treat factions alike. */
+export type BuildingRole = 'hall' | 'barracks' | 'aerie' | 'granary' | 'riftStone' | 'riftAnchor';
+
 export type BuildingDef = {
   id: string;
+  faction: string;
+  role: BuildingRole;
   name: string;
   glyph: string;
   radius: number;
@@ -67,6 +74,9 @@ export type BuildingDef = {
   anchor: boolean;
   blurb: string;
 };
+
+/** A fire zone: enemy ground units ending their turn inside take damage. */
+export type Burn = { id: string; owner: string; pos: Vec; r: number; damage: number; turnsLeft: number };
 
 export type OwBuilding = {
   id: string;
@@ -104,6 +114,10 @@ export type OwState = {
   activePlayer: string;
   units: Record<string, OwUnit>;
   buildings: Record<string, OwBuilding>;
+  /** Faction per player. */
+  factions: Record<string, string>;
+  /** Ground fire zones (Burn keyword). */
+  burns: Burn[];
   /** Treasury per player. Only matches (with Hell) earn and spend it. */
   mana: Record<string, number>;
   nextId: number;
@@ -133,6 +147,8 @@ export type OwEvent =
   | { t: 'buildingDestroyed'; buildingId: string; defId: string; owner: string }
   | { t: 'trained'; unitId: string; defId: string; buildingId: string; cost: number }
   | { t: 'income'; player: string; amount: number }
+  | { t: 'burnStarted'; burnId: string; pos: Vec; owner: string }
+  | { t: 'burned'; unitId: string; damage: number; killed: boolean }
   | { t: 'turnStarted'; turn: number; player: string }
   | { t: 'gameEnded'; winner: string };
 
