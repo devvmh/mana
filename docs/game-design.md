@@ -58,7 +58,7 @@ What is **not** uncertain: combat math. Overworld damage is deterministic and pr
 
 ## 4. Loops
 
-### Turn structure: demons act after every player turn
+### Turn structure: demons act after every player turn (1v1), once a round (3–4 players)
 
 ```
 Round N:   A's turn → Demon phase → B's turn → Demon phase
@@ -67,7 +67,10 @@ Round N+1: A's turn → Demon phase → B's turn → Demon phase …
 A player's turn = collect income → Overworld phase → Hell phase
 ```
 
-- In 4-player games this becomes `A D B D C D E D`. Demons get one phase per player turn, so the pace stays the same as you look around the table.
+- **3–4 players (M11):** demons go **once a round, after all players**: `A B C D → Demon phase`. Four demon phases a round would be too many, and would make Hell drag.
+  - **Seat fairness:** with one phase a round, the last player sees exactly what the demons will do, while the first has to guess through every other player's turn. The **first seat rotates each round** (`A B C D`, then `B C D A`, …), so everyone takes the blind seat and the informed seat equally. The sim checks whether that's enough, or whether early seats also need a small compensation.
+  - Gate pressure, Heat decay, Husk emission and wanderer odds are tuned per demon phase, so they need retuning for one phase a round.
+  - In 2v2, teammates sit apart (`A1 B1 A2 B2`), so a team's turns aren't back to back before the demons move.
 - **The prediction game this creates:** when you end your Hell phase, you know exactly what the next demon phase will do (apart from hidden tie-breaks). Then your opponent acts and changes the board, and a second demon phase runs before you act again. Your units have to survive _both_: the one you can see, and the one you can only estimate.
 - Income is collected at the **start** of your turn, from each Delver still alive on a (non-corrupted) well. You place harvesters, two demon phases go by, then you get paid.
 - Player B gets a small starting-mana bonus to offset first-move advantage.

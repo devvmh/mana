@@ -103,7 +103,8 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### M11 — Teams and 4 players
 
-- 3–4 player free-for-all and 2v2. `A D B D C D E D` turn order. Shared or separate Hell variants. 4-gate Hell maps.
+- 3–4 player free-for-all and 2v2. **Demons go once a round, after all players** (`A B C D → demons`), with the first seat rotating each round. 1v1 keeps `A D B D`. Shared or separate Hell variants. 4-gate Hell maps.
+- Retune per-phase Hell numbers (Heat decay, gate pressure, wanderer odds) for one demon phase a round. Sim the seat order for fairness.
 - Team victory rules.
 - **Demo:** a 2v2 online match.
 
