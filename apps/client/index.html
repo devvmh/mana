@@ -123,6 +123,14 @@
       <div class="actions">
         <button id="btn-delver" type="button" aria-pressed="false">Delver <small>2 Food</small></button>
         <button id="btn-warden" type="button" aria-pressed="false">Warden <small>3 Food</small></button>
+        <button
+          id="btn-offering"
+          type="button"
+          hidden
+          title="Sacrifice a Warden: +5 Heat on a hex within 3 (O)"
+        >
+          Offering
+        </button>
         <button id="btn-end" type="button" class="primary">End turn</button>
       </div>
       <p id="selection" aria-live="polite"></p>
@@ -139,10 +147,21 @@
           <b>Overworld skirmish</b>
           <span>Hot-seat 1v1 on one device. Kill the enemy Sovereign. (M2)</span>
         </a>
-        <a class="menu-card" href="./?mode=match" id="menu-match">
-          <b>Full match</b>
-          <span>Hot-seat 1v1, both worlds: gather mana in Hell, build and fight in the Overworld. (M3)</span>
-        </a>
+        <section class="menu-online" id="menu-match">
+          <h3>Full match (hot-seat)</h3>
+          <p class="muted">
+            1v1 on one device, both worlds: gather mana in Hell, build and fight in the Overworld.
+          </p>
+          <label class="name-row"
+            >Blue
+            <select id="f1" class="faction-select"></select
+          ></label>
+          <label class="name-row"
+            >Red
+            <select id="f2" class="faction-select"></select
+          ></label>
+          <button id="match-start" type="button" class="primary">Start match</button>
+        </section>
         <section id="online" class="menu-online">
           <h3>Online 1v1</h3>
           <p class="muted">
@@ -151,6 +170,11 @@
           <label class="name-row"
             >Your name <input id="online-name" maxlength="24" autocomplete="nickname"
           /></label>
+          <label class="name-row"
+            >Your faction
+            <select id="online-faction" class="faction-select"></select
+          ></label>
+          <p id="faction-blurb" class="muted small"></p>
           <button id="online-new" type="button" class="primary">New online match</button>
           <ul id="my-games"></ul>
         </section>
@@ -206,6 +230,17 @@
           <button id="ow-again" type="button" class="primary">Play again</button>
           <a href="./" class="button-link">Menu</a>
         </div>
+      </div>
+    </div>
+
+    <div id="join-dialog" class="overlay" hidden>
+      <div class="panel dialog">
+        <h2>Join this match</h2>
+        <p class="muted" id="join-who"></p>
+        <label class="name-row"
+          >Your name <input id="join-name" maxlength="24" autocomplete="nickname"
+        /></label>
+        <div id="join-factions" class="faction-cards"></div>
       </div>
     </div>
 

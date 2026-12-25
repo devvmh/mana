@@ -1,7 +1,14 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { BOTS, MATCH_BOTS } from '@mana/ai';
-import { type DeepPartial, ENGINE_VERSION, type HellTuning, resolveTuning } from '@mana/engine';
+import {
+  type DeepPartial,
+  ENGINE_VERSION,
+  FACTIONS,
+  type HellTuning,
+  PLAYABLE_FACTIONS,
+  resolveTuning,
+} from '@mana/engine';
 import { type HellGameResult, playHellGame, summarize } from './hell-sim.ts';
 import { type MatchGameResult, playMatch, summarizeMatches } from './match-sim.ts';
 
@@ -10,6 +17,8 @@ const { values } = parseArgs({
     mode: { type: 'string', default: 'hell' },
     bots: { type: 'string', default: 'greedy,greedy' },
     rounds: { type: 'string', default: '60' },
+    factions: { type: 'string' },
+    matchups: { type: 'boolean', default: false },
     bot: { type: 'string', default: 'greedy' },
     games: { type: 'string', default: '200' },
     seed: { type: 'string', default: '1' },
@@ -28,6 +37,8 @@ if (values.help) {
 Match mode:
   --bots <a,b>       seat 1 and seat 2 bots: ${Object.keys(MATCH_BOTS).join(' | ')} (default greedy,greedy)
   --rounds <n>       round limit; unfinished matches are draws (default 60)
+  --factions <a,b>   seat 1 and seat 2 factions: ${PLAYABLE_FACTIONS.join(' | ')} | generic (default generic)
+  --matchups         play every faction pairing, both seat orders, and print a win-rate table
   --games, --seed, --out, --json as below (default 40 games)
 
 Hell mode:
@@ -50,10 +61,74 @@ if (values.mode === 'match') {
   }
   const games = values.games === '200' ? 40 : Number(values.games);
   const maxRounds = Number(values.rounds);
+  if (values.matchups) {
+    const rows: Record<string, string>[] = [];
+    const start = performance.now();
+    for (const f1 of PLAYABLE_FACTIONS) {
+      for (const f2 of PLAYABLE_FACTIONS) {
+        const rs: MatchGameResult[] = [];
+        for (let i = 0; i < games; i++) {
+          rs.push(
+            playMatch({
+              seed: `${values.seed}-${f1}-${f2}-${i}`,
+              bots: [makers[0]!(), makers[1]!()],
+              maxRounds,
+              factions: { p1: f1, p2: f2 },
+            }),
+          );
+        }
+        const sum = summarizeMatches(rs);
+        rows.push({
+          'seat 1': f1,
+          'seat 2': f2,
+          'seat 1 wins': `${sum.seat1Wins}`,
+          'seat 2 wins': `${sum.seat2Wins}`,
+          draws: `${sum.draws}`,
+          rounds: `${sum.avgRounds}`,
+          snowball: `${sum.snowballIndex ?? '-'}`,
+        });
+      }
+    }
+    // Faction totals across both seats.
+    const totals = Object.fromEntries(PLAYABLE_FACTIONS.map((f) => [f, { wins: 0, games: 0 }]));
+    for (const r of rows) {
+      const n = Number(r['seat 1 wins']) + Number(r['seat 2 wins']) + Number(r.draws);
+      totals[r['seat 1']!]!.wins += Number(r['seat 1 wins']);
+      totals[r['seat 1']!]!.games += n;
+      totals[r['seat 2']!]!.wins += Number(r['seat 2 wins']);
+      totals[r['seat 2']!]!.games += n;
+    }
+    if (values.json) console.log(JSON.stringify({ rows, totals }, null, 2));
+    else {
+      console.log(
+        `Matchups · ${names.join(' vs ')} bots · ${games} games per pairing · ${Math.round(performance.now() - start)} ms`,
+      );
+      console.table(rows);
+      console.table(
+        Object.fromEntries(
+          Object.entries(totals).map(([f, t]) => [
+            FACTIONS[f]?.name ?? f,
+            { 'win %': Math.round((t.wins / Math.max(1, t.games)) * 100), games: t.games },
+          ]),
+        ),
+      );
+    }
+    process.exit(0);
+  }
+  const factionPair = values.factions?.split(',');
+  const factions =
+    factionPair && factionPair.length === 2 ? { p1: factionPair[0]!, p2: factionPair[1]! } : undefined;
   const results: MatchGameResult[] = [];
   const start = performance.now();
   for (let i = 0; i < games; i++) {
-    results.push(playMatch({ seed: `${values.seed}-${i}`, bots: [makers[0]!(), makers[1]!()], maxRounds }));
+    results.push(
+      playMatch({
+        seed: `${values.seed}-${i}`,
+        bots: [makers[0]!(), makers[1]!()],
+        maxRounds,
+        ...(factions ? { factions } : {}),
+      }),
+    );
   }
   const ms = performance.now() - start;
   if (values.out) writeFileSync(values.out, results.map((r) => JSON.stringify(r)).join('\n') + '\n');

@@ -14,7 +14,11 @@ export const FORTIFY_FACTOR = 1 / 1.5;
 export const SPLASH_RADIUS = 70;
 export const SPLASH_FACTOR = 0.5;
 
-const def = (d: Omit<UnitDef, 'air' | 'sovereign' | 'keywords' | 'builder'> & Partial<UnitDef>): UnitDef => ({
+/** Fill in unit defaults (ground, no keywords, generic faction). Used by faction data too. */
+export const def = (
+  d: Omit<UnitDef, 'air' | 'sovereign' | 'keywords' | 'builder' | 'faction'> & Partial<UnitDef>,
+): UnitDef => ({
+  faction: 'generic',
   air: false,
   sovereign: false,
   builder: false,
@@ -132,10 +136,16 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
 };
 
-const bdef = (
-  d: Omit<BuildingDef, 'trains' | 'foodBonus' | 'manaIncome' | 'onRift' | 'upgradeOf' | 'anchor'> &
+/** Fill in building defaults. Generic buildings use their id as their role. */
+export const bdef = (
+  d: Omit<
+    BuildingDef,
+    'trains' | 'foodBonus' | 'manaIncome' | 'onRift' | 'upgradeOf' | 'anchor' | 'faction' | 'role'
+  > &
     Partial<BuildingDef>,
 ): BuildingDef => ({
+  faction: 'generic',
+  role: d.id as BuildingDef['role'],
   trains: [],
   foodBonus: 0,
   manaIncome: 0,

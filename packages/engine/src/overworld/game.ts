@@ -9,12 +9,10 @@ import {
   type MoveQuery,
   type PathResult,
 } from './nav.ts';
+import { BUILDING_DEFS, factionOf, UNIT_DEFS } from '../factions/index.ts';
 import {
   DAMAGE_TABLE,
   FORTIFY_FACTOR,
-  GENERIC_BUILDINGS,
-  GENERIC_ROSTER,
-  MATCH_START,
   RETALIATION_FACTOR,
   SKIRMISH_ARMY,
   SPLASH_FACTOR,
@@ -35,16 +33,21 @@ import type {
 } from './types.ts';
 
 export const unitDef = (u: Pick<OwUnit, 'defId'>): UnitDef => {
-  const d = GENERIC_ROSTER[u.defId];
+  const d = UNIT_DEFS[u.defId];
   if (!d) throw new Error(`unknown unit def ${u.defId}`);
   return d;
 };
 
 export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
-  const d = GENERIC_BUILDINGS[b.defId];
+  const d = BUILDING_DEFS[b.defId];
   if (!d) throw new Error(`unknown building def ${b.defId}`);
   return d;
 };
+
+/** Burn zones (Pyromancers): radius, damage per turn ended inside, and owner turns they last. */
+export const BURN_RADIUS = 60;
+export const BURN_DAMAGE = 2;
+export const BURN_TURNS = 2;
 
 /** How far from a builder's edge it can lay a foundation's edge. */
 export const BUILD_REACH = 50;
@@ -65,12 +68,14 @@ function baseState(seed: string, map: OwMap, playerOrder: string[]): OwState {
     units: {},
     buildings: {},
     mana: Object.fromEntries(playerOrder.map((p) => [p, 0])),
+    factions: Object.fromEntries(playerOrder.map((p) => [p, 'generic'])),
+    burns: [],
     nextId: 1,
   };
 }
 
 function addUnit(s: OwState, owner: string, defId: string, pos: Vec, fresh = false): OwUnit {
-  const d = GENERIC_ROSTER[defId]!;
+  const d = UNIT_DEFS[defId]!;
   const id = `o${s.nextId++}`;
   const u: OwUnit = {
     id,
@@ -88,7 +93,7 @@ function addUnit(s: OwState, owner: string, defId: string, pos: Vec, fresh = fal
 }
 
 function addBuilding(s: OwState, owner: string, defId: string, pos: Vec, remaining: number): OwBuilding {
-  const d = GENERIC_BUILDINGS[defId]!;
+  const d = BUILDING_DEFS[defId]!;
   const id = `b${s.nextId++}`;
   const b: OwBuilding = { id, owner, defId, pos: roundVec(pos), hp: d.hp, remaining, trainedThisTurn: false };
   s.buildings[id] = b;
@@ -112,17 +117,26 @@ export function newSkirmish(opts: { seed: string; map?: OwMap; players?: string[
 }
 
 /** M3: a Hall, a builder and a small force each, plus starting mana. */
-export function newMatchOverworld(opts: { seed: string; map?: OwMap; players?: string[] }): OwState {
+export function newMatchOverworld(opts: {
+  seed: string;
+  map?: OwMap;
+  players?: string[];
+  /** Faction per player (default: the generic mirror roster). */
+  factions?: Record<string, string>;
+}): OwState {
   const map = opts.map ?? RIVER_CROSSING;
   const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
   s.playerOrder.forEach((owner, seat) => {
     const start = map.starts[seat];
     if (!start) return;
+    const faction = factionOf(opts.factions?.[owner]);
+    s.factions[owner] = faction.id;
     const f = seatFacing(map, start);
     const at = (dx: number, dy: number) => ({ x: start.x + dx * f, y: start.y + dy * f });
-    addBuilding(s, owner, 'hall', at(MATCH_START.hall.dx, MATCH_START.hall.dy), 0);
-    for (const slot of MATCH_START.army) addUnit(s, owner, slot.defId, at(slot.dx, slot.dy));
-    s.mana[owner] = MATCH_START.mana;
+    const hall = faction.start.hall;
+    addBuilding(s, owner, hall.defId, at(hall.dx, hall.dy), 0);
+    for (const slot of faction.start.army) addUnit(s, owner, slot.defId, at(slot.dx, slot.dy));
+    s.mana[owner] = faction.start.mana;
   });
   return s;
 }
@@ -246,7 +260,13 @@ export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPr
   if (bu && !kills) {
     const db = unitDef(bu);
     const aTarget = targetOf(s, a.id)!;
-    if (!db.keywords.includes('stiff') && canHit(db, aTarget.armor) && gap(bu, aTarget) <= db.range + 0.01) {
+    const ambush = unitDef(a).keywords.includes('ambush');
+    if (
+      !ambush &&
+      !db.keywords.includes('stiff') &&
+      canHit(db, aTarget.armor) &&
+      gap(bu, aTarget) <= db.range + 0.01
+    ) {
       ret = damage(bu, aTarget, RETALIATION_FACTOR);
     }
   }
@@ -315,8 +335,10 @@ export type BuildPlan = { ok: true; pos: Vec; upgradeId: string | null } | { ok:
 /** Validate a build order and resolve where it lands (rift snapping, in-place upgrades). */
 export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): BuildPlan {
   const u = s.units[unitId];
-  const d = GENERIC_BUILDINGS[defId];
+  const d = BUILDING_DEFS[defId];
   if (!d || d.buildTurns === 0) return { ok: false, error: 'unknown building' };
+  if (u && d.faction !== (s.factions?.[u.owner] ?? 'generic'))
+    return { ok: false, error: 'not your faction’s building' };
   if (!u || u.owner !== s.activePlayer || s.status !== 'playing')
     return { ok: false, error: 'not your unit' };
   if (!unitDef(u).builder) return { ok: false, error: 'only builders can build' };
@@ -334,7 +356,7 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
     if (!base)
       return {
         ok: false,
-        error: `tap one of your finished ${GENERIC_BUILDINGS[d.upgradeOf]?.name ?? d.upgradeOf}s`,
+        error: `tap one of your finished ${BUILDING_DEFS[d.upgradeOf]?.name ?? d.upgradeOf}s`,
       };
     if (d.anchor && Object.values(s.buildings).some((b) => b.owner === u.owner && buildingDef(b).anchor)) {
       return { ok: false, error: 'you can only have one Rift Anchor' };
@@ -357,7 +379,7 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
 
 /** Where a freshly trained unit appears: the first clear spot on a ring around the building. */
 export function trainSpot(s: OwState, b: OwBuilding, defId: string): Vec | null {
-  const d = GENERIC_ROSTER[defId];
+  const d = UNIT_DEFS[defId];
   if (!d) return null;
   const r = buildingDef(b).radius + d.radius + 6;
   const facing = b.pos.x < s.map.width / 2 ? 0 : Math.PI;
@@ -389,7 +411,7 @@ export function canTrain(s: OwState, buildingId: string, defId: string): string 
   if (b.remaining > 0) return 'still under construction';
   if (!bd.trains.includes(defId)) return `${bd.name} can't train that`;
   if (b.trainedThisTurn) return 'already trained this turn';
-  const cost = GENERIC_ROSTER[defId]?.cost ?? Infinity;
+  const cost = UNIT_DEFS[defId]?.cost ?? Infinity;
   if ((s.mana[b.owner] ?? 0) < cost) return `needs ${cost} mana`;
   if (!trainSpot(s, b, defId)) return 'no room to place the unit';
   return null;
@@ -469,15 +491,30 @@ export function applyOwCommand(
         events.push({ t: 'splashed', unitId: o.id, damage: dmg, killed });
         if (killed) removeTarget(s, o.id, events);
       }
-      if (hpOf(s, b.id) <= 0) removeTarget(s, b.id, events);
+      const killedTarget = hpOf(s, b.id) <= 0;
+      if (killedTarget) removeTarget(s, b.id, events);
       if (a.hp <= 0) removeTarget(s, a.id, events);
+      // Persist: a kill earns another attack.
+      else if (killedTarget && kw.includes('persist')) a.hasAttacked = false;
+      if (kw.includes('burn')) {
+        const burn = {
+          id: `f${s.nextId++}`,
+          owner: a.owner,
+          pos: roundVec(b.pos),
+          r: BURN_RADIUS,
+          damage: BURN_DAMAGE,
+          turnsLeft: BURN_TURNS,
+        };
+        s.burns = [...(s.burns ?? []), burn];
+        events.push({ t: 'burnStarted', burnId: burn.id, pos: burn.pos, owner: a.owner });
+      }
       break;
     }
     case 'build': {
       const plan = planBuild(s, cmd.unitId, cmd.defId, cmd.pos);
       if (!plan.ok) return fail(plan.error);
       const u = s.units[cmd.unitId]!;
-      const d = GENERIC_BUILDINGS[cmd.defId]!;
+      const d = BUILDING_DEFS[cmd.defId]!;
       s.mana[u.owner] = (s.mana[u.owner] ?? 0) - d.cost;
       let b: OwBuilding;
       if (plan.upgradeId) {
@@ -497,7 +534,7 @@ export function applyOwCommand(
       const why = canTrain(s, cmd.buildingId, cmd.defId);
       if (why) return fail(why);
       const b = s.buildings[cmd.buildingId]!;
-      const cost = GENERIC_ROSTER[cmd.defId]!.cost;
+      const cost = UNIT_DEFS[cmd.defId]!.cost;
       const spot = trainSpot(s, b, cmd.defId)!;
       s.mana[b.owner] = (s.mana[b.owner] ?? 0) - cost;
       b.trainedThisTurn = true;
@@ -510,12 +547,29 @@ export function applyOwCommand(
         if (u.owner !== s.activePlayer) continue;
         u.fortified = !u.movedThisTurn;
       }
+      // Burn: ground units ending their turn in enemy fire take damage.
+      for (const u of Object.values(s.units)) {
+        if (u.owner !== s.activePlayer || unitDef(u).air) continue;
+        const fire = (s.burns ?? []).filter(
+          (f) => f.owner !== u.owner && dist(f.pos, u.pos) <= f.r + unitDef(u).radius,
+        );
+        if (fire.length === 0) continue;
+        const dmg = Math.max(...fire.map((f) => f.damage));
+        u.hp -= dmg;
+        events.push({ t: 'burned', unitId: u.id, damage: dmg, killed: u.hp <= 0 });
+        if (u.hp <= 0) removeTarget(s, u.id, events);
+      }
+      if (s.status !== 'playing') break;
       const idx = s.playerOrder.indexOf(s.activePlayer);
       const next = (idx + 1) % s.playerOrder.length;
       s.activePlayer = s.playerOrder[next] ?? s.activePlayer;
       if (next === 0) s.turn++;
       const pid = s.activePlayer;
       events.push({ t: 'turnStarted', turn: s.turn, player: pid });
+      // Your fires burn down at the start of your turn.
+      s.burns = (s.burns ?? [])
+        .map((f) => (f.owner === pid ? { ...f, turnsLeft: f.turnsLeft - 1 } : f))
+        .filter((f) => f.turnsLeft > 0);
       for (const u of Object.values(s.units)) {
         if (u.owner !== pid) continue;
         u.movesLeft = unitDef(u).move;

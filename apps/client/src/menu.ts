@@ -1,3 +1,4 @@
+import { FACTIONS, PLAYABLE_FACTIONS } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { createGame, ensureIdentity, gameLink, listGames, loadIdentity } from './online.ts';
 import { $, toast } from './ui.ts';
@@ -6,7 +7,11 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 
 function describe(g: GameSummary): string {
   const opp = g.seats.find((s) => s.seat !== g.yourSeat)?.name;
-  const vs = opp ? `vs ${esc(opp)}` : '<span class="muted">waiting for an opponent</span>';
+  const theirSeat = g.seats.find((s) => s.seat !== g.yourSeat)?.seat ?? '';
+  const theirFaction = FACTIONS[g.factions[theirSeat] ?? '']?.name;
+  const vs = opp
+    ? `vs ${esc(opp)}${theirFaction ? ` <span class="muted">(${esc(theirFaction)})</span>` : ''}`
+    : '<span class="muted">waiting for an opponent</span>';
   let state: string;
   if (g.status === 'ended') state = g.winner === g.yourSeat ? 'You won' : 'You lost';
   else if (g.status === 'waiting') state = 'Share the invite';
@@ -14,8 +19,49 @@ function describe(g: GameSummary): string {
   return `<li><a href="${gameLink(g.gameId)}">${vs}</a><span>turn ${g.turn} · ${state}</span></li>`;
 }
 
-/** The online part of the menu: your name, a new match button, and your games. */
+const FACTION_KEY = 'mana.faction';
+const remembered = (): string => {
+  try {
+    return localStorage.getItem(FACTION_KEY) ?? PLAYABLE_FACTIONS[0];
+  } catch {
+    return PLAYABLE_FACTIONS[0];
+  }
+};
+const remember = (f: string) => {
+  try {
+    localStorage.setItem(FACTION_KEY, f);
+  } catch {
+    /* ignore */
+  }
+};
+
+export function fillFactionSelect(el: HTMLSelectElement, value: string) {
+  el.innerHTML = PLAYABLE_FACTIONS.map((f) => `<option value="${f}">${esc(FACTIONS[f]!.name)}</option>`).join(
+    '',
+  );
+  el.value = value;
+}
+
+/** The menu: hot-seat faction picks, and online play (name, faction, new match, your games). */
 export async function initMenu(): Promise<void> {
+  // Hot-seat: pick both sides.
+  const f1 = $<HTMLSelectElement>('f1');
+  const f2 = $<HTMLSelectElement>('f2');
+  fillFactionSelect(f1, PLAYABLE_FACTIONS[0]);
+  fillFactionSelect(f2, PLAYABLE_FACTIONS[1] ?? PLAYABLE_FACTIONS[0]);
+  $('match-start').addEventListener('click', () => {
+    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}`;
+  });
+  // Online: your side.
+  const mine = $<HTMLSelectElement>('online-faction');
+  fillFactionSelect(mine, remembered());
+  const blurb = () => ($('faction-blurb').textContent = FACTIONS[mine.value]?.blurb ?? '');
+  blurb();
+  mine.addEventListener('change', () => {
+    remember(mine.value);
+    blurb();
+  });
+
   const nameInput = $<HTMLInputElement>('online-name');
   const existing = loadIdentity();
   nameInput.value = existing?.name ?? '';
@@ -35,7 +81,7 @@ export async function initMenu(): Promise<void> {
   $('online-new').addEventListener('click', async () => {
     try {
       const id = await ensureIdentity(nameInput.value.trim() || undefined);
-      const g = await createGame(id);
+      const g = await createGame(id, mine.value);
       location.href = gameLink(g.gameId);
     } catch (err) {
       toast(`Couldn't create a game: ${err instanceof Error ? err.message : String(err)}`);

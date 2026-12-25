@@ -17,6 +17,7 @@ const HellAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('spawn'), kind: z.enum(['delver', 'warden']), hex: Hex }),
   z.object({ type: z.literal('move'), unitId: Id, to: Hex }),
   z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
+  z.object({ type: z.literal('offering'), unitId: Id, hex: Hex }),
 ]);
 
 export const MatchCommandSchema = z.discriminatedUnion('type', [
@@ -39,7 +40,9 @@ export const PlayerResponse = z.object({
 });
 export type PlayerResponse = z.infer<typeof PlayerResponse>;
 
-export const JoinRequest = z.object({ invite: z.string().min(1).max(40) });
+export const FactionId = z.string().min(1).max(24);
+export const CreateGameRequest = z.object({ faction: FactionId.optional() });
+export const JoinRequest = z.object({ invite: z.string().min(1).max(40), faction: FactionId.optional() });
 
 export const SeatInfo = z.object({ seat: z.string(), name: z.string().nullable() });
 export type SeatInfo = z.infer<typeof SeatInfo>;
@@ -50,6 +53,7 @@ export const GameSummary = z.object({
   seats: z.array(SeatInfo),
   yourSeat: z.string().nullable(),
   yourTurn: z.boolean(),
+  factions: z.record(z.string(), z.string()),
   turn: z.number(),
   winner: z.string().nullable(),
   invite: z.string().nullable(),

@@ -23,7 +23,11 @@ test('two players on two devices: create, invite, play, reconnect', async ({ bro
 
   // Bo opens the invite link on another device.
   await bo.goto(`./?game=${g.gameId}&invite=${g.invite}`);
+  await expect(bo.locator('#join-dialog')).toBeVisible({ timeout: 15_000 });
+  await bo.locator('#join-name').fill('Bo');
+  await bo.locator('#join-factions button[data-faction="cinder"]').click();
   await ready(bo);
+  expect((await game(bo))!.status).toBe('playing');
   expect((await game(bo))!.seat).toBe('p2');
   await expect(bo.locator('#phase-status')).toHaveText('Their turn');
   await expect(ana.locator('#phase-status')).toHaveText('Your turn');
@@ -52,7 +56,7 @@ test('two players on two devices: create, invite, play, reconnect', async ({ bro
   expect((await game(ana2))!.seat).toBe('p1');
   await expect.poll(async () => (await state(ana2)).version).toBe((await state(bo)).version);
   expect((await state(ana2)).phase).toBe('hell');
-  await expect(ana2.locator('#phase-player')).toContainText('(Red)');
+  await expect(ana2.locator('#phase-player')).toContainText('Bo (Red) · Cinder Throne');
 });
 
 test('My games lists your matches with whose turn it is', async ({ page }) => {

@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.5 — M5: Concord vs Cinder
+
+- **Two factions**, each with its own roster, buildings, start and Hell trait:
+  - **Skyhold Concord**: Spearmen, long-range Longbows, Windcallers (anti-air), and fast Griffons that can **Dash** (attack, then keep moving) and **Escape** (move after attacking). In Hell its Delvers are **Light-footed** and move 2.
+  - **Cinder Throne**: cheap **Persist** Thralls (a kill earns another attack), **Burn** Pyromancers (they leave fire for two turns that hurts enemy ground units ending a turn inside), **Ambush** Imps (their attacks never draw retaliation) and Brutes. In Hell its units are **Hellsworn** (half the demon attraction unless Bloodied), and Wardens can make an **Offering**: sacrifice themselves to put +5 Heat on a hex up to 3 away, to lure demons onto an enemy.
+- **Faction data is a versioned zod schema** (`FactionSchema` v1, with cross-checks such as "every unit a building trains exists" and "exactly one Sovereign"). The built-in factions load through the same validator a mod will use (M11).
+- **Pick factions**: on the menu for hot-seat (`?mode=match&f1=concord&f2=cinder`) and online. The creator picks when making the game; the invite link opens a **Join** dialog where the opponent picks their name and side. The joiner's pick rebuilds the opening (nothing has been played yet).
+- The bots build by building _role_, so they can play any faction, and they **counter-buy** (they favour units that do well against the enemy's armour mix).
+- **Sim:** `npm run sim -- --mode match --matchups --games 20` plays every faction pairing in both seat orders and prints win rates. `--factions concord,cinder` sets the factions for a normal run.
+- Tests: 78 unit tests (faction validation, asymmetric starts, faction build limits, Light-footed, Hellsworn, Offering, Persist, Ambush, Burn, server faction picks) and 17 Playwright tests (picking factions from the menu, joining with a faction).
+
+**Balance (greedy bots, 20 matches per pairing, 60-round cap).** The first data had Concord winning 34 of 40 cross-faction games, because Cinder's army couldn't answer Griffons. Changes: Longbow range 300 → 240; Thrall 10/4 → 12/5; Imp 7/3 (6 mana) → 9/4 (5 mana); Pyromancer range 220 → 260 and attack 4 → 5; the Cinder Hall also trains Pyromancers. After those changes:
+
+| Seat 1 vs seat 2   | Seat 1 wins | Seat 2 wins | Draws | Rounds |
+| ------------------ | ----------- | ----------- | ----- | ------ |
+| Concord vs Concord | 8           | 6           | 6     | 55     |
+| Concord vs Cinder  | 8           | 7           | 5     | 49     |
+| Cinder vs Concord  | 13          | 4           | 3     | 46     |
+| Cinder vs Cinder   | 4           | 11          | 5     | 48     |
+
+Across both seats Cinder now wins 44% of its games and Concord 33% (the rest are draws). That's close enough for M5. It still needs a human playtest, and real balancing is M8.
+
 ## v0.4 — M4: Online 1v1
 
 - **Play online**: from the menu, set your name and click **New online match**, then send the invite link (the **Copy invite link** button). Your opponent opens it on their device and the match starts. Each side sees the other's moves live.

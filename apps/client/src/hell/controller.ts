@@ -10,6 +10,7 @@ import {
   type HellState,
   hexKey,
   newHellGame,
+  offeringHexes,
   playerUnits,
   reachableForUnit,
   spawnHexes,
@@ -54,6 +55,8 @@ export class HellController {
   state: HellState;
   private selectedId: string | null = null;
   private spawnKind: UnitKind | null = null;
+  /** Choosing where a Warden's Offering lands. */
+  private offering = false;
   private hover: Hex | null = null;
   /** Touch has no hover: the first tap on a reachable hex previews, the second commits. */
   private pendingTouch: Hex | null = null;
@@ -136,6 +139,17 @@ export class HellController {
   tap(h: Hex, pointerType: string) {
     const s = this.state;
     if (s.status !== 'playing') return;
+    const selU = this.selectedId ? s.units[this.selectedId] : undefined;
+    if (this.offering && selU) {
+      if (offeringHexes(s, selU).some((x) => hexKey(x) === hexKey(h))) {
+        this.offering = false;
+        this.dispatch({ type: 'offering', unitId: selU.id, hex: h });
+      } else {
+        this.offering = false;
+        this.update();
+      }
+      return;
+    }
     if (this.spawnKind) {
       if (spawnHexes(s).some((x) => hexKey(x) === hexKey(h))) {
         this.dispatch({ type: 'spawn', kind: this.spawnKind, hex: h });
@@ -186,7 +200,18 @@ export class HellController {
     this.update();
   }
 
+  startOffering() {
+    const u = this.selectedId ? this.state.units[this.selectedId] : undefined;
+    if (!u || offeringHexes(this.state, u).length === 0) {
+      toast('Select a Cinder Warden that can act to make an Offering.');
+      return;
+    }
+    this.offering = !this.offering;
+    this.update();
+  }
+
   cancel() {
+    this.offering = false;
     this.spawnKind = null;
     this.selectedId = null;
     this.pendingTouch = null;
@@ -221,7 +246,7 @@ export class HellController {
         ? [...reachableForUnit(s, sel).values()].map((p) => p[p.length - 1]!).filter(Boolean)
         : [],
       attackable: sel ? attackTargets(s, sel).map((t) => t.hex) : [],
-      spawnable: this.spawnKind ? spawnHexes(s) : [],
+      spawnable: this.spawnKind ? spawnHexes(s) : this.offering && sel ? offeringHexes(s, sel) : [],
       hover: this.hover,
       preview: this.previewState(sel),
       lastEvents: this.lastEvents,
@@ -252,11 +277,18 @@ export class HellController {
     dBtn.setAttribute('aria-pressed', String(this.spawnKind === 'delver'));
     wBtn.setAttribute('aria-pressed', String(this.spawnKind === 'warden'));
     $<HTMLButtonElement>('btn-end').disabled = s.status !== 'playing';
+    const off = $<HTMLButtonElement>('btn-offering');
+    const selUnit = selectedId ? s.units[selectedId] : undefined;
+    off.hidden = !p.traits?.offering;
+    off.disabled = !selUnit || offeringHexes(s, selUnit).length === 0;
+    off.setAttribute('aria-pressed', String(this.offering));
     $('seed').textContent = s.seed;
 
     const info = $('selection');
     const u = selectedId ? s.units[selectedId] : undefined;
-    if (this.spawnKind) {
+    if (this.offering) {
+      info.textContent = `Offering: tap a hex within ${s.tuning.offering.range} to sacrifice this Warden and put +${s.tuning.offering.heat} Heat there. A lure for demons. Esc to cancel.`;
+    } else if (this.spawnKind) {
       info.textContent = `Place a ${this.spawnKind}: tap a green hex by your gate. Esc to cancel.`;
     } else if (u) {
       const danger = unitDanger(s, u.id);
@@ -305,6 +337,7 @@ export class HellController {
     $('btn-delver').addEventListener('click', () => this.startSpawn('delver'));
     $('btn-warden').addEventListener('click', () => this.startSpawn('warden'));
     $('btn-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
+    $('btn-offering').addEventListener('click', () => this.startOffering());
     if (!this.host) {
       $('btn-new').addEventListener('click', () => this.newGame(randomSeed()));
       $('go-again').addEventListener('click', () => this.newGame(this.state.seed));
@@ -315,6 +348,7 @@ export class HellController {
       if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });
       else if (e.key === 'd' || e.key === 'D') this.startSpawn('delver');
       else if (e.key === 'w' || e.key === 'W') this.startSpawn('warden');
+      else if (e.key === 'o' || e.key === 'O') this.startOffering();
       else if (e.key === 'Escape') this.cancel();
       else if (e.key === 'Tab') {
         e.preventDefault();
