@@ -51,6 +51,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### M5 — First two factions: Skyhold Concord vs Cinder Throne
 - A data-driven faction system. Each faction has its own Sovereign, roster, buildings, keywords, and a Hell twist.
+- Faction, unit, map, and tuning data use versioned JSON schemas (zod), and the built-in factions are loaded the same way a mod would be. This is the groundwork for M12.
 - Concord: strong air, Light-footed Delvers. Cinder: burn zones, imps, Hellsworn, the Offering lure.
 - Lobby faction pick.
 - Sim: a matchup win-rate table, and a first tuning sweep.
@@ -90,11 +91,20 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - Team victory rules.
 - **Demo:** a 2v2 online match.
 
+### M12 — Modding
+- **Data mods (no code):** a mod is a folder or zip of JSON: new units, factions, buildings, keywords combined from the existing set, maps (Overworld polygons and Hell hex layouts), and tuning overrides. Validated against the published schemas, with readable error messages.
+- **Mod loader:** load mods in the lobby for hot-seat and vs-AI games. Online games record each mod's content hash in the game config, so every client and the server run identical rules, and replays stay reproducible.
+- **Map editor:** in-browser editing for both layers (draws terrain polygons, places Rift Stones, wells, Lairs, gates and rift sites), exporting a map mod.
+- **Sim support:** `npm run sim -- --mod ./mods/my-faction` to balance-test a mod before sharing it.
+- **Mod docs:** a modding guide plus an example mod in the repo, and a Playwright test that loads it.
+- **Later — scripted mods:** new abilities and demon behaviours in sandboxed scripts (e.g. a restricted JS sandbox or WASM), limited to deterministic engine hooks with no I/O. Only after the data mod format has proven itself.
+- **Demo:** a community-style mod (a fifth faction or a new Hell map) loaded in the lobby and played online.
+
 ### Long-term / backlog
 - **Repel or banish demons:** very expensive, faction-specific abilities that push a demon away or remove it for a round.
 - Overworld fog of war (with the Hide keyword). Move–act–move split movement.
 - More demon types. Hell rule variants (a shrinking Hell, demons that hunt Bloodied units).
-- Map editor. More maps. Ranked or Elo.
+- More maps. Ranked or Elo. A mod browser or sharing site.
 - Turn notifications (email, push). Mobile layout polish.
 - Search-based AI (MCTS) once the rules are stable.
 

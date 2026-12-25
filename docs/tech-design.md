@@ -234,6 +234,7 @@ Simulation is a first-class use of the engine, not something bolted on. The engi
 - No secrets in the repo. Config comes from env vars, with `.env` gitignored.
 
 ## 12. Decisions deferred
+- **Modding (roadmap M12):** game content is data validated by versioned schemas, so data mods come almost for free. Scripted mods need a deterministic sandbox, which is deferred.
 - Stronger AI: the heuristic bots come first (§9). Revisit MCTS or search-based bots once the rules settle.
 - Fog of war in the Overworld (the `viewFor` seam is ready).
 - Sprite art pipeline, sound.
