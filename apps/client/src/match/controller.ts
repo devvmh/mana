@@ -6,7 +6,10 @@ import {
   type MatchPhase,
   type MatchState,
   newMatch,
+  type HellEvent,
+  type OwEvent,
 } from '@mana/engine';
+import type { GameSummary } from '@mana/shared';
 import type { Container } from 'pixi.js';
 import type { Camera, CameraState } from '../camera.ts';
 import { type DispatchResult, HellController } from '../hell/controller.ts';
@@ -16,6 +19,17 @@ import { type OwRenderer, PLAYER_NAMES } from '../overworld/render.ts';
 import { $, toast } from '../ui.ts';
 
 type Screen = { width: number; height: number };
+
+/**
+ * Online play: the server is authoritative. Commands are checked locally for instant feedback
+ * and sent; end of turn (which rolls the demons' dice) waits for the server's result.
+ */
+export type MatchRemote = {
+  /** Your seat, or null when watching. */
+  seat: string | null;
+  game: GameSummary;
+  send: (cmd: MatchCommand, expectedVersion: number) => void;
+};
 
 export type MatchParts = {
   world: Container;
@@ -38,10 +52,14 @@ export class MatchController {
   private readonly cameras: Partial<Record<MatchPhase, CameraState>> = {};
   private readonly parts: MatchParts;
   private lastPlayer: string;
+  private readonly remote: MatchRemote | null;
+  /** Online: an end of turn is in flight. */
+  private pending = false;
 
-  constructor(seed: string, parts: MatchParts) {
+  constructor(seed: string, parts: MatchParts, opts: { initial?: MatchState; remote?: MatchRemote } = {}) {
     this.parts = parts;
-    this.state = newMatch({ seed });
+    this.remote = opts.remote ?? null;
+    this.state = opts.initial ?? newMatch({ seed });
     this.lastPlayer = activePlayer(this.state);
     this.ow = new OwController(seed, parts.owRenderer, {
       state: this.state.ow,
@@ -68,11 +86,69 @@ export class MatchController {
     this.renderBanner();
   }
 
+  private nameOf(seat: string): string {
+    const n = this.remote?.game.seats.find((x) => x.seat === seat)?.name;
+    return n ? `${n} (${PLAYER_NAMES[seat] ?? seat})` : (PLAYER_NAMES[seat] ?? seat);
+  }
+
   /** Apply a match command and keep both controllers in step. */
   private run(cmd: MatchCommand): MatchApplyResult {
+    if (this.remote) {
+      const { seat, game } = this.remote;
+      if (game.status === 'waiting') return { ok: false, error: 'Waiting for an opponent to join.' };
+      if (this.pending) return { ok: false, error: 'Waiting for the server…' };
+      if (!seat || activePlayer(this.state) !== seat) {
+        return { ok: false, error: `It's ${this.nameOf(activePlayer(this.state))}'s turn.` };
+      }
+      const r = applyMatchCommand(this.state, cmd);
+      if (!r.ok) return r;
+      this.remote.send(cmd, this.state.version);
+      if (cmd.type === 'endTurn') {
+        // The demon phase uses server-side randomness: show its real result when it arrives.
+        this.pending = true;
+        return { ok: true, state: this.state, owEvents: [], hellEvents: [] };
+      }
+      this.state = r.state;
+      return r;
+    }
     const r = applyMatchCommand(this.state, cmd);
     if (r.ok) this.state = r.state;
     return r;
+  }
+
+  /** Online: the server applied a command (ours or theirs). */
+  receive(
+    view: MatchState,
+    by: string,
+    cmd: MatchCommand,
+    owEvents: OwEvent[],
+    hellEvents: HellEvent[],
+    game: GameSummary,
+  ) {
+    if (!this.remote) return;
+    this.remote.game = game;
+    const ours = by === this.remote.seat && cmd.type !== 'endTurn';
+    // Our own moves were already applied locally; skip echoes we're already past.
+    if (ours && view.version <= this.state.version) {
+      this.renderBanner();
+      return;
+    }
+    if (cmd.type === 'endTurn') this.pending = false;
+    this.state = view;
+    this.ow.sync(view.ow, ours ? [] : owEvents);
+    this.hell.sync(view.hell, ours ? [] : hellEvents);
+    this.afterChange();
+  }
+
+  /** Online: a full view (on subscribe, reconnect, join, or after a rejected command). */
+  resync(view: MatchState, game: GameSummary) {
+    if (!this.remote) return;
+    this.remote.game = game;
+    this.pending = false;
+    this.state = view;
+    this.ow.sync(view.ow);
+    this.hell.sync(view.hell);
+    this.afterChange();
   }
 
   /** For tests and tools: drive the match directly. */
@@ -96,12 +172,12 @@ export class MatchController {
     if (s.status === 'ended') {
       this.renderBanner();
       const w = s.winner;
-      $('ow-winner').textContent = `${(w && PLAYER_NAMES[w]) ?? w ?? 'Nobody'} wins!`;
+      $('ow-winner').textContent = `${w ? this.nameOf(w) : 'Nobody'} wins!`;
       $('ow-gameover').hidden = false;
       return;
     }
     if (this.view !== s.phase) this.show(s.phase);
-    if (this.lastPlayer !== activePlayer(s)) this.handoff();
+    if (this.lastPlayer !== activePlayer(s) && !this.remote) this.handoff();
     this.lastPlayer = activePlayer(s);
     this.renderBanner();
   }
@@ -130,7 +206,10 @@ export class MatchController {
 
   /** Input goes to the visible world only while it is that world's phase. */
   get acting(): boolean {
-    return this.view === this.state.phase && this.state.status === 'playing';
+    const mine =
+      !this.remote ||
+      (this.remote.game.status === 'playing' && activePlayer(this.state) === this.remote.seat);
+    return this.view === this.state.phase && this.state.status === 'playing' && mine && !this.pending;
   }
 
   private handoff() {
@@ -144,8 +223,15 @@ export class MatchController {
     const s = this.state;
     const p = activePlayer(s);
     const name = $('phase-player');
-    name.textContent = PLAYER_NAMES[p] ?? p;
+    name.textContent = this.nameOf(p);
     name.dataset.player = p;
+    const status = $('phase-status');
+    if (!this.remote) status.textContent = '';
+    else if (this.remote.game.status === 'waiting') status.textContent = 'Waiting for an opponent to join';
+    else if (s.status === 'ended') status.textContent = 'Game over';
+    else if (this.pending) status.textContent = 'Demons are moving…';
+    else status.textContent = activePlayer(s) === this.remote.seat ? 'Your turn' : 'Their turn';
+    status.dataset.yours = String(!!this.remote && activePlayer(s) === this.remote.seat);
     $('phase-name').textContent = s.phase === 'overworld' ? 'Overworld' : 'Hell';
     $('phase-turn').textContent = String(s.ow.turn);
     const peek = $<HTMLButtonElement>('peek');
@@ -158,6 +244,10 @@ export class MatchController {
     $('peek').addEventListener('click', () => this.show(this.view === 'overworld' ? 'hell' : 'overworld'));
     $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));
     $('ow-again').addEventListener('click', () => {
+      if (this.remote) {
+        location.href = import.meta.env.BASE_URL;
+        return;
+      }
       const url = new URL(location.href);
       url.searchParams.set('seed', `${this.state.seed}+`);
       location.href = url.toString();

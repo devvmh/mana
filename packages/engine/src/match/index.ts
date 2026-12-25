@@ -174,3 +174,29 @@ export function applyMatchCommand(
   s.version++;
   return { ok: true, state: s, owEvents, hellEvents };
 }
+
+/** The RNG state clients see. Real randomness never leaves the server (docs/tech-design.md §4.4). */
+export const REDACTED_RNG: [number, number, number, number] = [0, 0, 0, 0];
+
+/**
+ * What one player may see of a match. Seeds and RNG state are stripped so nobody can predict
+ * demon tie-breaks or wanderers. Fog of war would filter here too. Perfect information otherwise.
+ */
+export function viewForMatch(s: MatchState, _playerId: string | null): MatchState {
+  return {
+    ...s,
+    seed: '',
+    ow: { ...s.ow, seed: '', rng: [...REDACTED_RNG] },
+    hell: { ...s.hell, seed: '', rng: [...REDACTED_RNG] },
+  };
+}
+
+/** Rebuild a match from its seed and command log (replays, server reloads). Throws on an illegal command. */
+export function replayMatch(opts: NewMatchOptions, commands: MatchCommand[]): MatchState {
+  const s = newMatch(opts);
+  for (const [i, cmd] of commands.entries()) {
+    const r = applyMatchCommand(s, cmd, { inPlace: true });
+    if (!r.ok) throw new Error(`replay failed at command ${i}: ${r.error}`);
+  }
+  return s;
+}

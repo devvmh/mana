@@ -1,0 +1,281 @@
+import { createHash, randomBytes } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import {
+  activePlayer,
+  applyMatchCommand,
+  type HellEvent,
+  type MatchCommand,
+  type MatchState,
+  newMatch,
+  type OwEvent,
+  replayMatch,
+} from '@mana/engine';
+import type { GameSummary } from '@mana/shared';
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS players (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, token_hash TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS games (
+  id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL, status TEXT NOT NULL,
+  config TEXT NOT NULL, seed TEXT NOT NULL, current_version INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS seats (
+  game_id TEXT NOT NULL, seat TEXT NOT NULL, player_id TEXT, invite_code TEXT NOT NULL,
+  PRIMARY KEY (game_id, seat)
+);
+CREATE INDEX IF NOT EXISTS seats_player ON seats(player_id);
+CREATE TABLE IF NOT EXISTS commands (
+  game_id TEXT NOT NULL, version INTEGER NOT NULL, player_id TEXT NOT NULL, command TEXT NOT NULL,
+  created_at INTEGER NOT NULL, PRIMARY KEY (game_id, version)
+);
+CREATE TABLE IF NOT EXISTS snapshots (
+  game_id TEXT NOT NULL, version INTEGER NOT NULL, state TEXT NOT NULL, PRIMARY KEY (game_id, version)
+);
+`;
+
+const id = (bytes = 9) => randomBytes(bytes).toString('base64url');
+const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
+
+export type Player = { id: string; name: string };
+type GameRow = { id: string; status: string; seed: string; current_version: number; updated_at: number };
+type SeatRow = { seat: string; player_id: string | null; invite_code: string; name: string | null };
+
+export type ApplyOutcome =
+  | { ok: true; state: MatchState; owEvents: OwEvent[]; hellEvents: HellEvent[]; seat: string }
+  | { ok: false; error: string; version: number };
+
+/**
+ * Persistence and rules for online games. SQLite holds players, games, seats, the command log and
+ * snapshots; live games are cached in memory. Loading = latest snapshot + replay of later commands.
+ */
+export class GameStore {
+  private readonly db: DatabaseSync;
+  private readonly live = new Map<string, MatchState>();
+  /** Write a snapshot every this many commands (and at every end of turn). */
+  private readonly snapshotEvery = 50;
+
+  constructor(path: string) {
+    if (path !== ':memory:') mkdirSync(dirname(path), { recursive: true });
+    this.db = new DatabaseSync(path);
+    this.db.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
+    this.db.exec(SCHEMA);
+  }
+
+  close() {
+    this.db.close();
+  }
+
+  private tx<T>(fn: () => T): T {
+    this.db.exec('BEGIN');
+    try {
+      const out = fn();
+      this.db.exec('COMMIT');
+      return out;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
+  }
+
+  // ── Players ──
+
+  createPlayer(name: string): Player & { token: string } {
+    const player = { id: id(), name, token: id(24) };
+    this.db
+      .prepare('INSERT INTO players (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
+      .run(player.id, name, hashToken(player.token), Date.now());
+    return player;
+  }
+
+  playerByToken(token: string | undefined | null): Player | null {
+    if (!token) return null;
+    const row = this.db.prepare('SELECT id, name FROM players WHERE token_hash = ?').get(hashToken(token)) as
+      Player | undefined;
+    return row ?? null;
+  }
+
+  renamePlayer(playerId: string, name: string) {
+    this.db.prepare('UPDATE players SET name = ? WHERE id = ?').run(name, playerId);
+  }
+
+  // ── Games ──
+
+  createGame(creator: Player): { gameId: string; invite: string } {
+    const gameId = id(6);
+    const seed = id(12);
+    const state = newMatch({ seed });
+    const invite = id(6);
+    const now = Date.now();
+    this.tx(() => {
+      this.db
+        .prepare(
+          'INSERT INTO games (id, created_at, updated_at, status, config, seed, current_version) VALUES (?, ?, ?, ?, ?, ?, 0)',
+        )
+        .run(gameId, now, now, 'waiting', JSON.stringify({ mode: 'match' }), seed);
+      const seat = this.db.prepare(
+        'INSERT INTO seats (game_id, seat, player_id, invite_code) VALUES (?, ?, ?, ?)',
+      );
+      seat.run(gameId, 'p1', creator.id, id(6));
+      seat.run(gameId, 'p2', null, invite);
+      this.db
+        .prepare('INSERT INTO snapshots (game_id, version, state) VALUES (?, 0, ?)')
+        .run(gameId, JSON.stringify(state));
+    });
+    this.live.set(gameId, state);
+    return { gameId, invite };
+  }
+
+  /** Take the open seat with the invite code. Re-joining your own game is a no-op. */
+  join(
+    gameId: string,
+    invite: string,
+    player: Player,
+  ): { ok: true; seat: string } | { ok: false; error: string } {
+    const seats = this.seats(gameId);
+    if (seats.length === 0) return { ok: false, error: 'no such game' };
+    const mine = seats.find((s) => s.player_id === player.id);
+    if (mine) return { ok: true, seat: mine.seat };
+    const seat = seats.find((s) => s.invite_code === invite);
+    if (!seat) return { ok: false, error: 'invalid invite' };
+    if (seat.player_id) return { ok: false, error: 'that seat is taken' };
+    this.tx(() => {
+      this.db
+        .prepare('UPDATE seats SET player_id = ? WHERE game_id = ? AND seat = ?')
+        .run(player.id, gameId, seat.seat);
+      if (seats.every((s) => s.player_id || s.seat === seat.seat)) {
+        this.db
+          .prepare("UPDATE games SET status = 'playing', updated_at = ? WHERE id = ?")
+          .run(Date.now(), gameId);
+      }
+    });
+    return { ok: true, seat: seat.seat };
+  }
+
+  private game(gameId: string): GameRow | undefined {
+    return this.db
+      .prepare('SELECT id, status, seed, current_version, updated_at FROM games WHERE id = ?')
+      .get(gameId) as GameRow | undefined;
+  }
+
+  private seats(gameId: string): SeatRow[] {
+    return this.db
+      .prepare(
+        'SELECT s.seat, s.player_id, s.invite_code, p.name FROM seats s LEFT JOIN players p ON p.id = s.player_id WHERE s.game_id = ? ORDER BY s.seat',
+      )
+      .all(gameId) as SeatRow[];
+  }
+
+  seatOf(gameId: string, playerId: string): string | null {
+    return this.seats(gameId).find((s) => s.player_id === playerId)?.seat ?? null;
+  }
+
+  /** The current authoritative state (cached, or snapshot + replay). */
+  load(gameId: string): MatchState | null {
+    const cached = this.live.get(gameId);
+    if (cached) return cached;
+    const g = this.game(gameId);
+    if (!g) return null;
+    const snap = this.db
+      .prepare('SELECT version, state FROM snapshots WHERE game_id = ? ORDER BY version DESC LIMIT 1')
+      .get(gameId) as { version: number; state: string } | undefined;
+    let state: MatchState;
+    if (snap) {
+      state = JSON.parse(snap.state) as MatchState;
+      const rest = this.db
+        .prepare('SELECT command FROM commands WHERE game_id = ? AND version > ? ORDER BY version')
+        .all(gameId, snap.version) as { command: string }[];
+      for (const row of rest) {
+        const r = applyMatchCommand(state, JSON.parse(row.command) as MatchCommand, { inPlace: true });
+        if (!r.ok) throw new Error(`game ${gameId} failed to reload: ${r.error}`);
+      }
+    } else {
+      state = replayMatch({ seed: g.seed }, this.commands(gameId));
+    }
+    this.live.set(gameId, state);
+    return state;
+  }
+
+  commands(gameId: string): MatchCommand[] {
+    return (
+      this.db.prepare('SELECT command FROM commands WHERE game_id = ? ORDER BY version').all(gameId) as {
+        command: string;
+      }[]
+    ).map((r) => JSON.parse(r.command) as MatchCommand);
+  }
+
+  /** Seed and command log, only once a game is over (the seed predicts the demons). */
+  replay(gameId: string): { seed: string; commands: MatchCommand[] } | null {
+    const g = this.game(gameId);
+    if (!g || g.status !== 'ended') return null;
+    return { seed: g.seed, commands: this.commands(gameId) };
+  }
+
+  /** Validate and apply a player's command: seat, turn, version, then the engine's own rules. */
+  apply(gameId: string, player: Player, expectedVersion: number, cmd: MatchCommand): ApplyOutcome {
+    const state = this.load(gameId);
+    const g = this.game(gameId);
+    if (!state || !g) return { ok: false, error: 'no such game', version: 0 };
+    const seat = this.seatOf(gameId, player.id);
+    if (!seat) return { ok: false, error: 'you are not in this game', version: state.version };
+    if (g.status === 'waiting')
+      return { ok: false, error: 'waiting for an opponent to join', version: state.version };
+    if (activePlayer(state) !== seat)
+      return { ok: false, error: "it's not your turn", version: state.version };
+    if (expectedVersion !== state.version)
+      return { ok: false, error: 'out of date, resyncing', version: state.version };
+    const r = applyMatchCommand(state, cmd);
+    if (!r.ok) return { ok: false, error: r.error, version: state.version };
+    const next = r.state;
+    const now = Date.now();
+    this.tx(() => {
+      this.db
+        .prepare(
+          'INSERT INTO commands (game_id, version, player_id, command, created_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(gameId, next.version, player.id, JSON.stringify(cmd), now);
+      this.db
+        .prepare('UPDATE games SET current_version = ?, updated_at = ?, status = ? WHERE id = ?')
+        .run(next.version, now, next.status === 'ended' ? 'ended' : 'playing', gameId);
+      if (cmd.type === 'endTurn' || next.version % this.snapshotEvery === 0 || next.status === 'ended') {
+        this.db
+          .prepare('INSERT OR REPLACE INTO snapshots (game_id, version, state) VALUES (?, ?, ?)')
+          .run(gameId, next.version, JSON.stringify(next));
+      }
+    });
+    this.live.set(gameId, next);
+    return { ok: true, state: next, owEvents: r.owEvents, hellEvents: r.hellEvents, seat };
+  }
+
+  summary(gameId: string, viewer: Player | null): GameSummary | null {
+    const g = this.game(gameId);
+    const state = this.load(gameId);
+    if (!g || !state) return null;
+    const seats = this.seats(gameId);
+    const yourSeat = viewer ? (seats.find((s) => s.player_id === viewer.id)?.seat ?? null) : null;
+    const open = seats.find((s) => !s.player_id);
+    return {
+      gameId,
+      status: g.status as GameSummary['status'],
+      seats: seats.map((s) => ({ seat: s.seat, name: s.name })),
+      yourSeat,
+      yourTurn: g.status === 'playing' && yourSeat !== null && activePlayer(state) === yourSeat,
+      turn: state.ow.turn,
+      winner: state.winner,
+      // Only seated players get the invite link to pass on.
+      invite: yourSeat && open ? open.invite_code : null,
+      updatedAt: g.updated_at,
+    };
+  }
+
+  gamesFor(player: Player): GameSummary[] {
+    const rows = this.db
+      .prepare(
+        'SELECT g.id FROM games g JOIN seats s ON s.game_id = g.id WHERE s.player_id = ? ORDER BY g.updated_at DESC LIMIT 50',
+      )
+      .all(player.id) as { id: string }[];
+    return rows.map((r) => this.summary(r.id, player)).filter((x): x is GameSummary => x !== null);
+  }
+}

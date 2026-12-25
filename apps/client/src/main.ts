@@ -1,15 +1,29 @@
-import { type Hex, hexToPixel, inMap, pixelToHex, type Vec } from '@mana/engine';
+import {
+  type HellEvent,
+  type Hex,
+  hexToPixel,
+  inMap,
+  type MatchCommand,
+  type MatchState,
+  type OwEvent,
+  pixelToHex,
+  type Vec,
+} from '@mana/engine';
+import type { GameSummary } from '@mana/shared';
 import { Application, Container, Point } from 'pixi.js';
 import { Camera, type CameraState } from './camera.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
-import { checkHealth, connectSocket } from './net.ts';
-import { MatchController } from './match/controller.ts';
+import { initMenu } from './menu.ts';
+import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
+import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
+import { toast } from './ui.ts';
+import { MatchController, type MatchParts } from './match/controller.ts';
 import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
 
 type Status = 'pending' | 'ok' | 'error';
-export type Mode = 'menu' | 'hell' | 'skirmish' | 'match';
+export type Mode = 'menu' | 'hell' | 'skirmish' | 'match' | 'online';
 
 /**
  * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
@@ -30,6 +44,8 @@ export type ManaTestHook = {
   worldToScreen: (p: Vec) => { x: number; y: number };
   /** Match mode: which world is on screen. */
   view: () => string;
+  /** Online mode: the game id, invite code (if a seat is open), your seat and status. */
+  game: () => { gameId: string; invite: string | null; seat: string | null; status: string } | null;
 };
 
 declare global {
@@ -39,10 +55,11 @@ declare global {
 }
 
 const MODE_TAGS: Record<Mode, string> = {
-  menu: 'M3',
+  menu: 'M4',
   hell: 'Hell sandbox',
   skirmish: 'Skirmish',
   match: 'Match',
+  online: 'Online',
 };
 
 function setStatus(id: string, state: Status, text: string) {
@@ -53,6 +70,7 @@ function setStatus(id: string, state: Status, text: string) {
 }
 
 function pickMode(url: URL): Mode {
+  if (url.searchParams.has('game')) return 'online';
   const m = url.searchParams.get('mode');
   if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match') return m;
   return url.searchParams.has('seed') ? 'hell' : 'menu';
@@ -65,7 +83,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   const mode = pickMode(url);
   hook.mode = mode;
   document.body.dataset.mode = mode;
-  if (mode === 'match') document.body.dataset.match = '1';
+  if (mode === 'match' || mode === 'online') document.body.dataset.match = '1';
   const tag = document.getElementById('mode-tag');
   if (tag) tag.textContent = MODE_TAGS[mode];
 
@@ -78,7 +96,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   hook.camera = () => camera.state;
 
   let seed = url.searchParams.get('seed');
-  if (!seed && mode !== 'menu') {
+  if (!seed && mode !== 'menu' && mode !== 'online') {
     seed = randomSeed();
     url.searchParams.set('seed', seed);
     history.replaceState(null, '', url);
@@ -126,16 +144,93 @@ async function start(hook: ManaTestHook): Promise<void> {
     };
   }
 
-  if (mode === 'match') {
+  let socket: ManaSocket | null = null;
+  const onSocketStatus = (st: SocketStatus) => {
+    hook.status.socket = st.connected ? 'ok' : 'error';
+    if (st.rttMs !== undefined) hook.status.rttMs = st.rttMs;
+    setStatus(
+      'status-socket',
+      hook.status.socket,
+      st.connected ? `connected · ${st.rttMs ?? '?'} ms` : 'reconnecting…',
+    );
+  };
+
+  if (mode === 'menu') void initMenu();
+
+  if (mode === 'match' || mode === 'online') {
     const owRenderer = new OwRenderer();
     const hellRenderer = new HellRenderer();
-    const match = new MatchController(seed ?? randomSeed(), {
-      world,
-      camera,
-      screen: () => app.screen,
-      owRenderer,
-      hellRenderer,
-    });
+    const parts: MatchParts = { world, camera, screen: () => app.screen, owRenderer, hellRenderer };
+    let match: MatchController;
+    if (mode === 'online') {
+      const gameId = url.searchParams.get('game') ?? '';
+      const invite = url.searchParams.get('invite');
+      // First visit via an invite: ask for a name (cancel = a guest name).
+      const asked =
+        !loadIdentity() && invite ? window.prompt('Your name for this match?')?.trim() : undefined;
+      const id = await ensureIdentity(asked || undefined);
+      if (invite) {
+        try {
+          await joinGame(id, gameId, invite);
+        } catch (err) {
+          toast(`Couldn't join: ${err instanceof Error ? err.message : String(err)}. Watching instead.`);
+        }
+        url.searchParams.delete('invite');
+        history.replaceState(null, '', url);
+      }
+      const first = await fetchGame(id, gameId);
+      const remote = {
+        seat: first.game.yourSeat,
+        game: first.game,
+        send: (cmd: MatchCommand, expectedVersion: number) =>
+          socket?.send({ t: 'cmd', gameId, expectedVersion, cmd }),
+      };
+      match = new MatchController(gameId, parts, { initial: first.view as MatchState, remote });
+      const copy = document.getElementById('copy-invite') as HTMLButtonElement;
+      const showInvite = (g: GameSummary) => {
+        copy.hidden = !g.invite;
+        copy.dataset.link = g.invite ? inviteLink(gameId, g.invite) : '';
+      };
+      showInvite(first.game);
+      copy.addEventListener('click', () => {
+        const link = copy.dataset.link ?? '';
+        void navigator.clipboard?.writeText(link).then(
+          () => toast('Invite link copied. Send it to your opponent.'),
+          () => toast(link),
+        );
+      });
+      socket = new ManaSocket({
+        token: id.token,
+        onStatus: onSocketStatus,
+        onMessage: (msg) => {
+          if (msg.t === 'view' && msg.gameId === gameId) {
+            match.resync(msg.view as MatchState, msg.game);
+            showInvite(msg.game);
+          } else if (msg.t === 'update' && msg.gameId === gameId) {
+            match.receive(
+              msg.view as MatchState,
+              msg.by,
+              msg.cmd,
+              msg.owEvents as OwEvent[],
+              msg.hellEvents as HellEvent[],
+              msg.game,
+            );
+            showInvite(msg.game);
+          } else if (msg.t === 'reject' && msg.gameId === gameId) {
+            toast(msg.reason);
+          }
+        },
+      });
+      socket.subscribe(gameId);
+      hook.game = () => ({
+        gameId,
+        invite: remote.game.invite,
+        seat: remote.seat,
+        status: remote.game.status,
+      });
+    } else {
+      match = new MatchController(seed ?? randomSeed(), parts);
+    }
     const toWorld = (p: { x: number; y: number }): Vec => {
       const l = owRenderer.root.toLocal(new Point(p.x, p.y));
       return { x: l.x, y: l.y };
@@ -181,15 +276,7 @@ async function start(hook: ManaTestHook): Promise<void> {
       setStatus('status-server', 'error', String(err instanceof Error ? err.message : err));
     });
 
-  connectSocket((s) => {
-    hook.status.socket = s.connected ? 'ok' : 'error';
-    if (s.rttMs !== undefined) hook.status.rttMs = s.rttMs;
-    setStatus(
-      'status-socket',
-      hook.status.socket,
-      s.connected ? `connected · ${s.rttMs ?? '?'} ms` : 'disconnected',
-    );
-  });
+  socket ??= new ManaSocket({ onStatus: onSocketStatus });
 }
 
 let resolveReady!: () => void;
@@ -210,6 +297,7 @@ const hook: ManaTestHook = {
   hexToScreen: notReady,
   worldToScreen: notReady,
   view: () => hook.mode,
+  game: () => null,
 };
 window.__mana = hook;
 
