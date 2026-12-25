@@ -1,0 +1,161 @@
+import { describe, expect, it } from 'vitest';
+import {
+  applyHellCommand,
+  applyMatchCommand,
+  applyOwCommand,
+  calledCost,
+  gateMoves,
+  heldRifts,
+  newMatch,
+  type MatchState,
+  type OwCommand,
+  type OwState,
+  type OwUnit,
+  UNIT_DEFS,
+} from '../src/index.ts';
+
+const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
+  const d = UNIT_DEFS[defId]!;
+  const id = `t${s.nextId++}`;
+  s.units[id] = {
+    id,
+    owner,
+    defId,
+    pos: { x, y },
+    hp: d.hp,
+    movesLeft: d.move,
+    hasAttacked: false,
+    movedThisTurn: false,
+    fortified: false,
+    ...extra,
+  };
+  return s.units[id]!;
+};
+
+const match = (): MatchState => newMatch({ seed: 'tw', factions: { p1: 'thornwild', p2: 'concord' } });
+const ow = (m: MatchState, cmd: Exclude<OwCommand, { type: 'endTurn' }>) => {
+  const r = applyMatchCommand(m, { type: 'ow', cmd });
+  if (!r.ok) throw new Error(r.error);
+  return r;
+};
+const mother = (m: MatchState) => Object.values(m.ow.units).find((u) => u.defId === 'thorn-sovereign')!;
+
+describe('Thornwild in the Overworld', () => {
+  it('starts with no buildings at all', () => {
+    const m = match();
+    expect(Object.values(m.ow.buildings).filter((b) => b.owner === 'p1')).toHaveLength(0);
+  });
+
+  it('Elders call up units beside themselves for their action, at a 25% premium', () => {
+    let m = match();
+    const mom = mother(m);
+    expect(calledCost('thorn-wolfkin')).toBe(8);
+    const before = m.ow.mana.p1!;
+    const r = ow(m, { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' });
+    m = r.state;
+    expect(m.ow.mana.p1).toBe(before - 8);
+    const called = r.owEvents.find((e) => e.t === 'called');
+    expect(called).toBeDefined();
+    const nu = m.ow.units[(called as { unitId: string }).unitId]!;
+    expect(Math.hypot(nu.pos.x - mom.pos.x, nu.pos.y - mom.pos.y)).toBeLessThan(80);
+    // One call per trainer per turn; an Elder can't call up another Elder.
+    expect(
+      applyMatchCommand(m, { type: 'ow', cmd: { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' } })
+        .ok,
+    ).toBe(false);
+    const elder = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
+    expect(
+      applyMatchCommand(m, { type: 'ow', cmd: { type: 'trainFrom', unitId: elder.id, defId: 'thorn-elder' } })
+        .ok,
+    ).toBe(false);
+  });
+
+  it('a unit on a rift at turn start claims it (no mana); the claim lasts until an enemy stomps it', () => {
+    let s = match().ow;
+    const rift = s.map.rifts[0]!;
+    put(s, 'thorn-wolfkin', 'p1', rift.x + 20, rift.y);
+    const end = () => {
+      const r = applyOwCommand(s, { type: 'endTurn' });
+      if (!r.ok) throw new Error(r.error);
+      s = r.state;
+      return r.events;
+    };
+    end(); // p1 → p2
+    expect(heldRifts(s, 'p1')).toHaveLength(0);
+    const events = end(); // p2 → p1: p1's turn starts with the wolf on the rift
+    expect(events).toContainEqual({ t: 'riftClaimed', owner: 'p1', pos: rift });
+    expect(events.some((e) => e.t === 'income')).toBe(false);
+    // The wolf can leave and the claim stays.
+    const wolf = Object.values(s.units).find(
+      (u) => u.defId === 'thorn-wolfkin' && u.owner === 'p1' && Math.abs(u.pos.x - rift.x) < 30,
+    )!;
+    wolf.pos = { x: 300, y: 300 };
+    end();
+    end();
+    expect(heldRifts(s, 'p1')).toHaveLength(1);
+    // A Concord spearman ends its turn on it: the claim breaks.
+    end();
+    put(s, 'sky-spearman', 'p2', rift.x - 25, rift.y);
+    expect(end()).toContainEqual({ t: 'claimBroken', owner: 'p1', pos: rift });
+    expect(heldRifts(s, 'p1')).toHaveLength(0);
+  });
+
+  it('Forage: an Elder in a forest adds a Hell Food this turn', () => {
+    let m = match();
+    const elder = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
+    elder.pos = { x: 740, y: 360 }; // inside River Crossing's west forest
+    const food = m.hell.players.p1!.food;
+    m = ow(m, { type: 'forage', unitId: elder.id }).state;
+    expect(m.hell.players.p1!.food).toBe(food + 1);
+    expect(applyMatchCommand(m, { type: 'ow', cmd: { type: 'forage', unitId: elder.id } }).ok).toBe(false);
+  });
+
+  it('the Rite raises a second (wandering) gate; enemies standing on it break it', () => {
+    let m = match();
+    const mom = mother(m);
+    const rift = m.ow.map.rifts[1]!;
+    mom.pos = { x: rift.x + 10, y: rift.y };
+    m.ow.claims = [{ owner: 'p1', pos: rift }];
+    m.ow.mana.p1 = 30;
+    const gates = () => m.hell.gates.filter((g) => g.owner === 'p1');
+    expect(gates()).toHaveLength(1);
+    m = ow(m, { type: 'rite', unitId: mom.id }).state;
+    expect(m.ow.mana.p1).toBe(15);
+    expect(gates()).toHaveLength(2);
+    expect(gates().every((g) => g.mobile)).toBe(true);
+    // Concord walks onto it and ends its turn there.
+    m.ow.activePlayer = 'p2';
+    m.ow.units[mom.id]!.pos = { x: 200, y: 800 };
+    put(m.ow, 'sky-spearman', 'p2', rift.x, rift.y + 20);
+    const r = applyOwCommand(m.ow, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.events.some((e) => e.t === 'riteBroken')).toBe(true);
+    expect(r.state.rites).toHaveLength(0);
+  });
+});
+
+describe('the Wandering Gate', () => {
+  it('a Gate-Shade steps 1 hex a turn and reforms at home after an overrun', () => {
+    const m = match();
+    const s = m.hell;
+    const g = s.gates.find((x) => x.owner === 'p1')!;
+    expect(g.mobile).toBe(true);
+    const step = gateMoves(s, g)[0]!;
+    let r = applyHellCommand(s, { type: 'moveGate', gateId: g.id, to: step });
+    if (!r.ok) throw new Error(r.error);
+    const moved = r.state.gates.find((x) => x.id === g.id)!;
+    expect(moved.hex).toEqual(step);
+    expect(gateMoves(r.state, moved)).toHaveLength(0);
+    // Overrun: it reforms at home.
+    moved.reopenTurn = r.state.turn + 1;
+    r = applyHellCommand(r.state, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    r = applyHellCommand(r.state, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    const back = r.state.gates.find((x) => x.id === g.id)!;
+    expect(back.reopenTurn).toBeNull();
+    expect(back.hex).toEqual(g.home);
+    // Concord's gate doesn't wander.
+    expect(s.gates.find((x) => x.owner === 'p2')!.mobile).toBeFalsy();
+  });
+});

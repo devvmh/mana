@@ -107,7 +107,9 @@
                 "ambush",
                 "burn",
                 "heal",
-                "convert"
+                "convert",
+                "forage",
+                "rite"
               ]
             }
           },
@@ -120,6 +122,15 @@
             "default": false,
             "description": "Can raise buildings.",
             "type": "boolean"
+          },
+          "trains": {
+            "default": [],
+            "description": "Mobile trainer: unit ids it can call up beside itself (its action), at a 25% mana premium.",
+            "type": "array",
+            "items": {
+              "type": "string",
+              "pattern": "^[a-z][a-zA-Z0-9-]*$"
+            }
           },
           "cost": {
             "type": "integer",
@@ -149,7 +160,7 @@
       }
     },
     "buildings": {
-      "minItems": 1,
+      "default": [],
       "type": "array",
       "items": {
         "type": "object",
@@ -210,13 +221,6 @@
             "minimum": 0,
             "maximum": 10
           },
-          "manaIncome": {
-            "default": 0,
-            "description": "Mana per turn.",
-            "type": "integer",
-            "minimum": 0,
-            "maximum": 20
-          },
           "onRift": {
             "default": false,
             "description": "Must be placed on a rift site.",
@@ -245,6 +249,11 @@
             "description": "Must be built on the shore (launches ships).",
             "type": "boolean"
           },
+          "onWater": {
+            "default": false,
+            "description": "Must be built on open water (the whole footprint afloat). Needs an amphibious builder.",
+            "type": "boolean"
+          },
           "foodCap": {
             "default": 0,
             "description": "Raises the Hell Food cap.",
@@ -266,6 +275,11 @@
         "required": ["id", "name", "glyph", "role", "radius", "hp", "cost", "buildTurns"]
       }
     },
+    "claimsRifts": {
+      "default": false,
+      "description": "Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).",
+      "type": "boolean"
+    },
     "start": {
       "type": "object",
       "properties": {
@@ -275,6 +289,7 @@
           "maximum": 500
         },
         "hall": {
+          "description": "Starting building; factions without buildings leave it out.",
           "type": "object",
           "properties": {
             "dx": {
@@ -311,14 +326,15 @@
           }
         }
       },
-      "required": ["mana", "hall", "army"]
+      "required": ["mana", "army"]
     },
     "hell": {
       "default": {
         "delverMove": null,
         "hellsworn": false,
         "offering": false,
-        "cleansing": false
+        "cleansing": false,
+        "wanderingGate": false
       },
       "type": "object",
       "properties": {
@@ -350,11 +366,16 @@
           "default": false,
           "description": "Cleanse Husks; Delvers wash away Heat and Sin.",
           "type": "boolean"
+        },
+        "wanderingGate": {
+          "default": false,
+          "description": "Gates are Gate-Shades that move 1 hex a turn.",
+          "type": "boolean"
         }
       }
     }
   },
-  "required": ["schema", "id", "name", "units", "buildings", "start"],
+  "required": ["schema", "id", "name", "units", "start"],
   "title": "Mana faction",
   "description": "One faction for Mana. See docs/modding.md."
 }

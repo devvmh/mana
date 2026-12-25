@@ -6,7 +6,9 @@ import {
   attackTargets,
   canAct,
   canSpawn,
+  gateMoves,
   isGateOpen,
+  isOccupied,
   isWalkable,
   reachableForUnit,
   spawnHexes,
@@ -19,6 +21,7 @@ import {
 import { type DeepPartial, type HellTuning, resolveTuning } from './tuning.ts';
 import {
   type ApplyResult,
+  type Gate,
   type HellCommand,
   type HellEvent,
   type HellPlayer,
@@ -93,7 +96,7 @@ export function newHellGame(opts: NewHellGameOptions): HellState {
   };
   playerOrder.forEach((owner, i) => {
     const hex = map.gateHexes[i];
-    if (hex) s.gates.push({ id: newId(s, 'g'), owner, hex, seal: tuning.gate.seal, reopenTurn: null });
+    if (hex) s.gates.push(makeGate(s, owner, hex, !!opts.traits?.[owner]?.wanderingGate));
   });
   for (const lair of map.lairs) {
     s.demons.push({ id: newId(s, 'd'), kind: 'resident', hex: lair, lair, exit: null });
@@ -113,6 +116,8 @@ function startTurn(s: HellState, events: HellEvent[]) {
     if (!isGateOpen(g) && g.reopenTurn !== null && s.turn >= g.reopenTurn) {
       g.reopenTurn = null;
       g.seal = s.tuning.gate.seal;
+      // A Gate-Shade reforms at home, if nothing is standing there.
+      if (g.mobile && g.home && !isOccupied(s, g.home)) g.hex = g.home;
       events.push({ t: 'gateReopened', gateId: g.id });
     } else if (isGateOpen(g) && !s.demons.some((d) => hexDistance(d.hex, g.hex) <= 1)) {
       g.seal = Math.min(s.tuning.gate.seal, g.seal + 1);
@@ -186,14 +191,23 @@ function endTurn(s: HellState, events: HellEvent[]) {
 const fail = (error: string): ApplyResult => ({ ok: false, error });
 
 /** Open an extra Hellgate for a player (a Rift Anchor). No-op if they already have a gate there. */
-export function addGate(s: HellState, owner: string, at: Hex): void {
-  if (s.gates.some((g) => hexEquals(g.hex, at))) return;
-  s.gates.push({ id: newId(s, 'g'), owner, hex: at, seal: s.tuning.gate.seal, reopenTurn: null });
+function makeGate(s: HellState, owner: string, hex: Hex, mobile: boolean): Gate {
+  const g: Gate = { id: newId(s, 'g'), owner, hex, seal: s.tuning.gate.seal, reopenTurn: null };
+  if (mobile) Object.assign(g, { mobile: true, home: hex, movedTurn: 0 });
+  return g;
 }
 
-/** Close a player's gate at a hex (its Rift Anchor was destroyed). Units already in Hell stay. */
+/** Where a gate belongs: Gate-Shades wander, so they're identified by their home hex. */
+const gateHome = (g: Gate): Hex => g.home ?? g.hex;
+
+export function addGate(s: HellState, owner: string, at: Hex): void {
+  if (s.gates.some((g) => hexEquals(gateHome(g), at) || hexEquals(g.hex, at))) return;
+  s.gates.push(makeGate(s, owner, at, !!s.players[owner]?.traits?.wanderingGate));
+}
+
+/** Close a player's gate (its Rift Anchor fell, or the Rite was broken). Units already in Hell stay. */
 export function removeGate(s: HellState, owner: string, at: Hex): void {
-  s.gates = s.gates.filter((g) => !(g.owner === owner && hexEquals(g.hex, at)));
+  s.gates = s.gates.filter((g) => !(g.owner === owner && hexEquals(gateHome(g), at)));
 }
 
 /** Deep copy. HellState is plain JSON by design (no classes, Maps or undefined values). */
@@ -296,6 +310,16 @@ export function applyHellCommand(
       u.hasAttacked = true;
       u.movesLeft = 0;
       events.push({ t: 'cleansed', unitId: u.id, huskId: husk.id, hex: husk.hex });
+      break;
+    }
+    case 'moveGate': {
+      const g = s.gates.find((x) => x.id === cmd.gateId);
+      if (!g || g.owner !== pid) return fail('not your gate');
+      if (!gateMoves(s, g).some((h) => hexEquals(h, cmd.to))) return fail('the gate cannot move there');
+      const from = g.hex;
+      g.hex = cmd.to;
+      g.movedTurn = s.turn;
+      events.push({ t: 'gateMoved', gateId: g.id, from, to: cmd.to });
       break;
     }
     case 'endTurn':

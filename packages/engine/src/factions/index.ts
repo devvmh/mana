@@ -3,6 +3,7 @@ import { GENERIC_BUILDINGS, GENERIC_ROSTER, MATCH_START } from '../overworld/ros
 import type { BuildingDef, UnitDef } from '../overworld/types.ts';
 import cinder from './cinder/faction.json' with { type: 'json' };
 import concord from './concord/faction.json' with { type: 'json' };
+import thornwild from './thornwild/faction.json' with { type: 'json' };
 import tidecourt from './tidecourt/faction.json' with { type: 'json' };
 import { type FactionData, type FactionDef, loadFaction } from './schema.ts';
 
@@ -15,6 +16,7 @@ export const GENERIC_FACTION: FactionDef = {
   blurb: 'The shared roster from the early milestones.',
   units: GENERIC_ROSTER,
   buildings: GENERIC_BUILDINGS,
+  claimsRifts: false,
   start: { mana: MATCH_START.mana, hall: { defId: 'hall', ...MATCH_START.hall }, army: MATCH_START.army },
   hell: { ...NO_TRAITS },
 };
@@ -27,16 +29,18 @@ export const GENERIC_FACTION: FactionDef = {
 export const CONCORD = concord as unknown as FactionData;
 export const CINDER = cinder as unknown as FactionData;
 export const TIDECOURT = tidecourt as unknown as FactionData;
+export const THORNWILD = thornwild as unknown as FactionData;
 
 export const FACTIONS: Record<string, FactionDef> = {
   generic: GENERIC_FACTION,
   concord: loadFaction(CONCORD),
   cinder: loadFaction(CINDER),
   tidecourt: loadFaction(TIDECOURT),
+  thornwild: loadFaction(THORNWILD),
 };
 
 /** Factions offered in lobbies. */
-export const PLAYABLE_FACTIONS = ['concord', 'cinder', 'tidecourt'] as const;
+export const PLAYABLE_FACTIONS = ['concord', 'cinder', 'tidecourt', 'thornwild'] as const;
 
 /** Every unit and building def across factions (ids are globally unique). */
 export const UNIT_DEFS: Record<string, UnitDef> = Object.assign(

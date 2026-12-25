@@ -1,6 +1,28 @@
 # Changelog
 
-## Unreleased
+## v0.7 — M7: Thornwild
+
+- **Thornwild**, the fourth faction, has **no buildings**. Units (all `thorn-*`): the **Elder Mother** (Sovereign), **Elders** (mobile trainers that Forage), Wolfkin (fast, Dash and Persist), Spitters (ranged), Treewalkers (Fortify) and Stormcrows (air, Escape). It starts with 12 mana and a small army instead of a hall.
+  - **Calling up units:** the Elder Mother and Elders train units beside themselves, as their action, at a 25% mana premium. These are buttons on the unit panel.
+  - **Forage:** an Elder in a forest spends its action for +1 Hell Food.
+  - **Rift claims:** a Thornwild unit on a rift site at the start of your turn, with no enemy there, claims it (a ring in your colour). The claim lasts until an enemy ground unit ends a turn on it.
+  - **The Rite:** the Elder Mother on a claimed rift spends 15 mana to raise a second Gate-Shade in Hell (Thornwild's Rift Anchor). Enemy ground units ending a turn on it break it.
+  - **Gate-Shades in Hell:** Thornwild's gates wander. Tap your Gate-Shade, then a highlighted neighbouring hex, to move it 1 hex a turn. An overrun shade re-forms at home.
+- **All mana comes from Hell.** Rift Stones and claims no longer pay mana. A Rift Stone is now cheap (4 mana, 1 turn) and its only job is to host a Rift Anchor.
+- **Tidecourt builds on water:** its strongest buildings, the **Tide Temple** and the **Coral Harbor**, must be built afloat on open water (the new `onWater` building field). A Coral-Shaper wades out to raise them. Tide-Priests are now amphibious, so the Temple can train them onto the water.
+- **Modding:** new fields `trains` (on units), `onWater`, `claimsRifts` and the `forage` and `rite` keywords. `manaIncome` is gone. A faction can have no buildings.
+- **Sim** (`--matchups`, 6 games a seat per pairing):
+
+  | Faction         | River Crossing win % | River Delta win % |
+  | --------------- | -------------------- | ----------------- |
+  | Skyhold Concord | 60                   | 56                |
+  | Cinder Throne   | 48                   | 21                |
+  | Tidecourt       | 35                   | 48                |
+  | Thornwild       | 10                   | 21                |
+
+  The bots play Thornwild poorly: they call up units one at a time and don't use the Rite well. That's for M8's AI and balance pass, along with Cinder on the Delta.
+
+## Faction folders
 
 - **Each faction is one folder:** `packages/engine/src/factions/<id>/` holds a single `faction.json`, with all its units, buildings, start and Hell traits, plus a short README. There's no code in it.
   - **Editor support:** a generated `faction.schema.json` gives autocompletion and inline errors.

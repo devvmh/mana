@@ -25,7 +25,18 @@ export type Bridge = { id: string; a: Vec; b: Vec; halfWidth: number };
 export type AttackType = 'melee' | 'ranged' | 'siege' | 'magic' | 'antiair';
 export type ArmorType = 'light' | 'heavy' | 'air' | 'structure';
 export type Keyword =
-  'dash' | 'escape' | 'fortify' | 'stiff' | 'splash' | 'persist' | 'ambush' | 'burn' | 'heal' | 'convert';
+  | 'dash'
+  | 'escape'
+  | 'fortify'
+  | 'stiff'
+  | 'splash'
+  | 'persist'
+  | 'ambush'
+  | 'burn'
+  | 'heal'
+  | 'convert'
+  | 'forage'
+  | 'rite';
 
 export type UnitDef = {
   id: string;
@@ -43,6 +54,8 @@ export type UnitDef = {
   attackType: AttackType;
   armor: ArmorType;
   air: boolean;
+  /** Mobile trainers (Thornwild Elders): unit defs this unit can call up beside itself, at a premium. */
+  trains?: string[];
   /** Surface movement: ground (default), naval (water only) or amphibious (both). */
   domain?: 'ground' | 'naval' | 'amphibious';
   keywords: Keyword[];
@@ -75,8 +88,6 @@ export type BuildingDef = {
   foodBonus: number;
   /** Extra Hell Food cap. */
   foodCap?: number;
-  /** Mana per turn. */
-  manaIncome: number;
   /** Must be placed on a rift site. */
   onRift: boolean;
   /** Built by upgrading one of your finished buildings of this def in place. */
@@ -85,6 +96,8 @@ export type BuildingDef = {
   anchor: boolean;
   /** Must be placed on the shore (deep water close by), so it can launch ships. */
   coastal?: boolean;
+  /** Must be placed on open water (its whole footprint afloat). */
+  onWater?: boolean;
   /** A bridge: placed on water, spans to the nearest banks. */
   bridge?: boolean;
   blurb: string;
@@ -119,6 +132,8 @@ export type OwUnit = {
   fortified: boolean;
 };
 
+export type Rite = { id: string; owner: string; pos: Vec };
+
 export type OwState = {
   version: number;
   seed: string;
@@ -135,6 +150,10 @@ export type OwState = {
   factions: Record<string, string>;
   /** Ground fire zones (Burn keyword). */
   burns: Burn[];
+  /** Rites (Thornwild): a rift site consecrated by the Elder Mother; raises a second Gate-Shade. */
+  rites?: Rite[];
+  /** Rift claims (factions with claimsRifts): a site stays claimed until an enemy ground unit ends a turn on it. */
+  claims?: { owner: string; pos: Vec }[];
   /** Treasury per player. Only matches (with Hell) earn and spend it. */
   mana: Record<string, number>;
   nextId: number;
@@ -146,10 +165,19 @@ export type OwCommand =
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
   | { type: 'train'; buildingId: string; defId: string }
   | { type: 'heal'; unitId: string }
+  | { type: 'trainFrom'; unitId: string; defId: string }
+  | { type: 'forage'; unitId: string }
+  | { type: 'rite'; unitId: string }
   | { type: 'convert'; unitId: string; targetId: string }
   | { type: 'endTurn' };
 
 export type OwEvent =
+  | { t: 'called'; unitId: string; defId: string; trainerId: string; cost: number }
+  | { t: 'foraged'; unitId: string; player: string; food: number }
+  | { t: 'riteBegun'; riteId: string; owner: string; pos: Vec; cost: number }
+  | { t: 'riteBroken'; riteId: string; owner: string }
+  | { t: 'riftClaimed'; owner: string; pos: Vec }
+  | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }
   | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
   | { t: 'converted'; unitId: string; targetId: string; from: string; to: string }

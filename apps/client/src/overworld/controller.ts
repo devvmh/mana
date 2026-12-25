@@ -1,6 +1,11 @@
 import {
   applyOwCommand,
   attackableTargets,
+  calledCost,
+  canForage,
+  canTrainFrom,
+  planRite,
+  RITE_COST,
   convertTargets,
   HEAL_AMOUNT,
   healTargets,
@@ -37,6 +42,8 @@ const KEYWORD_TEXT: Record<string, string> = {
   splash: 'Splash: half damage to enemies near the target',
   persist: 'Persist: attacks again after a kill',
   ambush: 'Ambush: its attacks never draw retaliation',
+  forage: 'Forage: in a forest, spend its action for +1 Hell Food',
+  rite: 'Rite: on a claimed rift site, raise a second Gate-Shade in Hell',
   heal: 'Heal: an action that restores HP to wounded friends nearby',
   convert: 'Convert: an action that takes over a badly wounded enemy',
   burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage)',
@@ -175,6 +182,18 @@ export class OwController {
         return `<b class="red">${who(e.owner)}'s ${BUILDING_DEFS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
       case 'trained':
         return `${name(e.unitId)} trained (−${e.cost} mana).`;
+      case 'called':
+        return `${name(e.trainerId)} calls up a ${UNIT_DEFS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
+      case 'foraged':
+        return `${name(e.unitId)} forages: +${e.food} Hell Food.`;
+      case 'riteBegun':
+        return `<b class="gold">${who(e.owner)} performs the Rite: a second Gate-Shade rises in Hell.</b>`;
+      case 'riteBroken':
+        return `<b class="red">${who(e.owner)}'s Rite is broken; the Gate-Shade fades.</b>`;
+      case 'riftClaimed':
+        return `${who(e.owner)} claims a rift site.`;
+      case 'claimBroken':
+        return `${who(e.owner)} loses a rift claim.`;
       case 'drowned':
         return `<b class="red">${name(e.unitId)} is swept away as the bridge falls!</b>`;
       case 'healed':
@@ -395,6 +414,22 @@ export class OwController {
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
       }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      if ((d.trains ?? []).length > 0) {
+        buttons += (d.trains ?? [])
+          .map((id) => {
+            const ud = UNIT_DEFS[id]!;
+            const why = canTrainFrom(s, sel.id, id);
+            return `<button type="button" data-call="${id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
+          })
+          .join('');
+      }
+      if (d.keywords.includes('forage')) {
+        buttons += `<button type="button" data-act="forage" ${canForage(s, sel) ? 'title="+1 Hell Food this turn"' : 'disabled title="Stand in a forest, before acting"'}>Forage</button>`;
+      }
+      if (d.keywords.includes('rite')) {
+        const plan = planRite(s, sel);
+        buttons += `<button type="button" data-act="rite" ${plan.ok ? `title="Raise a second Gate-Shade in Hell (${RITE_COST} mana)"` : `disabled title="${plan.error}"`}>Rite <span class="cost">${RITE_COST}</span></button>`;
+      }
       if (d.keywords.includes('heal')) {
         const n = healTargets(s, sel).length;
         buttons += `<button type="button" data-act="heal" ${n === 0 ? 'disabled title="Nobody wounded nearby, or already acted"' : `title="Heal ${n} wounded friend${n === 1 ? '' : 's'} nearby (+${HEAL_AMOUNT} HP)"`}>Heal${n ? ` (${n})` : ''}</button>`;
@@ -460,6 +495,10 @@ export class OwController {
       if (btn.dataset.train) this.train(btn.dataset.train);
       const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
       if (btn.dataset.act === 'heal' && sel) this.dispatch({ type: 'heal', unitId: sel.id });
+      if (btn.dataset.act === 'forage' && sel) this.dispatch({ type: 'forage', unitId: sel.id });
+      if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
+      if (btn.dataset.call && sel)
+        this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });
       if (btn.dataset.act === 'convert' && sel) {
         this.converting = !this.converting;
         this.update();

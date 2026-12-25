@@ -12,6 +12,9 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('build'), unitId: Id, defId: Id, pos: Vec }),
   z.object({ type: z.literal('train'), buildingId: Id, defId: Id }),
   z.object({ type: z.literal('heal'), unitId: Id }),
+  z.object({ type: z.literal('trainFrom'), unitId: Id, defId: Id }),
+  z.object({ type: z.literal('forage'), unitId: Id }),
+  z.object({ type: z.literal('rite'), unitId: Id }),
   z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
 ]);
 
@@ -21,6 +24,7 @@ const HellAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('offering'), unitId: Id, hex: Hex }),
   z.object({ type: z.literal('cleanse'), unitId: Id, huskId: Id }),
+  z.object({ type: z.literal('moveGate'), gateId: Id, to: Hex }),
 ]);
 
 export const MatchCommandSchema = z.discriminatedUnion('type', [

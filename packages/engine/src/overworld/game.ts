@@ -6,6 +6,7 @@ import {
   costField,
   exactClearance,
   findPath,
+  inForest,
   type MoveQuery,
   type PathResult,
 } from './nav.ts';
@@ -135,7 +136,7 @@ export function newMatchOverworld(opts: {
     const f = seatFacing(map, start);
     const at = (dx: number, dy: number) => ({ x: start.x + dx * f, y: start.y + dy * f });
     const hall = faction.start.hall;
-    addBuilding(s, owner, hall.defId, at(hall.dx, hall.dy), 0);
+    if (hall) addBuilding(s, owner, hall.defId, at(hall.dx, hall.dy), 0);
     for (const slot of faction.start.army) addUnit(s, owner, slot.defId, at(slot.dx, slot.dy));
     s.mana[owner] = faction.start.mana;
   });
@@ -384,9 +385,9 @@ function hurt(s: OwState, id: string, amount: number) {
 const hpOf = (s: OwState, id: string) => s.units[id]?.hp ?? s.buildings[id]?.hp ?? 0;
 
 /** Is there room for a body of radius r at p (terrain, units, buildings)? */
-function siteClear(s: OwState, p: Vec, r: number, ignoreBuildingId?: string): boolean {
+function siteClear(s: OwState, p: Vec, r: number, ignoreBuildingId?: string, onWater = false): boolean {
   if (p.x < r || p.y < r || p.x > s.map.width - r || p.y > s.map.height - r) return false;
-  if (exactClearance(s.map, p) < r) return false;
+  if (exactClearance(s.map, p, onWater ? 'naval' : 'ground') < r) return false;
   if (Object.values(s.units).some((u) => !unitDef(u).air && dist(u.pos, p) < unitDef(u).radius + r))
     return false;
   return Object.values(s.buildings).every(
@@ -488,7 +489,8 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
     pos = rift;
   }
   if (!reach(pos, d.radius)) return { ok: false, error: 'too far from the builder' };
-  if (!siteClear(s, pos, d.radius)) return { ok: false, error: 'no room there' };
+  if (!siteClear(s, pos, d.radius, undefined, !!d.onWater))
+    return { ok: false, error: d.onWater ? 'must be built on open water' : 'no room there' };
   if (d.coastal && !isCoastal(s.map, pos, d.radius))
     return { ok: false, error: 'must be built on the shore' };
   return { ok: true, pos, upgradeId: null };
@@ -496,9 +498,15 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
 
 /** Where a freshly trained unit appears: the first clear spot on a ring around the building. */
 export function trainSpot(s: OwState, b: OwBuilding, defId: string): Vec | null {
+  return spotNear(s, b.pos, buildingDef(b).radius, defId);
+}
+
+/** The first clear spot for a new unit on rings around a body of radius `inner` at `center`. */
+export function spotNear(s: OwState, center: Vec, inner: number, defId: string): Vec | null {
   const d = UNIT_DEFS[defId];
   if (!d) return null;
-  const r = buildingDef(b).radius + d.radius + 6;
+  const b = { pos: center };
+  const r = inner + d.radius + 6;
   const facing = b.pos.x < s.map.width / 2 ? 0 : Math.PI;
   // Ships look further out, for water deep enough to float in.
   const rings =
@@ -541,20 +549,82 @@ export function canTrain(s: OwState, buildingId: string, defId: string): string 
 export function economyOf(
   s: OwState,
   player: string,
-): { foodBonus: number; foodCap: number; manaIncome: number; anchor: boolean } {
+): { foodBonus: number; foodCap: number; anchor: boolean } {
   let foodBonus = 0;
   let foodCap = 0;
-  let manaIncome = 0;
   let anchor = false;
   for (const b of Object.values(s.buildings)) {
     if (b.owner !== player || b.remaining > 0) continue;
     const d = buildingDef(b);
     foodBonus += d.foodBonus;
     foodCap += d.foodCap ?? 0;
-    manaIncome += d.manaIncome;
     anchor ||= d.anchor;
   }
-  return { foodBonus, foodCap, manaIncome, anchor };
+  // Thornwild: a Rite stands in for a Rift Anchor.
+  anchor ||= (s.rites ?? []).some((r) => r.owner === player);
+  return { foodBonus, foodCap, anchor };
+}
+
+/**
+ * Rift claims (factions with `claimsRifts`, i.e. Thornwild, who can't build Rift Stones): one of
+ * your units within this distance of an unbuilt rift site at the start of your turn, with no enemy
+ * there, claims it. The claim lasts until an enemy ground unit ends its turn on the site. Claims
+ * pay nothing (all mana comes from Hell); the Elder Mother performs the Rite on one.
+ */
+export const RIFT_HOLD_RADIUS = 60;
+
+/** Rift sites this player has claimed. */
+export function heldRifts(s: OwState, player: string): Vec[] {
+  return (s.claims ?? []).filter((c) => c.owner === player).map((c) => c.pos);
+}
+
+function updateClaims(s: OwState, pid: string, events: OwEvent[]) {
+  if (!factionOf(s.factions?.[pid]).claimsRifts) return;
+  for (const r of s.map.rifts) {
+    if (Object.values(s.buildings).some((b) => dist(b.pos, r) < 1)) continue;
+    const near = Object.values(s.units).filter((u) => dist(u.pos, r) <= RIFT_HOLD_RADIUS);
+    if (!near.some((u) => u.owner === pid) || near.some((u) => u.owner !== pid)) continue;
+    const claims = s.claims ?? [];
+    if (claims.some((c) => c.owner === pid && dist(c.pos, r) < 1)) continue;
+    s.claims = [...claims.filter((c) => dist(c.pos, r) >= 1), { owner: pid, pos: r }];
+    events.push({ t: 'riftClaimed', owner: pid, pos: r });
+  }
+}
+
+/** Mobile trainers (Elders) call units up at this premium over the normal cost. */
+export const TRAIN_PREMIUM = 1.25;
+export const RITE_COST = 15;
+/** Enemy ground units ending a turn this close to a Rite break it. */
+export const RITE_BREAK_RADIUS = 50;
+
+export const calledCost = (defId: string): number => Math.ceil((UNIT_DEFS[defId]?.cost ?? 0) * TRAIN_PREMIUM);
+
+/** Why a mobile trainer can't call up this unit now, or null if it can. */
+export function canTrainFrom(s: OwState, unitId: string, defId: string): string | null {
+  const u = s.units[unitId];
+  if (!u || !canActOw(s, u)) return 'not your unit';
+  const d = unitDef(u);
+  if (!(d.trains ?? []).includes(defId)) return `${d.name} can't train that`;
+  if (u.hasAttacked) return 'already acted this turn';
+  if ((s.mana[u.owner] ?? 0) < calledCost(defId)) return `needs ${calledCost(defId)} mana`;
+  if (!spotNear(s, u.pos, d.radius, defId)) return 'no room nearby';
+  return null;
+}
+
+export function canForage(s: OwState, u: OwUnit): boolean {
+  return canActOw(s, u) && !u.hasAttacked && unitDef(u).keywords.includes('forage') && inForest(s.map, u.pos);
+}
+
+/** Why this unit can't perform the Rite here, or null. Returns the rift site it would use. */
+export function planRite(s: OwState, u: OwUnit): { ok: true; pos: Vec } | { ok: false; error: string } {
+  if (!canActOw(s, u) || u.hasAttacked) return { ok: false, error: 'cannot act now' };
+  if (!unitDef(u).keywords.includes('rite')) return { ok: false, error: 'only the Elder Mother can' };
+  if ((s.rites ?? []).some((r) => r.owner === u.owner))
+    return { ok: false, error: 'you already hold a Rite' };
+  const rift = heldRifts(s, u.owner).find((r) => dist(r, u.pos) <= RIFT_SNAP);
+  if (!rift) return { ok: false, error: 'stand on a rift site you hold' };
+  if ((s.mana[u.owner] ?? 0) < RITE_COST) return { ok: false, error: `needs ${RITE_COST} mana` };
+  return { ok: true, pos: rift };
 }
 
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
@@ -665,6 +735,38 @@ export function applyOwCommand(
       events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost });
       break;
     }
+    case 'trainFrom': {
+      const why = canTrainFrom(s, cmd.unitId, cmd.defId);
+      if (why) return fail(why);
+      const trainer = s.units[cmd.unitId]!;
+      const cost = calledCost(cmd.defId);
+      const spot = spotNear(s, trainer.pos, unitDef(trainer).radius, cmd.defId)!;
+      s.mana[trainer.owner] = (s.mana[trainer.owner] ?? 0) - cost;
+      trainer.hasAttacked = true;
+      const nu = addUnit(s, trainer.owner, cmd.defId, spot, true);
+      events.push({ t: 'called', unitId: nu.id, defId: cmd.defId, trainerId: trainer.id, cost });
+      break;
+    }
+    case 'forage': {
+      const u = s.units[cmd.unitId];
+      if (!u || !canForage(s, u)) return fail('foraging needs an Elder in a forest that has not acted');
+      u.hasAttacked = true;
+      events.push({ t: 'foraged', unitId: u.id, player: u.owner, food: 1 });
+      break;
+    }
+    case 'rite': {
+      const u = s.units[cmd.unitId];
+      if (!u) return fail('not your unit');
+      const plan = planRite(s, u);
+      if (!plan.ok) return fail(plan.error);
+      s.mana[u.owner] = (s.mana[u.owner] ?? 0) - RITE_COST;
+      u.hasAttacked = true;
+      u.movesLeft = 0;
+      const rite = { id: `r${s.nextId++}`, owner: u.owner, pos: plan.pos };
+      s.rites = [...(s.rites ?? []), rite];
+      events.push({ t: 'riteBegun', riteId: rite.id, owner: u.owner, pos: rite.pos, cost: RITE_COST });
+      break;
+    }
     case 'heal': {
       const u = s.units[cmd.unitId];
       if (!u || !canActOw(s, u)) return fail('not your unit');
@@ -698,6 +800,28 @@ export function applyOwCommand(
       for (const u of Object.values(s.units)) {
         if (u.owner !== s.activePlayer) continue;
         u.fortified = !u.movedThisTurn;
+      }
+      // Ground units ending their turn on an enemy rift claim break it.
+      for (const c of s.claims ?? []) {
+        if (c.owner === s.activePlayer) continue;
+        const stomped = Object.values(s.units).some(
+          (u) => u.owner === s.activePlayer && !unitDef(u).air && dist(u.pos, c.pos) <= RIFT_HOLD_RADIUS,
+        );
+        if (stomped) {
+          s.claims = (s.claims ?? []).filter((x) => x !== c);
+          events.push({ t: 'claimBroken', owner: c.owner, pos: c.pos });
+        }
+      }
+      // Ground units ending their turn on an enemy Rite break it.
+      for (const r of s.rites ?? []) {
+        if (r.owner === s.activePlayer) continue;
+        const stomped = Object.values(s.units).some(
+          (u) => u.owner === s.activePlayer && !unitDef(u).air && dist(u.pos, r.pos) <= RITE_BREAK_RADIUS,
+        );
+        if (stomped) {
+          s.rites = (s.rites ?? []).filter((x) => x.id !== r.id);
+          events.push({ t: 'riteBroken', riteId: r.id, owner: r.owner });
+        }
       }
       // Burn: ground units ending their turn in enemy fire take damage.
       for (const u of Object.values(s.units)) {
@@ -744,11 +868,8 @@ export function applyOwCommand(
           }
         }
       }
-      const income = economyOf(s, pid).manaIncome;
-      if (income > 0) {
-        s.mana[pid] = (s.mana[pid] ?? 0) + income;
-        events.push({ t: 'income', player: pid, amount: income });
-      }
+      // No Overworld income: all mana comes from Hell.
+      updateClaims(s, pid, events);
       break;
     }
     default:

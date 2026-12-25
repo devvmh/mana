@@ -2,6 +2,8 @@ import {
   applyHellCommand,
   attackTargets,
   cleanseTargets,
+  gateAt,
+  gateMoves,
   canAct,
   canSpawn,
   type Hex,
@@ -55,6 +57,8 @@ export type HellHost = {
 export class HellController {
   state: HellState;
   private selectedId: string | null = null;
+  /** A selected Gate-Shade (Thornwild): tap a neighbouring hex to move it. */
+  private selectedGateId: string | null = null;
   private spawnKind: UnitKind | null = null;
   /** Choosing where a Warden's Offering lands. */
   private offering = false;
@@ -184,8 +188,16 @@ export class HellController {
         return;
       }
     }
+    const gate = this.selectedGateId ? s.gates.find((g) => g.id === this.selectedGateId) : undefined;
+    if (gate && gateMoves(s, gate).some((x) => hexKey(x) === hexKey(h))) {
+      this.dispatch({ type: 'moveGate', gateId: gate.id, to: h });
+      this.selectedGateId = null;
+      return;
+    }
     const u = unitAt(s, h);
     this.selectedId = u && u.owner === s.activePlayer ? u.id : null;
+    const g = u ? undefined : gateAt(s, h);
+    this.selectedGateId = g && g.mobile && g.owner === s.activePlayer ? g.id : null;
     this.pendingTouch = null;
     this.update();
   }
@@ -251,7 +263,12 @@ export class HellController {
       selectedId: this.selectedId,
       reachable: sel
         ? [...reachableForUnit(s, sel).values()].map((p) => p[p.length - 1]!).filter(Boolean)
-        : [],
+        : this.selectedGateId
+          ? gateMoves(
+              s,
+              s.gates.find((g) => g.id === this.selectedGateId)!,
+            )
+          : [],
       attackable: sel ? [...attackTargets(s, sel), ...cleanseTargets(s, sel)].map((t) => t.hex) : [],
       spawnable: this.spawnKind ? spawnHexes(s) : this.offering && sel ? offeringHexes(s, sel) : [],
       hover: this.hover,
@@ -298,7 +315,13 @@ export class HellController {
 
     const info = $('selection');
     const u = selectedId ? s.units[selectedId] : undefined;
-    if (this.offering) {
+    const shade = this.selectedGateId ? s.gates.find((g) => g.id === this.selectedGateId) : undefined;
+    if (shade) {
+      info.textContent =
+        gateMoves(s, shade).length > 0
+          ? 'Gate-Shade: tap a highlighted hex to move it one step (once a turn). Follow the good wells.'
+          : 'Gate-Shade: it has already moved this turn (or is overrun).';
+    } else if (this.offering) {
       info.textContent = `Offering: tap a hex within ${s.tuning.offering.range} to sacrifice this Warden and put +${s.tuning.offering.heat} Heat there. A lure for demons. Esc to cancel.`;
     } else if (this.spawnKind) {
       info.textContent = `Place a ${this.spawnKind}: tap a green hex by your gate. Esc to cancel.`;

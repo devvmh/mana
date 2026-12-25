@@ -58,6 +58,13 @@ export function cleanseTargets(s: HellState, u: HellUnit): Husk[] {
   return Object.values(s.husks).filter((h) => hexDistance(h.hex, u.hex) <= 1);
 }
 
+/** Where a Gate-Shade can step this turn: an adjacent free hex, once per round, while open. */
+export function gateMoves(s: HellState, g: Gate): Hex[] {
+  if (!g.mobile || !isGateOpen(g) || g.movedTurn === s.turn || s.status !== 'playing') return [];
+  if (g.owner !== s.activePlayer) return [];
+  return hexNeighbors(g.hex).filter((h) => isWalkable(s, h) && !gateAt(s, h));
+}
+
 /** Attraction of a hex = Heat + (unit there ? 1 + Bloodied : 0). docs/game-design.md §6.2 */
 export function hexAttraction(s: HellState, h: Hex): number {
   const u = unitAt(s, h);
