@@ -36,11 +36,13 @@ mana-rts/
 │  │  │  ├─ apply.ts         # applyCommand(state, cmd) → { state, events }
 │  │  │  ├─ rng.ts           # seeded PRNG (sfc32 / mulberry32), state stored in GameState
 │  │  │  ├─ overworld/       # geometry, pathfinding, combat, buildings
-│  │  │  ├─ hell/            # hex math, wells, clamor, demon AI
+│  │  │  ├─ hell/            # hex math, wells, heat, gorge, gates, demon AI
 │  │  │  ├─ factions/        # data: unit/building/faction definitions (pure data)
 │  │  │  └─ view.ts          # viewFor(state, playerId): redacts hidden info
 │  │  └─ test/
-│  └─ shared/          # wire protocol types + zod schemas (client ↔ server)
+│  ├─ shared/          # wire protocol types + zod schemas (client ↔ server)
+│  ├─ ai/              # bots (random-legal, greedy, heuristic) used by sims, offline play and server AI
+│  └─ sim/             # headless batch simulator CLI (worker_threads), metrics, tuning sweeps
 ├─ apps/
 │  ├─ client/          # Vite + PixiJS + Preact
 │  │  └─ src/{render/overworld, render/hell, ui, net, input}
@@ -63,9 +65,10 @@ type GameState = {
   round: number;
   activePlayer: PlayerId;
   phase: 'income' | 'overworld' | 'hell' | 'demons' | 'ended';
-  players: Record<PlayerId, PlayerState>;    // mana, faction, team, sovereignId…
+  config: { turnStructure: 'sequential-ADBD' | 'simultaneous'; tuning: Tuning };
+  players: Record<PlayerId, PlayerState>;    // mana, food, faction, team, sovereignId…
   overworld: { map: OverworldMapRef; units: Record<UnitId, OwUnit>; buildings: …; riftStones: … };
-  hell: { map: HellMapRef; units: Record<UnitId, HellUnit>; demons: Demon[]; clamor: Record<HexKey, number>; wandererOdds: number };
+  hell: { map: HellMapRef; units: Record<UnitId, HellUnit>; gates: Gate[]; demons: Demon[]; heat: Record<HexKey, number>; gorge: Record<HexKey, number>; wandererOdds: number };
 };
 
 function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ state: GameState; events: GameEvent[] }, RuleError>;
@@ -74,7 +77,7 @@ function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ 
 - **Commands** are player intent: `OwMove{unitId, path}`, `OwAttack`, `OwBuild`, `OwTrain`, `HellSpawn`, `HellMove`, `HellAttack`, `EndPhase`, and so on. The engine re-validates every command, including recomputing path legality and length.
 - **Events** describe what happened (`UnitMoved`, `DamageDealt`, `UnitDevoured`, `UnitCorrupted`, `ManaCollected`…). Clients animate from events, not from diffing state, which gives feedback for free.
 - **System steps** (income, demon phase) run inside `EndPhase`. Nothing happens off the clock.
-- **Data-driven balance.** All units, buildings, factions, and tuning constants (Clamor amounts, demon sense radius, wanderer odds…) live in `factions/*.ts` and `tuning.ts` as plain objects.
+- **Data-driven balance.** All units, buildings, factions, and tuning constants (Heat amounts, Gorge threshold, Food ration, demon sense radius, wanderer odds…) live in `factions/*.ts` and `tuning.ts` as plain objects.
 
 ### 4.2 Overworld geometry (continuous space)
 - World units are floats. Units are circles `{x, y, r}`. Terrain is polygons tagged `water | forest | cliff | lava`.
@@ -89,7 +92,8 @@ function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ 
 - **Demon AI** is a pure function `planDemon(state, demon) → { target, path, reach, tie: boolean }`.
   - Used by the **engine** during the demon phase, with the RNG.
   - Used by the **client** for the live intent preview, *without* the RNG (ties are flagged with "?"). The client never has the seed, so it can't predict hidden randomness.
-- Clamor is a sparse map: hex → number. Bloodied is a per-unit counter.
+- Heat and Gorge are sparse maps: hex → number. Bloodied is a per-unit counter.
+- The demon phase runs after every player turn (`A D B D`) or once per round in `simultaneous` mode, selected by `config.turnStructure`.
 
 ### 4.4 Hidden information
 `viewFor(state, playerId)` produces what a player may see: `rngState` is stripped, and fog of war (later) filters Overworld units outside vision. The server *only* sends views, never raw state. The seam exists from day one even though the MVP has perfect information.
@@ -174,21 +178,57 @@ location /mana-rts/ {
 - A systemd user unit (`deploy/systemd/mana-rts.service`) with `Restart=on-failure`.
 - Backups: copy the SQLite file (the `.backup` command) from a nightly cron.
 
-## 9. Quality strategy
+## 9. Headless simulation (balance and AI)
+
+Simulation is a first-class use of the engine, not something bolted on. The engine is pure, deterministic, and DOM-free, so a game is just a loop of `bot.chooseCommand(view) → applyCommand`.
+
+### 9.1 Packages
+- `packages/ai`: bots implementing `Bot { chooseCommands(view, playerId): Command[] }`. Tiers:
+  - `random-legal`: for fuzzing and determinism tests.
+  - `greedy`: one-ply heuristics (harvest the best safe well, attack the best trade).
+  - `heuristic(weights)`: a weighted scoring of candidate actions. The weights are a plain object so they can be tuned.
+- `packages/sim`: a CLI and a library:
+  ```
+  npm run sim -- --factions concord,cinder --bots heuristic,heuristic \
+                 --games 5000 --seed 1 --tuning tuning/experiment-07.json --workers 8
+  ```
+  - Runs games across `worker_threads` (one engine per worker, no shared state).
+  - Outputs JSONL per game (seed, winner, rounds, per-round stats) plus a summary table.
+
+### 9.2 Metrics
+- Win rate by faction matchup and by seat (first-move advantage).
+- Game length distribution. Stalemates (round cap hit).
+- **Snowball index:** P(win | ahead in cumulative mana at round 10), along with lead-change counts.
+- Hell health: harvest per turn, units lost to demons vs combat, Husks created, Hellspawn hatched, overruns, wanderer encounters.
+- Ability usage, e.g. how often Offering or Pact of Embers is used, and how often it wins the game.
+
+### 9.3 Uses
+- **Tuning sweeps:** a grid or random search over `tuning.ts` values, e.g. "Gorge threshold 8–16 × demon sense 3–5", reported as a table of metrics.
+- **AI development:** self-play tournaments between bot versions (Elo). Tuning heuristic weights by evolutionary search or CMA-ES against the current best bot.
+- **Rule variants:** turn structure (`sequential-ADBD` vs `simultaneous`) is a config flag, so the open design questions get data.
+- **Replays:** every sim game is just (seed, config, command log), so any surprising game can be opened in the browser replay viewer.
+
+### 9.4 Performance
+- The hot path is the engine, so for the sim it mutates state in place. `applyCommand` has an `inPlace` mode, and clients and the server clone first. Avoid per-command `structuredClone` in sims.
+- Overworld pathfinding is the costly part. The visibility graph is precomputed per map and size class, and cached across games on the same map.
+- **Targets (to verify at M1 and M3):** Hell-only games in the thousands per second per core. Full games with heuristic bots in roughly 10–50 ms each, so tens of thousands per minute on a multi-core box.
+- **Caveat:** balance conclusions are only as good as the bots. Sims tell us about degenerate strategies and gross imbalances. Human playtests answer "is it fun".
+
+## 10. Quality strategy
 - **Engine unit tests:** hex math, geometry, path legality, combat table, demon targeting (golden scenarios: "given this map, the demon goes here").
-- **Determinism test:** play N random legal commands with seed S, record the log, replay it, and assert the final state is identical.
+- **Determinism test:** play N random legal commands with seed S, record the log, replay it, and assert the final state is identical. (This uses the `random-legal` bot from §9.)
 - **Property tests (light):** no unit overlap after any move, mana never negative, a unit never acts twice in a phase.
-- **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, 2-catch resolution). The same fixtures load into a dev "sandbox" page for visual debugging.
+- **Scenario fixtures:** small JSON states for tricky cases (ties, a wanderer entry, corrupt vs devour, gate overrun, Gorge hatching). The same fixtures load into a dev "sandbox" page for visual debugging.
 - **CI:** typecheck, lint, test, and build on push and PR.
 
-## 10. Security notes
+## 11. Security notes
 - All client input is zod-validated, then rule-validated by the engine.
 - Tokens are random 32 bytes, stored only as SHA-256 on the server.
 - Rate-limit WS messages per connection. Cap game creation per identity.
 - No secrets in the repo. Config comes from env vars, with `.env` gitignored.
 
-## 11. Decisions deferred
-- An AI opponent: start with a heuristic AI in the engine package (it runs on the server for online play and in the client for offline play). Revisit MCTS later.
+## 12. Decisions deferred
+- Stronger AI: the heuristic bots come first (§9). Revisit MCTS or search-based bots once the rules settle.
 - Fog of war in the Overworld (the `viewFor` seam is ready).
 - Sprite art pipeline, sound.
 - Turn notifications (email, web push).
