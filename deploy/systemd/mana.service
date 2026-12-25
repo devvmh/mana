@@ -1,0 +1,17 @@
+# Production: a single Node process serving the built client, API and WebSocket on :8787.
+# Build first with `npm ci && npm run build`. Install the same way as mana-dev.service.
+[Unit]
+Description=Mana game server
+After=network.target
+
+[Service]
+WorkingDirectory=%h/mana
+ExecStart=/usr/bin/env bash -lc 'npm start'
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=PORT=8787
+Environment=BASE_PATH=/mana/
+
+[Install]
+WantedBy=default.target

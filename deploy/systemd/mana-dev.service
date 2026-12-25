@@ -1,0 +1,19 @@
+# Runs the Mana dev servers (Vite :5173 + Fastify :8787) as a systemd *user* service.
+# Install:
+#   mkdir -p ~/.config/systemd/user && cp deploy/systemd/mana-dev.service ~/.config/systemd/user/
+#   systemctl --user daemon-reload && systemctl --user enable --now mana-dev
+#   loginctl enable-linger $USER    # keep it running when you're logged out
+# Logs: journalctl --user -u mana-dev -f
+[Unit]
+Description=Mana dev servers (Vite + Fastify)
+After=network.target
+
+[Service]
+WorkingDirectory=%h/mana
+ExecStart=/usr/bin/env bash -lc 'npm run dev'
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=development
+
+[Install]
+WantedBy=default.target

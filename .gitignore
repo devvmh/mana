@@ -6,3 +6,7 @@ data/
 .env.*
 .DS_Store
 .claude/settings.local.json
+apps/server/public/
+playwright-report/
+test-results/
+blob-report/

@@ -1,0 +1,21 @@
+{
+  "name": "@mana/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "@mana/engine": "*",
+    "@mana/shared": "*",
+    "fastify": "^5.12.10"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.2"
+  }
+}
