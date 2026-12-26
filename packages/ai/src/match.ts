@@ -9,12 +9,15 @@ import {
   approachSpot,
   cellIndex,
   roundVec,
+  calledCost,
   canForage,
   exactClearance,
   canTrainFrom,
   heldRifts,
   planRite,
   RIFT_HOLD_RADIUS,
+  RIFT_SNAP,
+  RITE_COST,
   convertTargets,
   healTargets,
   DAMAGE_TABLE,
@@ -250,7 +253,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const builders = units.filter((u) => unitDef(u).builder).length;
     // Save for the next building when an idle builder is waiting on it.
     const want = nextBuild(s, me);
-    const reserve = want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0;
+    // Thornwild: save for the Rite once there's a claimed rift to perform it on.
+    const riteReserve =
+      factionOf(s.factions?.[me]).claimsRifts &&
+      !(s.rites ?? []).some((r) => r.owner === me) &&
+      heldRifts(s, me).length > 0
+        ? RITE_COST
+        : 0;
+    const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve;
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
@@ -273,6 +283,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
             value(c) - value(a),
         );
       for (const id of options) {
+        if ((s.mana[me] ?? 0) - calledCost(id) < reserve) continue;
         if (!canTrainFrom(s, t.id, id)) return { type: 'trainFrom', unitId: t.id, defId: id };
       }
     }
@@ -300,6 +311,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       .sort((a, b) => score(b.t, b.p) - score(a.t, a.p));
     if (targets[0]) return { type: 'attack', unitId: u.id, targetId: targets[0].t.id };
     if (planRite(s, u).ok) return { type: 'rite', unitId: u.id };
+    // The Elder Mother walks to a safe claimed rift to perform the Rite (Thornwild's second gate).
+    if (d.keywords.includes('rite') && u.movesLeft > 0 && !(s.rites ?? []).some((r) => r.owner === me)) {
+      const foes = Object.values(s.units).filter((o) => o.owner !== me);
+      const safe = heldRifts(s, me)
+        .filter((r) => !foes.some((o) => dist(o.pos, r) < 400))
+        .sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
+      if (safe && dist(safe, u.pos) > RIFT_SNAP / 2) return stepToward(s, u, safe, 0);
+    }
     if (canForage(s, u)) return { type: 'forage', unitId: u.id };
     if (u.movesLeft <= 0 || d.sovereign || d.builder || (d.trains ?? []).length > 0) return null;
     const enemies = Object.values(s.units).filter((o) => o.owner !== me);

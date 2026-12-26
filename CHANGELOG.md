@@ -2,6 +2,10 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Bot plays Thornwild properly (balance pass, part 1):**
+  - **The Rite:** the Elder Mother now walks to a safe claimed rift and performs it, after saving 15 mana. The bot never did before: it never moved the Sovereign, and its call-ups spent every mana. Without the Rite's second gate, Thornwild was stuck at Hell's 5-unit cap while the others reached 9.
+  - **Starting army:** Thornwild now also starts with a Treewalker. Cinder starts with four fighters and a hall that trains at normal price; Thornwild had three, and pays 25% extra per call-up.
+  - **Results** (all pairings, 8 games a seat, mirror matches included): Thornwild wins **19%** on River Crossing (was 14%) and 27% on River Delta (unchanged). Concord 50/48%, Cinder 55/38%, Tidecourt 33/38%. Thornwild is still the weakest; the balance pass continues.
 - **Fix: seat balance.** On River Delta the west start won about 65% of bot games, whichever seat took it (swapping the starts flipped the result). Taking the first move turned out not to matter. Two causes:
   - **Starts on nav-cell edges:** the starts (260, 800) sat exactly on a 20px cell edge. `floor` puts a point and its mirror image in cells that aren't mirrors, so the two seats' path grids were offset by a cell. Starts are now on cell centres. Point-to-cell lookups (`cellCoord`) now send a point on an edge to the map-centre side, so mirrored points always land in mirrored cells.
   - **Tie-breaks:** the bot broke ties by scan order. It now breaks them by each unit's way toward the map centre.
