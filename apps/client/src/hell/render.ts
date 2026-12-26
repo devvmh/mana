@@ -20,6 +20,7 @@ import {
 } from '@mana/engine';
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture } from '../art.ts';
+import type { HellAnimator } from './anim.ts';
 
 export const HEX = 32;
 
@@ -94,6 +95,18 @@ export class HellRenderer {
   /** Art prefix per owner (sky, cin, tide, thorn), for faction-painted Delvers, Wardens and Gates. */
   private prefixes: Record<string, string> = {};
   private drawnRadius = -1;
+  /** Plays the last command back (walks, spawns, strikes); null draws the state as is. */
+  anim: HellAnimator | null = null;
+  private busy = false;
+
+  /** Where a piece is drawn this frame (mid-walk while animating). */
+  private at(id: string, h: Hex): Point {
+    return this.busy && this.anim ? this.anim.pos(id, h) : px(h);
+  }
+
+  private fade(id: string): number {
+    return this.busy && this.anim ? this.anim.alpha(id) : 1;
+  }
 
   constructor() {
     this.root.addChild(
@@ -160,12 +173,18 @@ export class HellRenderer {
     for (const c of this.texts.removeChildren()) c.destroy();
     this.used.clear();
 
+    this.busy = this.anim?.busy() ?? false;
     const view = ui.preview ?? s;
     this.drawOverlay(view, ui);
     this.drawMarks(view);
-    this.drawFx(ui);
-    const intents = planAllDemons(view);
-    this.drawIntents(view, intents);
+    // Mid-playback, the demons' plans and danger marks would describe where pieces end up, not
+    // where they are: show them once the playback is over.
+    const intents = this.busy ? [] : planAllDemons(view);
+    if (this.busy) this.drawAnimFx();
+    else {
+      this.drawFx(ui);
+      this.drawIntents(view, intents);
+    }
     this.drawBodies(view, ui, intents);
     for (const layer of [this.ground, this.figures]) {
       const n = this.used.get(layer) ?? 0;
@@ -363,10 +382,10 @@ export class HellRenderer {
       this.hpText(p, husk.hp);
     }
     for (const larva of Object.values(s.larvae)) {
-      const p = px(larva.hex);
+      const p = this.at(larva.id, larva.hex);
       const larvaTex = artTexture('hell-larva');
       if (larvaTex) {
-        this.sprite(this.figures, larvaTex, p.x, p.y + HEX * 0.45, HEX * 1.6);
+        this.sprite(this.figures, larvaTex, p.x, p.y + HEX * 0.45, HEX * 1.6, { alpha: this.fade(larva.id) });
         this.hpText({ x: p.x, y: p.y + HEX * 0.5 }, larva.hp);
         continue;
       }
@@ -375,14 +394,32 @@ export class HellRenderer {
         .stroke({ width: 2, color: 0x3a0a55 });
       this.hpText(p, larva.hp);
     }
+    if (this.busy && this.anim) {
+      for (const gh of this.anim.ghosts) {
+        const a = this.anim.ghostAlpha(gh);
+        const tex =
+          a === null
+            ? undefined
+            : this.pieceArt(gh.unit.owner, gh.unit.kind === 'warden' ? 'warden' : 'delver');
+        if (a === null || !tex) continue;
+        const p = px(gh.unit.hex);
+        this.sprite(this.figures, tex, p.x, p.y + HEX * 0.3 + (HEX * 2.1) / 8 + (1 - a) * 6, HEX * 2.1, {
+          alpha: a,
+          anchorY: 1,
+          tint: a < 1 ? 0xff7766 : 0xffffff,
+        });
+      }
+    }
     for (const u of Object.values(s.units)) {
-      const p = px(u.hex);
+      const p = this.at(u.id, u.hex);
+      const shown = this.fade(u.id);
+      if (shown <= 0) continue;
       const fresh = u.spawnedTurn >= s.turn;
       const selected = u.id === ui.selectedId;
       const palette = OWNER_COLORS[u.owner] ?? OWNER_COLORS.p1!;
       const color = u.kind === 'warden' ? palette.warden : palette.delver;
       if (selected) g.circle(p.x, p.y, 17).stroke({ width: 3, color: 0xffffff });
-      else if (!fresh && (u.movesLeft > 0 || !u.hasAttacked))
+      else if (!fresh && !this.busy && (u.movesLeft > 0 || !u.hasAttacked))
         g.circle(p.x, p.y, 16).stroke({ width: 1.5, color: 0xffffff, alpha: 0.5 });
       const unitTex = this.pieceArt(u.owner, u.kind === 'warden' ? 'warden' : 'delver');
       if (unitTex) {
@@ -391,7 +428,7 @@ export class HellRenderer {
           .fill({ color: 0x000000, alpha: 0.4 })
           .stroke({ width: 3, color, alpha: fresh ? 0.55 : 1 });
         this.sprite(this.figures, unitTex, p.x, p.y + HEX * 0.3 + (HEX * 2.1) / 8, HEX * 2.1, {
-          alpha: fresh ? 0.55 : 1,
+          alpha: (fresh ? 0.55 : 1) * shown,
           anchorY: 1,
         });
       } else if (u.kind === 'warden') {
@@ -413,7 +450,7 @@ export class HellRenderer {
           .fill({ color: 0x7fd58a })
           .stroke({ width: 0.5, color: 0x000000 });
       if (u.bloodiedUntil >= s.turn) g.circle(p.x - 12, p.y - 12, 3.5).fill({ color: 0xb01010 });
-      const danger = unitDanger(s, u.id, intents);
+      const danger = this.busy ? 'safe' : unitDanger(s, u.id, intents);
       if (danger !== 'safe') {
         g.circle(p.x + 12, p.y - 12, 5.5)
           .fill({ color: danger === 'red' ? COLORS.red : COLORS.orange })
@@ -425,7 +462,8 @@ export class HellRenderer {
       g.circle(p.x, p.y, 17).stroke({ width: 3, color: COLORS.red });
     }
     for (const d of s.demons) {
-      const p = px(d.hex);
+      const p = this.at(d.id, d.hex);
+      const shown = this.fade(d.id);
       const stroke = d.kind === 'wanderer' ? COLORS.wandererStroke : COLORS.demonStroke;
       g.circle(p.x, p.y, HEX * Math.sqrt(3) * (s.tuning.demon.sense + 0.5)).stroke({
         width: 1,
@@ -437,7 +475,9 @@ export class HellRenderer {
         g.ellipse(p.x, p.y + HEX * 0.35, HEX * 0.7, HEX * 0.3)
           .fill({ color: COLORS.demon, alpha: 0.6 })
           .stroke({ width: 3, color: stroke });
-        this.sprite(this.figures, demonTex, p.x, p.y + HEX * 0.35 + (HEX * 2.4) / 8, HEX * 2.4);
+        this.sprite(this.figures, demonTex, p.x, p.y + HEX * 0.35 + (HEX * 2.4) / 8, HEX * 2.4, {
+          alpha: shown,
+        });
         continue;
       }
       g.circle(p.x, p.y, HEX * 0.85)
@@ -452,6 +492,49 @@ export class HellRenderer {
     const t = label(String(hp), 10, 0xffffff);
     t.position.set(p.x, p.y);
     this.texts.addChild(t);
+  }
+
+  /** The playback's effects: strikes, spawn rings, floating harvest, and the computer's cue. */
+  private drawAnimFx() {
+    const g = this.marks;
+    const t = performance.now() / 1000;
+    for (const f of this.anim!.fx) {
+      const k = (t - f.t0) / f.dur;
+      if (k < 0 || k > 1) continue;
+      if (f.kind === 'cue') {
+        const pulse = 0.5 + 0.5 * Math.sin(k * Math.PI * 3);
+        const [a, ...rest] = f.pts;
+        if (!a) continue;
+        for (const b of rest) {
+          g.moveTo(a.x, a.y).lineTo(b.x, b.y).stroke({ width: 3, color: COLORS.gold, alpha: 0.7 });
+          g.circle(b.x, b.y, HEX * 0.55).stroke({ width: 2.5, color: COLORS.gold, alpha: 0.8 });
+        }
+        g.circle(a.x, a.y, HEX * (0.75 + 0.25 * pulse)).stroke({ width: 4, color: COLORS.gold, alpha: 0.95 });
+      } else if (f.kind === 'ring') {
+        g.circle(f.at.x, f.at.y, HEX * (0.4 + 0.7 * k)).stroke({ width: 4, color: f.color, alpha: 1 - k });
+      } else if (f.kind === 'strike') {
+        // The striker's line reaches out, then the target flashes with a cross.
+        const reach = Math.min(1, k * 2);
+        g.moveTo(f.from.x, f.from.y)
+          .lineTo(f.from.x + (f.at.x - f.from.x) * reach, f.from.y + (f.at.y - f.from.y) * reach)
+          .stroke({ width: 4, color: f.color, alpha: 0.85 });
+        if (k > 0.4) {
+          const a = 1 - (k - 0.4) / 0.6;
+          const r = HEX * 0.45;
+          g.moveTo(f.at.x - r, f.at.y - r)
+            .lineTo(f.at.x + r, f.at.y + r)
+            .moveTo(f.at.x + r, f.at.y - r)
+            .lineTo(f.at.x - r, f.at.y + r)
+            .stroke({ width: 5, color: f.color, alpha: a });
+          g.circle(f.at.x, f.at.y, HEX * 0.7).stroke({ width: 3, color: f.color, alpha: a });
+        }
+      } else {
+        const tx = label(f.text, 14, COLORS.gold);
+        tx.position.set(f.at.x, f.at.y - HEX * (0.6 + 0.6 * k));
+        tx.alpha = 1 - k * k;
+        this.texts.addChild(tx);
+      }
+    }
   }
 
   /** Marks from the last command: demon trails, catches, bites and harvest. */

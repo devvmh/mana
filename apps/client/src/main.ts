@@ -102,7 +102,9 @@ async function start(hook: ManaTestHook): Promise<void> {
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
   stage.appendChild(app.canvas);
-  if (mode !== 'menu') await loadArt();
+  // Fetch the art in the background; wait for it only just before the first board is drawn, so
+  // things like the join dialog don't sit behind a few megabytes of pictures.
+  const art = mode === 'menu' ? Promise.resolve() : loadArt();
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
   const camera = new Camera(world, app.canvas);
@@ -115,6 +117,7 @@ async function start(hook: ManaTestHook): Promise<void> {
     history.replaceState(null, '', url);
   }
 
+  if (mode === 'hell' || mode === 'skirmish') await art;
   if (mode === 'hell') {
     const renderer = new HellRenderer();
     world.addChild(renderer.root);
@@ -200,6 +203,7 @@ async function start(hook: ManaTestHook): Promise<void> {
         send: (cmd: MatchCommand, expectedVersion: number) =>
           socket?.send({ t: 'cmd', gameId, expectedVersion, cmd }),
       };
+      await art;
       match = new MatchController(gameId, parts, { initial: first.view as MatchState, remote });
       const copy = document.getElementById('copy-invite') as HTMLButtonElement;
       const showInvite = (g: GameSummary) => {
@@ -246,6 +250,7 @@ async function start(hook: ManaTestHook): Promise<void> {
     } else {
       const f1 = url.searchParams.get('f1');
       const f2 = url.searchParams.get('f2');
+      await art;
       match = new MatchController(seed ?? randomSeed(), parts, {
         ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
         ...(OW_MAPS[url.searchParams.get('map') ?? '']

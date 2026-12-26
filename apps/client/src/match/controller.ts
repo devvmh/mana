@@ -5,8 +5,11 @@ import {
   type MatchCommand,
   type MatchPhase,
   type MatchState,
+  BUILDING_DEFS,
   FACTIONS,
+  type Hex,
   newMatch,
+  UNIT_DEFS,
   type HellEvent,
   type OwEvent,
   type OwMap,
@@ -50,7 +53,11 @@ export type MatchParts = {
  * camera per world, and puts up the pass-the-device screen between players.
  */
 /** How long the camera takes to glide to the computer's next action. */
-const PAN_MS = 450;
+const PAN_MS = 550;
+/** How long the computer's next action is pointed out before it happens. */
+const CUE_MS = 650;
+/** The camera zooms in at least this far to follow the computer (the whole-map view is ~0.5). */
+const AI_ZOOM = 0.9;
 
 export class MatchController {
   state: MatchState;
@@ -69,8 +76,11 @@ export class MatchController {
   private readonly bot: MatchBot;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private aiSteps = 0;
-  /** The computer's next command, held while the camera pans to it. */
-  private aiNext: MatchCommand | null = null;
+  /** The computer's next command, held while the camera pans to it and it's pointed out. */
+  private aiNext: { cmd: MatchCommand; stage: 'pan' | 'cue' | 'go' } | null = null;
+  private viewTimer: ReturnType<typeof setTimeout> | null = null;
+  /** What the computer is doing, for the banner. */
+  private aiCaption: string | null = null;
   /** Pause before the computer's next step (longer after something worth watching). */
   private aiWait = 0;
 
@@ -153,25 +163,47 @@ export class MatchController {
     this.aiTimer = setTimeout(() => this.aiStep(), this.aiWait || this.aiDelay);
   }
 
+  /** Slow, watchable AI turns. A tiny aiDelay (the e2e tests) skips waits and cues. */
+  private get watch(): boolean {
+    return this.aiDelay >= 100;
+  }
+
   private aiStep() {
     this.aiTimer = null;
     if (!this.aiTurn) return;
-    if (this.view === 'overworld' && this.ow.animating) {
-      this.aiTimer = setTimeout(() => this.aiStep(), 60);
+    const later = (ms: number) => (this.aiTimer = setTimeout(() => this.aiStep(), ms));
+    if (this.watch && (this.viewTimer || this.ow.animating || this.hell.animating)) {
+      later(60);
       return;
     }
-    let cmd = this.aiNext;
-    this.aiNext = null;
-    if (!cmd) {
+    if (!this.aiNext) {
       // A safety valve: a turn is never more than 250 commands.
-      cmd = ++this.aiSteps > 250 ? { type: 'endTurn' } : this.bot.nextCommand(this.state, this.aiRng);
-      const focus = this.focusOf(cmd);
-      if (focus && this.panTo(focus)) {
-        this.aiNext = cmd;
-        this.aiTimer = setTimeout(() => this.aiStep(), PAN_MS + 120);
+      const cmd: MatchCommand =
+        ++this.aiSteps > 250 ? { type: 'endTurn' } : this.bot.nextCommand(this.state, this.aiRng);
+      this.aiNext = { cmd, stage: this.watch ? 'pan' : 'go' };
+    }
+    const next = this.aiNext;
+    const focus = next.stage === 'go' ? null : this.focusOf(next.cmd);
+    if (next.stage === 'pan') {
+      next.stage = 'cue';
+      if (focus?.world === 'ow' && this.view === 'overworld' && this.glideTo(focus.pts)) {
+        later(PAN_MS + 120);
         return;
       }
     }
+    if (next.stage === 'cue') {
+      next.stage = 'go';
+      this.aiCaption = this.captionOf(next.cmd);
+      this.renderBanner();
+      if (focus) {
+        if (focus.world === 'ow') this.ow.cue(focus.pts);
+        else this.hell.cue(focus.hexes);
+        later(CUE_MS);
+        return;
+      }
+    }
+    this.aiNext = null;
+    let cmd = next.cmd;
     let r = applyMatchCommand(this.state, cmd);
     if (!r.ok) {
       cmd = this.state.phase === 'hell' ? { type: 'endTurn' } : { type: 'enterHell' };
@@ -179,7 +211,10 @@ export class MatchController {
       if (!r.ok) r = applyMatchCommand(this.state, (cmd = { type: 'endTurn' }));
       if (!r.ok) return;
     }
-    if (cmd.type === 'endTurn') this.aiSteps = 0;
+    if (cmd.type === 'endTurn') {
+      this.aiSteps = 0;
+      this.aiCaption = null;
+    }
     const visible = r.owEvents.length + r.hellEvents.length > 0;
     this.aiWait = visible ? this.aiDelay : Math.min(this.aiDelay, 150);
     this.state = r.state;
@@ -188,41 +223,145 @@ export class MatchController {
     this.afterChange();
   }
 
-  /** Where in the Overworld a computer command happens, if it's worth looking at. */
-  private focusOf(cmd: MatchCommand): { x: number; y: number }[] | null {
-    if (cmd.type !== 'ow' || this.view !== 'overworld') return null;
-    const s = this.state.ow;
-    const c = cmd.cmd;
-    const unit = 'unitId' in c ? s.units[c.unitId] : undefined;
-    if (!unit) return null;
-    const pts = [unit.pos];
-    if ('to' in c) pts.push(c.to);
-    if ('targetId' in c) {
-      const t = s.units[c.targetId] ?? s.buildings[c.targetId];
-      if (t) pts.push(t.pos);
+  /** Where a computer command happens: the actor first, then what it acts on. */
+  private focusOf(
+    cmd: MatchCommand,
+  ): { world: 'ow'; pts: { x: number; y: number }[] } | { world: 'hell'; hexes: Hex[] } | null {
+    if (cmd.type === 'ow') {
+      const s = this.state.ow;
+      const c = cmd.cmd;
+      const actor =
+        'unitId' in c ? s.units[c.unitId] : 'buildingId' in c ? s.buildings[c.buildingId] : undefined;
+      if (!actor) return null;
+      const pts = [actor.pos];
+      if ('to' in c) pts.push(c.to);
+      if ('pos' in c) pts.push(c.pos);
+      if ('targetId' in c) {
+        const t = s.units[c.targetId] ?? s.buildings[c.targetId];
+        if (t) pts.push(t.pos);
+      }
+      return { world: 'ow', pts };
     }
-    return pts;
+    if (cmd.type === 'hell') {
+      const s = this.state.hell;
+      const c = cmd.cmd;
+      if (c.type === 'spawn') return { world: 'hell', hexes: [c.hex] };
+      if (c.type === 'moveGate') {
+        const g = s.gates.find((x) => x.id === c.gateId);
+        return g ? { world: 'hell', hexes: [g.hex, c.to] } : null;
+      }
+      const u = s.units[c.unitId];
+      if (!u) return null;
+      const hexes = [u.hex];
+      if (c.type === 'move') hexes.push(c.to);
+      if (c.type === 'offering') hexes.push(c.hex);
+      if (c.type === 'attack') {
+        const t = s.units[c.targetId] ?? s.husks[c.targetId];
+        if (t) hexes.push(t.hex);
+      }
+      if (c.type === 'cleanse') {
+        const h = s.husks[c.huskId];
+        if (h) hexes.push(h.hex);
+      }
+      return { world: 'hell', hexes };
+    }
+    return null;
   }
 
-  /** Glide the camera so these world points are comfortably on screen. False if they already are. */
-  private panTo(pts: { x: number; y: number }[]): boolean {
+  /** The banner's line for what the computer is doing. */
+  private captionOf(cmd: MatchCommand): string | null {
+    if (cmd.type === 'enterHell') return 'goes down to Hell';
+    if (cmd.type === 'endTurn') return 'ends its turn';
+    if (cmd.type === 'ow') {
+      const s = this.state.ow;
+      const c = cmd.cmd;
+      const unit = (id: string) => UNIT_DEFS[s.units[id]?.defId ?? '']?.name ?? 'unit';
+      const target = (id: string) =>
+        UNIT_DEFS[s.units[id]?.defId ?? '']?.name ??
+        BUILDING_DEFS[s.buildings[id]?.defId ?? '']?.name ??
+        'target';
+      switch (c.type) {
+        case 'move':
+        case 'order':
+          return `moves its ${unit(c.unitId)}`;
+        case 'attack':
+        case 'moveAttack':
+          return `its ${unit(c.unitId)} attacks your ${target(c.targetId)}`;
+        case 'build':
+          return `starts a ${BUILDING_DEFS[c.defId]?.name ?? 'building'}`;
+        case 'train':
+        case 'trainFrom':
+          return `trains a ${UNIT_DEFS[c.defId]?.name ?? 'unit'}`;
+        case 'heal':
+          return `heals its ${unit(c.unitId)}`;
+        case 'forage':
+          return `its ${unit(c.unitId)} forages`;
+        case 'rite':
+          return `its ${unit(c.unitId)} performs a rite`;
+        case 'convert':
+          return `its ${unit(c.unitId)} converts your ${target(c.targetId)}`;
+        default:
+          return null;
+      }
+    }
+    const s = this.state.hell;
+    const c = cmd.cmd;
+    const piece = (id: string) => (s.units[id]?.kind === 'warden' ? 'Warden' : 'Delver');
+    switch (c.type) {
+      case 'spawn':
+        return `spawns a ${c.kind === 'warden' ? 'Warden' : 'Delver'}`;
+      case 'move':
+        return `moves its ${piece(c.unitId)}`;
+      case 'attack':
+        return s.husks[c.targetId]
+          ? `its ${piece(c.unitId)} strikes a Husk`
+          : `its ${piece(c.unitId)} strikes your ${piece(c.targetId)}`;
+      case 'offering':
+        return 'makes an Offering to the demons';
+      case 'cleanse':
+        return 'cleanses a Husk';
+      case 'moveGate':
+        return 'moves its Gate-Shade';
+      default:
+        return null;
+    }
+  }
+
+  /**
+   * Glide the camera to these world points, zooming in if the view is too far out to make out the
+   * pieces. False if they're already comfortably in view.
+   */
+  private glideTo(pts: { x: number; y: number }[]): boolean {
     const { owRenderer, camera, screen } = this.parts;
     const sc = screen();
+    const from = camera.state;
     const g = pts.map((p) => owRenderer.root.toGlobal(new Point(p.x, p.y)));
     const mx = sc.width * 0.2;
     const my = sc.height * 0.2;
-    if (g.every((p) => p.x > mx && p.x < sc.width - mx && p.y > my && p.y < sc.height - my)) return false;
-    const cx = g.reduce((a, p) => a + p.x, 0) / g.length;
-    const cy = g.reduce((a, p) => a + p.y, 0) / g.length;
-    const dx = sc.width / 2 - cx;
-    const dy = sc.height / 2 - cy;
+    const inView = g.every((p) => p.x > mx && p.x < sc.width - mx && p.y > my && p.y < sc.height - my);
+    if (inView && from.scale >= AI_ZOOM * 0.95) return false;
+    // In the camera's own (unscaled) coordinates, so the target is easy to place.
+    const local = g.map((p) => ({ x: (p.x - from.x) / from.scale, y: (p.y - from.y) / from.scale }));
+    const xs = local.map((p) => p.x);
+    const ys = local.map((p) => p.y);
+    const w = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    const fit = Math.min(w > 0 ? (sc.width * 0.6) / w : Infinity, h > 0 ? (sc.height * 0.6) / h : Infinity);
+    const scale = Math.max(from.scale, Math.min(AI_ZOOM, fit));
+    const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+    const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+    const to = { x: sc.width / 2 - cx * scale, y: sc.height / 2 - cy * scale, scale };
     const t0 = performance.now();
-    let done = 0;
     const tick = () => {
       const k = Math.min(1, (performance.now() - t0) / PAN_MS);
       const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
-      camera.panBy(dx * (e - done), dy * (e - done));
-      done = e;
+      // Zoom about the moving centre so the action slides smoothly into the middle.
+      const s = from.scale + (to.scale - from.scale) * e;
+      const sx = sc.width / 2;
+      const sy = sc.height / 2;
+      const c0 = { x: (sx - from.x) / from.scale, y: (sy - from.y) / from.scale };
+      const c = { x: c0.x + (cx - c0.x) * e, y: c0.y + (cy - c0.y) * e };
+      camera.restore({ x: sx - c.x * s, y: sy - c.y * s, scale: s });
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -315,6 +454,21 @@ export class MatchController {
       $('ow-gameover').hidden = false;
       return;
     }
+    // Against the computer, let the demon phase play out before leaving Hell.
+    if (
+      this.view === 'hell' &&
+      s.phase !== 'hell' &&
+      this.aiSeats.size > 0 &&
+      this.watch &&
+      this.hell.animating
+    ) {
+      if (!this.viewTimer)
+        this.viewTimer = setTimeout(() => {
+          this.viewTimer = null;
+          this.afterChange();
+        }, 100);
+      return;
+    }
     if (this.view !== s.phase) this.show(s.phase);
     // Pass-the-device only when two humans share it.
     if (this.lastPlayer !== activePlayer(s) && !this.remote && this.aiSeats.size === 0) this.handoff();
@@ -370,7 +524,11 @@ export class MatchController {
     const status = $('phase-status');
     if (!this.remote && this.aiSeats.size > 0) {
       status.textContent =
-        s.status === 'ended' ? 'Game over' : this.aiTurn ? 'The computer is playing…' : 'Your turn';
+        s.status === 'ended'
+          ? 'Game over'
+          : this.aiTurn
+            ? `The computer ${this.aiCaption ?? 'is playing…'}`
+            : 'Your turn';
       status.dataset.yours = String(!this.aiTurn);
     } else if (!this.remote) status.textContent = '';
     else if (this.remote.game.status === 'waiting') status.textContent = 'Waiting for an opponent to join';

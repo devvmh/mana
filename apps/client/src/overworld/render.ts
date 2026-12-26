@@ -17,7 +17,7 @@ import {
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
-import type { OwAnimator } from './anim.ts';
+import { CUE, type OwAnimator } from './anim.ts';
 import { drawShot } from './shots.ts';
 
 export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
@@ -325,6 +325,17 @@ export class OwRenderer {
         });
     }
     for (const sh of anim.shots) drawShot(this.overlay, sh, t);
+    for (const c of anim.cues) {
+      const k = Math.min(1, (t - c.t0) / CUE);
+      const pulse = 0.5 + 0.5 * Math.sin(k * Math.PI * 3);
+      const [a, ...rest] = c.pts;
+      if (!a) continue;
+      for (const b of rest) {
+        this.dashedPath([a, b], 0xffd76a, 0.85);
+        this.overlay.circle(b.x, b.y, 14).stroke({ width: 2.5, color: 0xffd76a, alpha: 0.85 });
+      }
+      this.overlay.circle(a.x, a.y, 26 + 8 * pulse).stroke({ width: 4, color: 0xffd76a, alpha: 0.95 });
+    }
   }
 
   /** A dashed polyline (Pixi has no native dashes). */

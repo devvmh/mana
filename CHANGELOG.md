@@ -2,6 +2,13 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Watching the computer play.**
+  - **Hell animates:** pieces walk hex by hex, spawns fade in, strikes and bites flash, and harvests float up. A demon phase plays one demon at a time. Demon plans and danger marks come back once the playback ends.
+  - **Marker first:** before each computer action, a gold marker pulses on the piece, with a line to where it's going or what it's hitting.
+  - **Caption:** the banner names the action, for example "The computer trains a Cinder Thrall".
+  - **Zoom:** in the Overworld, the camera zooms in to follow the action when the view is too far out to make out the pieces.
+  - **Demon phase:** against the computer, the view stays in Hell until the demon phase has finished playing.
+- **Faster join:** the art now loads in the background, so the online join dialog no longer waits for it.
 - **Playtest fixes.**
   - **Closer starts:** on both maps the halls start about a quarter closer, 1600 apart instead of 2200, so armies meet sooner. River Crossing's start moved clear of the west pond.
   - **Easier to inspect enemies:** the whole painted figure is clickable and hoverable, not just its base, and fliers too. Hovering shows the details card.
