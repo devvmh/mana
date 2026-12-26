@@ -29,7 +29,6 @@ const SHARED = [
   'terrain-ground',
   'terrain-water',
   'terrain-forest',
-  'terrain-cliff',
   'terrain-scorch',
 ];
 
