@@ -39,6 +39,9 @@ export type AppOptions = {
 
 const MAX_WS_MESSAGE_BYTES = 64 * 1024;
 
+/** How often the server checks that each socket is still there. */
+const SOCKET_SWEEP_MS = 30_000;
+
 export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   const base = normalizeBasePath(opts.basePath);
   const app = Fastify({ logger: opts.logger ?? false, trustProxy: true });
@@ -118,7 +121,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
   });
 
   // ── Live play ──
-  type Conn = { socket: WebSocket; player: Player | null; games: Set<string> };
+  type Conn = { socket: WebSocket; player: Player | null; games: Set<string>; alive: boolean };
   const conns = new Set<Conn>();
   const sendTo = (c: Conn, msg: ServerMessage) => {
     if (c.socket.readyState === c.socket.OPEN) c.socket.send(JSON.stringify(msg));
@@ -218,12 +221,34 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     engineVersion: ENGINE_VERSION,
   }));
 
+  // Drop connections that have gone silent (a phone that slept, a cut cable): ping each one, and
+  // one that hasn't answered anything by the next round is gone.
+  const sweep = setInterval(() => {
+    for (const c of conns) {
+      if (!c.alive) {
+        c.socket.terminate();
+        conns.delete(c);
+        continue;
+      }
+      c.alive = false;
+      try {
+        c.socket.ping();
+      } catch {
+        // Closing anyway.
+      }
+    }
+  }, SOCKET_SWEEP_MS);
+  sweep.unref?.();
+  app.addHook('onClose', async () => clearInterval(sweep));
+
   app.get(`${base}ws`, { websocket: true }, (socket) => {
-    const conn: Conn = { socket, player: null, games: new Set() };
+    const conn: Conn = { socket, player: null, games: new Set(), alive: true };
     conns.add(conn);
     socket.on('close', () => conns.delete(conn));
+    socket.on('pong', () => (conn.alive = true));
     const send = (msg: ServerMessage) => sendTo(conn, msg);
     socket.on('message', (raw) => {
+      conn.alive = true;
       let parsed;
       try {
         parsed = ClientMessage.safeParse(JSON.parse(String(raw)));

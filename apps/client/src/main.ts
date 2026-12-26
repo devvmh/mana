@@ -66,6 +66,8 @@ export type ManaTestHook = {
   art: () => string[];
   /** Offline match: its replay so far. */
   recording?: () => unknown;
+  /** Online: the game socket (tests cut it to check reconnecting). */
+  socket?: ManaSocket;
 };
 
 declare global {
@@ -229,13 +231,18 @@ async function start(hook: ManaTestHook): Promise<void> {
   }
 
   let socket: ManaSocket | null = null;
+  /** The online match, told about drops and reconnects. */
+  let onLink: ((st: SocketStatus) => void) | null = null;
   const onSocketStatus = (st: SocketStatus) => {
+    onLink?.(st);
     hook.status.socket = st.connected ? 'ok' : 'error';
     if (st.rttMs !== undefined) hook.status.rttMs = st.rttMs;
     setStatus(
       'status-socket',
       hook.status.socket,
-      st.connected ? `connected · ${st.rttMs ?? '?'} ms` : 'reconnecting…',
+      st.connected
+        ? `connected · ${st.rttMs ?? '?'} ms`
+        : `reconnecting…${st.queued ? ` (${st.queued} move${st.queued === 1 ? '' : 's'} to send)` : ''}`,
     );
   };
 
@@ -313,6 +320,8 @@ async function start(hook: ManaTestHook): Promise<void> {
         },
       });
       socket.subscribe(gameId);
+      onLink = (st) => match.connection(st);
+      hook.socket = socket;
       hook.game = () => ({
         gameId,
         invite: remote.game.invite,

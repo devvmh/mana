@@ -2,6 +2,12 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Online play survives flaky connections.**
+  - The client pings every 5 s. A link with no answer in 4 s (or a connection with no welcome in 6 s) counts as dead and is replaced, so a sleeping phone or a Wi-Fi switch no longer leaves a "connected" socket that hears nothing.
+  - Reconnects use jittered exponential backoff (up to 10 s), and retry at once when the browser comes back online or the tab wakes up.
+  - Moves made while disconnected are queued and sent in order on reconnect. The server still checks each one's version, so a stale move is rejected and the game resyncs.
+  - The banner says "Reconnecting…" (and that your moves will be sent). The socket status shows a smoothed round trip and the queue.
+  - The server pings every socket every 30 s and drops the ones that have gone silent.
 - **Replays.**
   - The menu gains a **Replays** page with your last 5 finished offline matches. You can also open a replay file there (button or drop).
   - Game over has a **Watch the replay** button. Online games come from the server once they've ended.
