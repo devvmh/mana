@@ -137,7 +137,7 @@ Koster's four needs, applied:
   - **Carry:** transports other units.
 - **Air:** ignores terrain. Only ranged, magic, and anti-air attacks can hit it.
 - **Water:** naval units are restricted to water polygons. Amphibious units can use both.
-- **Starting forces** aim at about 15 mana of units besides the Sovereign and Hall: Skyhold a Builder and 2 Spearmen (14), Cinder a Builder, an Imp and 6 Thralls (15). Tidecourt keeps a Builder, 2 Reefguard and a Priest (23); Thornwild an Elder, 2 Wolfkin, a Stormcrow and a Treewalker (36).
+- **Starting forces** are worth 20–30 mana, counting the Hall as 10 (the Sovereign is free): Skyhold a Hall, a Builder and 2 Spearmen (24); Cinder a Hall, a Builder, an Imp and 6 Thralls (25); Thornwild an Elder, a Wolfkin, a Stormcrow and a Treewalker (30). Tidecourt is 33 for now: a Hall, a Builder, 2 Reefguard and a Priest.
 - **Rebuilding the Hall:** if your Hall is destroyed, your Sovereign can raise it again (10 mana, 2 turns).
 - **Buildings** (all factions except Thornwild): placed anywhere valid with a circular footprint. A builder starts them, and they take N turns to complete (the builder must stay within range). They train units (cost mana, appear next turn) and give passive bonuses. Key economic buildings:
   - **Granary** (faction-flavoured name): +1 Food per turn to your Hell ration and +2 to your Food cap. You can have at most 3.
