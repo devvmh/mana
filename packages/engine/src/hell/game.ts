@@ -17,6 +17,8 @@ import {
   cleanseTargets,
   offeringHexes,
   unitMove,
+  foodCap,
+  foodRation,
 } from './query.ts';
 import { type DeepPartial, type HellTuning, resolveTuning } from './tuning.ts';
 import {
@@ -154,8 +156,8 @@ function startTurn(s: HellState, events: HellEvent[]) {
     else delete s.sin[k];
   }
 
-  const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
-  const cap = s.tuning.food.cap + (p.foodCapBonus ?? 0);
+  const ration = foodRation(s, pid);
+  const cap = foodCap(s, pid);
   if (ration > 0) p.food = Math.max(p.food, Math.min(cap, p.food + ration));
   for (const r of s.tuning.food.resupply ?? []) {
     if (r.turn === s.turn) {

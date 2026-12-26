@@ -10,7 +10,7 @@ export const DEFAULT_HELL_TUNING = {
    * Food: what you start with, a per-turn ration (it stops adding once you hold `cap`), and one-off
    * resupplies at the start of given turns. The solo sandbox is lean: 8 to start, 8 more on turn 10.
    */
-  food: { start: 8, ration: 0, cap: 8, resupply: [{ turn: 10, amount: 8 }] },
+  food: { start: 8, ration: 0, cap: 8, resupply: [{ turn: 10, amount: 8 }], perGate: { ration: 0, cap: 0 } },
   unitCapPerGate: 5,
   units: {
     delver: { food: 2, hp: 2, move: 1, attack: 0 },

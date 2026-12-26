@@ -217,3 +217,20 @@ export function legalCommands(s: HellState): HellCommand[] {
 export function edgeHexes(s: HellState): Hex[] {
   return hexesInRange(ORIGIN, s.map.radius).filter((h) => hexDistance(h, ORIGIN) === s.map.radius);
 }
+
+/** Gates a player holds (open or not): each adds to their Food ration and cap in a match. */
+const gatesHeld = (s: HellState, pid: string): number => s.gates.filter((g) => g.owner === pid).length;
+
+/** Food a player gains each turn: the base ration, per gate held, plus Granaries. */
+export function foodRation(s: HellState, pid: string): number {
+  const p = s.players[pid];
+  return (
+    s.tuning.food.ration + (s.tuning.food.perGate?.ration ?? 0) * gatesHeld(s, pid) + (p?.foodBonus ?? 0)
+  );
+}
+
+/** Most Food a player can hold from rations: the flat cap, per gate held, plus Granaries. */
+export function foodCap(s: HellState, pid: string): number {
+  const p = s.players[pid];
+  return s.tuning.food.cap + (s.tuning.food.perGate?.cap ?? 0) * gatesHeld(s, pid) + (p?.foodCapBonus ?? 0);
+}

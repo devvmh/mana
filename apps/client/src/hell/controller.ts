@@ -14,6 +14,8 @@ import {
   type HellState,
   type Demon,
   explainDemon,
+  foodCap,
+  foodRation,
   hexDistance,
   hexKey,
   newHellGame,
@@ -355,10 +357,11 @@ export class HellController {
 
   private renderHud(selectedId: string | null) {
     const s = this.state;
-    const p = s.players[s.activePlayer];
+    const pid = s.activePlayer;
+    const p = s.players[pid];
     if (!p) return;
-    const ration = s.tuning.food.ration + (p.foodBonus ?? 0);
-    const cap = ration > 0 ? s.tuning.food.cap + (p.foodCapBonus ?? 0) : null;
+    const ration = foodRation(s, pid);
+    const cap = ration > 0 ? foodCap(s, pid) : null;
     $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
     $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
     // Next turn's harvest, live: it follows a hovered move's preview, then the move itself.
