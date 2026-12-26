@@ -147,6 +147,22 @@ export function pathCost(map: OwMap, path: Vec[], air: boolean): number {
   return cost;
 }
 
+/**
+ * The nav cell index along one axis for coordinate `v` (map size `size`, `n` cells). A point
+ * exactly on a cell edge goes to the cell on the map-centre side, so a point and its mirror image
+ * (size - v) always land in mirrored cells. Plain floor sends both to the same side, which made
+ * the two seats of a mirrored map path differently.
+ */
+export function cellCoord(v: number, size: number, n: number): number {
+  const k = v / CELL;
+  const c = Number.isInteger(k) && v >= size / 2 ? k - 1 : Math.floor(k);
+  return Math.min(n - 1, Math.max(0, c));
+}
+
+/** The nav cell index (row-major) of point `p`. */
+export const cellIndex = (map: OwMap, p: Vec, cols: number, rows: number): number =>
+  cellCoord(p.y, map.height, rows) * cols + cellCoord(p.x, map.width, cols);
+
 export type CostField = { cols: number; rows: number; cost: Float64Array; parent: Int32Array; start: number };
 
 class MinHeap {
@@ -205,8 +221,8 @@ export function costField(map: OwMap, q: MoveQuery): CostField {
   const n = cols * rows;
   const cost = new Float64Array(n).fill(Infinity);
   const parent = new Int32Array(n).fill(-1);
-  const sc = Math.min(cols - 1, Math.max(0, Math.floor(q.from.x / CELL)));
-  const sr = Math.min(rows - 1, Math.max(0, Math.floor(q.from.y / CELL)));
+  const sc = cellCoord(q.from.x, map.width, cols);
+  const sr = cellCoord(q.from.y, map.height, rows);
   const start = sr * cols + sc;
   const limit = q.budget + CELL * 2;
   // Rasterise blocking bodies once, so the search does array lookups only.
@@ -275,8 +291,8 @@ export function findPath(
     if (q.air) return null;
   }
   const { cols, rows } = field;
-  const tc = Math.min(cols - 1, Math.max(0, Math.floor(to.x / CELL)));
-  const tr = Math.min(rows - 1, Math.max(0, Math.floor(to.y / CELL)));
+  const tc = cellCoord(to.x, map.width, cols);
+  const tr = cellCoord(to.y, map.height, rows);
   // The destination's own cell can be marked blocked even when the exact spot is free: a spot
   // touching another body (as a melee attacker must) sits in a cell whose centre is inside that
   // body's inflated footprint. So finish from the cheapest nearby reachable cell that has a clear

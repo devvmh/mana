@@ -7,6 +7,8 @@ import {
   dist,
   BUILDING_DEFS,
   approachSpot,
+  cellIndex,
+  roundVec,
   canForage,
   exactClearance,
   canTrainFrom,
@@ -109,7 +111,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   /**
    * Terrain-aware distance to a goal: Dijkstra outwards from the goal over static terrain for the
    * unit's movement domain, so armies walk round lagoons to the fords instead of hugging the shore.
-   * Cached per goal cell, domain and size. Air (and unreachable goals) use straight-line distance.
+   * Cached per goal point, domain and size. Air (and unreachable goals) use straight-line distance.
    */
   const goalFields = new Map<string, CostField>();
   function goalDistance(s: OwState, u: OwUnit, goal: Vec): (p: Vec) => number {
@@ -117,7 +119,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const straight = (p: Vec) => dist(p, goal);
     if (d.air) return straight;
     const domain = d.domain ?? 'ground';
-    const key = `${s.map.id}:${Math.floor(goal.x / CELL)},${Math.floor(goal.y / CELL)}:${domain}:${d.radius}`;
+    const key = `${s.map.id}:${goal.x},${goal.y}:${domain}:${d.radius}`;
     let f = goalFields.get(key);
     if (!f) {
       if (goalFields.size > 400) goalFields.clear();
@@ -134,7 +136,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     const field = f;
     return (p: Vec) => {
-      const c = field.cost[Math.floor(p.y / CELL) * field.cols + Math.floor(p.x / CELL)] ?? Infinity;
+      const c = field.cost[cellIndex(s.map, p, field.cols, field.rows)] ?? Infinity;
       return Number.isFinite(c) ? c : straight(p) + 1e5;
     };
   }
@@ -151,7 +153,13 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const p = { x: ((i % field.cols) + 0.5) * CELL, y: (Math.floor(i / field.cols) + 0.5) * CELL };
       cands.push({ p, d: score(p) });
     }
-    cands.sort((a, b) => a.d - b.d);
+    // Ties broken relative to the unit's way toward the map centre (forward first, then one fixed
+    // side), which is the same for both seats on a mirrored map. Scan order isn't.
+    const cx = s.map.width / 2 - u.pos.x;
+    const cy = s.map.height / 2 - u.pos.y;
+    const fwd = (p: Vec) => (p.x - u.pos.x) * cx + (p.y - u.pos.y) * cy;
+    const side = (p: Vec) => (p.x - u.pos.x) * cy - (p.y - u.pos.y) * cx;
+    cands.sort((a, b) => a.d - b.d || fwd(b.p) - fwd(a.p) || side(a.p) - side(b.p));
     const here = score(u.pos);
     for (const c of cands.slice(0, 8)) {
       if (c.d >= here - 5) break;
@@ -193,14 +201,19 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     } else {
       const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
       const base = hall?.pos ?? u.pos;
-      // Try a ring of sites around the hall, nearest the builder first.
+      // Try a ring of sites around the hall, nearest the builder first. The ring starts facing the
+      // enemy, so both seats search the same way on a mirrored map (a fixed start angle made the
+      // west player build toward the enemy and the east player toward the wall).
+      const facing = base.x < s.map.width / 2 ? 0 : Math.PI;
       const sites: Vec[] = [];
       for (let ring = 90; ring <= 210; ring += 60) {
         for (let k = 0; k < 12; k++)
-          sites.push({
-            x: base.x + ring * Math.cos((k * Math.PI) / 6),
-            y: base.y + ring * Math.sin((k * Math.PI) / 6),
-          });
+          sites.push(
+            roundVec({
+              x: base.x + ring * Math.cos(facing + (k * Math.PI) / 6),
+              y: base.y + ring * Math.sin(facing + (k * Math.PI) / 6),
+            }),
+          );
       }
       sites.sort((a, b) => dist(a, u.pos) - dist(b, u.pos));
       for (const p of sites)
