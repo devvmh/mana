@@ -15,6 +15,7 @@ import {
   exactClearance,
   canTrainFrom,
   heldRifts,
+  inForest,
   planRite,
   RIFT_HOLD_RADIUS,
   RIFT_SNAP,
@@ -61,6 +62,9 @@ export type MatchBotOptions = {
 };
 
 // The one Rift Stone sits in the contested middle: raise an army before walking a builder there.
+/** How much further from its goal a forest-loving unit will stop to stand in the woods. */
+const FOREST_PULL = 40;
+
 const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie'] as const;
 
 /**
@@ -162,7 +166,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const field = unitCostField(s, u);
     const far = goalDistance(s, u, goal);
     // Ranged units keep at range, measured along the path, so they don't park across a lake from the enemy.
-    const score = (p: Vec) => (keepAway > 0 ? Math.abs(far(p) - keepAway) : far(p));
+    // Factions the woods shield (Thornwild) like to stop under the trees: worth a short detour.
+    const woods =
+      !unitDef(u).air && factionOf(s.factions?.[u.owner]).forestGuard > 0
+        ? (p: Vec) => (inForest(s.map, p) ? FOREST_PULL : 0)
+        : () => 0;
+    const score = (p: Vec) => (keepAway > 0 ? Math.abs(far(p) - keepAway) : far(p)) - woods(p);
     const cands: { p: Vec; d: number }[] = [];
     for (let i = 0; i < field.cost.length; i++) {
       const c = field.cost[i]!;
