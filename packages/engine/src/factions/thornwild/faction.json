@@ -85,7 +85,7 @@
       "attack": 6,
       "attackType": "melee",
       "armor": "heavy",
-      "keywords": ["fortify", "camouflage"],
+      "keywords": ["fortify", "camouflage", "flammable"],
       "cost": 10,
       "blurb": "Heavy and patient (Fortify). In a forest it is camouflaged: only enemies within 80 can attack it, and its attacks draw no retaliation. Starts in the forest nearest the enemy."
     },

@@ -14,6 +14,8 @@ import {
   calledCost,
   canBoard,
   canForage,
+  canScorch,
+  canActOw,
   canUnload,
   forestGuardAt,
   roundVec,
@@ -93,6 +95,8 @@ export class OwController {
   private hoverTrain: string | null = null;
   /** Choosing an enemy for a Siren to convert. */
   private converting = false;
+  /** A Burn unit choosing a spot of ground to set alight. */
+  private scorching = false;
   /** A loaded carrier is choosing where to put its rider ashore. */
   private unloading = false;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
@@ -221,6 +225,7 @@ export class OwController {
     this.inspectId = null;
     this.selectedBuildingId = null;
     this.training = null;
+    this.scorching = false;
     this.placing = null;
     this.pendingTouch = null;
     this.hoverPath = null;
@@ -337,6 +342,8 @@ export class OwController {
         return `${name(e.unitId)} heals ${e.healed.length} unit${e.healed.length === 1 ? '' : 's'} (+${e.healed.reduce((t, h) => t + h.amount, 0)} HP).`;
       case 'converted':
         return `<b class="gold">${name(e.unitId)} converts ${name(e.targetId)}!</b>`;
+      case 'scorched':
+        return `${name(e.unitId)} hurls fire at the ground.`;
       case 'burnStarted':
         return `${who(e.owner)} sets the ground <b class="red">ablaze</b>.`;
       case 'burned':
@@ -431,6 +438,15 @@ export class OwController {
       }
       return;
     }
+    if (sel && this.scorching) {
+      this.scorching = false;
+      const why = canScorch(s, sel, p);
+      if (why) {
+        toast(`Can't set a fire there: ${why}.`);
+        this.update();
+      } else this.dispatch({ type: 'scorch', unitId: sel.id, pos: roundVec(p) });
+      return;
+    }
     const hit = this.unitAt(p);
     if (sel && this.converting) {
       this.converting = false;
@@ -489,6 +505,7 @@ export class OwController {
       this.inspectId = null;
       this.selectedId = hit.id === this.selectedId ? null : hit.id;
       this.training = null;
+      this.scorching = false;
       this.selectedBuildingId = null;
       this.pendingTouch = null;
       this.update();
@@ -664,6 +681,7 @@ export class OwController {
   cancel() {
     if (this.training) this.training = null;
     else if (this.converting) this.converting = false;
+    else if (this.scorching) this.scorching = false;
     else if (this.unloading) this.unloading = false;
     else if (this.placing) this.placing = null;
     else this.clearSelection();
@@ -708,6 +726,10 @@ export class OwController {
       selectedBuildingId: this.selectedBuildingId,
       ghost: this.ghost(sel),
       placeUnit: this.placeUnitUi(),
+      scorchAt:
+        this.scorching && sel && this.hoverPoint
+          ? { pos: this.hoverPoint, ok: canScorch(s, sel, this.hoverPoint) === null }
+          : null,
       outline: f?.outline ?? [],
       attackable: sel ? attackableTargets(s, sel).map((u) => u.id) : [],
       hoverPath: this.hoverPath,
@@ -797,7 +819,7 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -840,6 +862,10 @@ export class OwController {
       if (d.keywords.includes('heal')) {
         const n = healTargets(s, sel).length;
         buttons += `<button type="button" data-act="heal" ${n === 0 ? 'disabled title="Nobody wounded nearby, or already acted"' : `title="Heal ${n} wounded friend${n === 1 ? '' : 's'} nearby (+${HEAL_AMOUNT} HP)"`}>Heal${n ? ` (${n})` : ''}</button>`;
+      }
+      if (d.keywords.includes('burn')) {
+        const ok = canActOw(s, sel) && !sel.hasAttacked;
+        buttons += `<button type="button" data-act="scorch" aria-pressed="${this.scorching}" ${ok ? 'title="Set a patch of ground alight (uses its attack and ends its move). Fire lasts two turns; it does double to Treewalkers and bridges."' : 'disabled title="Already attacked this turn"'}>Set fire</button>`;
       }
       if (d.keywords.includes('convert')) {
         const n = convertTargets(s, sel).length;
@@ -930,6 +956,10 @@ export class OwController {
         this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
       if (btn.dataset.act === 'unload' && sel) {
         this.unloading = !this.unloading;
+        this.update();
+      }
+      if (btn.dataset.act === 'scorch' && sel) {
+        this.scorching = !this.scorching;
         this.update();
       }
       if (btn.dataset.act === 'convert' && sel) {

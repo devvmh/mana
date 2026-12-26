@@ -53,6 +53,8 @@ export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
 export const BURN_RADIUS = 60;
 export const BURN_DAMAGE = 2;
 export const BURN_TURNS = 2;
+/** Fire (Burn attacks and burning ground) does this much more to flammable things: Treewalkers, bridges. */
+export const FIRE_MULT = 2;
 
 /** How far from a builder's edge it can lay a foundation's edge. */
 export const BUILD_REACH = 50;
@@ -224,6 +226,8 @@ export type Target = {
   guard?: number;
   /** Bridges: distances are measured to the deck, not its middle. */
   span?: { a: Vec; b: Vec };
+  /** Fire (Burn attacks and burning ground) does double damage to it: Treewalkers and bridges. */
+  flammable?: boolean;
 };
 
 /** The flat damage a player's ground unit here shrugs off (their faction's forestGuard, in a forest). */
@@ -246,6 +250,7 @@ export function targetOf(s: OwState, id: string): Target | null {
       fortified: u.fortified && d.keywords.includes('fortify'),
       building: false,
       guard: d.air ? 0 : forestGuardAt(s, u.owner, u.pos),
+      flammable: d.keywords.includes('flammable'),
     };
   }
   const b = s.buildings[id];
@@ -260,6 +265,7 @@ export function targetOf(s: OwState, id: string): Target | null {
       armor: 'structure',
       fortified: false,
       building: true,
+      flammable: !!d.bridge,
       ...(b.span ? { span: b.span, radius: BRIDGE_HALF_WIDTH } : {}),
     };
   }
@@ -283,12 +289,38 @@ export function inRange(a: OwUnit, b: Target): boolean {
   return gap(a, b) <= unitDef(a).range + 0.01;
 }
 
+/** Set the ground alight: a burn zone that hurts enemy ground units (and burns bridges) for a while. */
+function light(s: OwState, owner: string, at: Vec, events: OwEvent[]) {
+  const burn = {
+    id: `f${s.nextId++}`,
+    owner,
+    pos: roundVec(at),
+    r: BURN_RADIUS,
+    damage: BURN_DAMAGE,
+    turnsLeft: BURN_TURNS,
+  };
+  s.burns = [...(s.burns ?? []), burn];
+  events.push({ t: 'burnStarted', burnId: burn.id, pos: burn.pos, owner });
+}
+
+/** Why this unit can't set the ground at `pos` alight, or null. Burn units only; it's their attack. */
+export function canScorch(s: OwState, u: OwUnit, pos: Vec): string | null {
+  if (!canActOw(s, u)) return 'not your unit';
+  const d = unitDef(u);
+  if (!d.keywords.includes('burn')) return `${d.name} can't set fires`;
+  if (u.hasAttacked) return 'already attacked this turn';
+  if (pos.x < 0 || pos.y < 0 || pos.x > s.map.width || pos.y > s.map.height) return 'off the map';
+  if (dist(u.pos, pos) > d.range + d.radius) return 'out of range';
+  return null;
+}
+
 /** Damage unit `a` deals to target `b`, before any retaliation. Deterministic. */
 export function damage(a: OwUnit, b: Target, factor = 1): number {
   const mult = DAMAGE_TABLE[unitDef(a).attackType][b.armor];
   if (mult <= 0) return 0;
   const fort = b.fortified ? FORTIFY_FACTOR : 1;
-  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor) - (b.guard ?? 0));
+  const fire = b.flammable && unitDef(a).keywords.includes('burn') ? FIRE_MULT : 1;
+  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor * fire) - (b.guard ?? 0));
 }
 
 export type AttackPreview = {
@@ -1201,18 +1233,17 @@ export function applyOwCommand(
       if (a.hp <= 0) removeTarget(s, a.id, events);
       // Persist: a kill earns another attack.
       else if (killedTarget && kw.includes('persist')) a.hasAttacked = false;
-      if (kw.includes('burn')) {
-        const burn = {
-          id: `f${s.nextId++}`,
-          owner: a.owner,
-          pos: roundVec(b.pos),
-          r: BURN_RADIUS,
-          damage: BURN_DAMAGE,
-          turnsLeft: BURN_TURNS,
-        };
-        s.burns = [...(s.burns ?? []), burn];
-        events.push({ t: 'burnStarted', burnId: burn.id, pos: burn.pos, owner: a.owner });
-      }
+      if (kw.includes('burn')) light(s, a.owner, b.pos, events);
+      break;
+    }
+    case 'scorch': {
+      const u = s.units[cmd.unitId];
+      const why = u ? canScorch(s, u, cmd.pos) : 'not your unit';
+      if (why) return fail(why);
+      u!.hasAttacked = true;
+      u!.movesLeft = 0;
+      events.push({ t: 'scorched', unitId: u!.id, pos: roundVec(cmd.pos) });
+      light(s, u!.owner, cmd.pos, events);
       break;
     }
     case 'build': {
@@ -1386,10 +1417,24 @@ export function applyOwCommand(
           (f) => f.owner !== u.owner && dist(f.pos, u.pos) <= f.r + unitDef(u).radius,
         );
         if (fire.length === 0) continue;
-        const dmg = Math.max(...fire.map((f) => f.damage));
+        const dmg =
+          Math.max(...fire.map((f) => f.damage)) *
+          (unitDef(u).keywords.includes('flammable') ? FIRE_MULT : 1);
         u.hp -= dmg;
         events.push({ t: 'burned', unitId: u.id, damage: dmg, killed: u.hp <= 0 });
         if (u.hp <= 0) removeTarget(s, u.id, events);
+      }
+      // Enemy fire on this player's bridges burns them too.
+      for (const b of Object.values(s.buildings)) {
+        if (b.owner !== s.activePlayer || !b.span) continue;
+        const fire = (s.burns ?? []).filter(
+          (f) => f.owner !== b.owner && distToSegment(f.pos, b.span!.a, b.span!.b) <= f.r + BRIDGE_HALF_WIDTH,
+        );
+        if (fire.length === 0) continue;
+        const dmg = Math.max(...fire.map((f) => f.damage)) * FIRE_MULT;
+        b.hp -= dmg;
+        events.push({ t: 'burned', unitId: b.id, damage: dmg, killed: b.hp <= 0 });
+        if (b.hp <= 0) removeTarget(s, b.id, events);
       }
       if (s.status !== 'playing') break;
       // Demons this player let loose take their turn now.

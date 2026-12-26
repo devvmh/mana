@@ -17,6 +17,7 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('train'), buildingId: Id, defId: Id, pos: Vec.optional() }),
   z.object({ type: z.literal('heal'), unitId: Id }),
   z.object({ type: z.literal('trainFrom'), unitId: Id, defId: Id, pos: Vec.optional() }),
+  z.object({ type: z.literal('scorch'), unitId: Id, pos: Vec }),
   z.object({ type: z.literal('forage'), unitId: Id }),
   z.object({ type: z.literal('rite'), unitId: Id }),
   z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
