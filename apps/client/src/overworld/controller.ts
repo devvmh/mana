@@ -38,24 +38,8 @@ import {
 } from '@mana/engine';
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
+import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
 import { OwRenderer, PLAYER_NAMES } from './render.ts';
-
-const KEYWORD_TEXT: Record<string, string> = {
-  dash: 'Dash: can attack, then keep moving',
-  escape: 'Escape: after attacking, gets a fresh half move',
-  fortify: 'Fortify: takes less damage if it held still last turn',
-  stiff: 'Stiff: never strikes back',
-  splash: 'Splash: half damage to enemies near the target',
-  persist: 'Persist: attacks again after a kill',
-  ambush: 'Ambush: its attacks never draw retaliation',
-  camouflage:
-    'Camouflage: in a forest, only enemies within 80 can attack it, and its attacks draw no retaliation',
-  forage: 'Forage: in a forest, spend its action for +1 Hell Food',
-  rite: 'Rite: on a claimed rift site, raise a second Gate-Shade in Hell',
-  heal: 'Heal: an action that restores HP to wounded friends nearby',
-  convert: 'Convert: an action that takes over a badly wounded enemy',
-  burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage)',
-};
 
 /** In a match the Overworld is one half of the turn: the match owns state and the end-of-phase step. */
 export type OwHost = {
@@ -82,6 +66,11 @@ export class OwController {
   private hoverTargetId: string | null = null;
   private hoverApproach: Vec | null = null;
   private hoverOrder: PathResult | null = null;
+  /** An enemy (unit or building) clicked with nothing of yours selected: its details are pinned. */
+  private inspectId: string | null = null;
+  /** Whatever unit or building is under the pointer, for the hover card. */
+  private hoverInfoId: string | null = null;
+  private pointer = { x: 0, y: 0 };
   private readonly routes = new Map<string, PathResult | null>();
   private approachCache: { key: string; at: Vec | null } | null = null;
   private pendingTouch: Vec | null = null;
@@ -95,7 +84,45 @@ export class OwController {
     this.host = host;
     this.state = host ? host.state : newSkirmish({ seed });
     this.bindHud();
+    window.addEventListener('pointermove', (e) => {
+      this.pointer = { x: e.clientX, y: e.clientY };
+      this.placeInspect();
+    });
     this.update();
+  }
+
+  /** Details card for a unit or building id, with live HP and owner. */
+  private cardFor(id: string, link = true): string | null {
+    const s = this.state;
+    const u = s.units[id];
+    const owner = (o: string) => ({ owner: o, ownerName: PLAYER_NAMES[o] ?? o });
+    if (u) return unitCard(unitDef(u), { hp: u.hp, movesLeft: u.movesLeft, ...owner(u.owner) }, link);
+    const b = s.buildings[id];
+    if (b) return buildingCard(buildingDef(b), { hp: b.hp, remaining: b.remaining, ...owner(b.owner) });
+    return null;
+  }
+
+  /** Where the inspected enemy unit could get to on its next turn (full move). */
+  private inspectOutline(): [Vec, Vec][] {
+    const u = this.inspectId ? this.state.units[this.inspectId] : undefined;
+    if (!u) return [];
+    const key = `${this.state.version}:${u.id}`;
+    if (this.inspectReach?.key !== key)
+      this.inspectReach = { key, outline: reachOutline(unitCostField(this.state, u), unitDef(u).move) };
+    return this.inspectReach.outline;
+  }
+  private inspectReach: { key: string; outline: [Vec, Vec][] } | null = null;
+
+  /** The floating hover card follows the pointer, kept on screen. */
+  private placeInspect() {
+    const el = document.getElementById('ow-inspect');
+    if (!el || el.hidden) return;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    const x = this.pointer.x + 18 + w > innerWidth ? this.pointer.x - 18 - w : this.pointer.x + 18;
+    const y = Math.min(Math.max(8, this.pointer.y - 20), innerHeight - h - 8);
+    el.style.left = `${Math.max(8, x)}px`;
+    el.style.top = `${y}px`;
   }
 
   newGame(seed: string) {
@@ -122,6 +149,7 @@ export class OwController {
 
   private clearSelection() {
     this.selectedId = null;
+    this.inspectId = null;
     this.selectedBuildingId = null;
     this.placing = null;
     this.pendingTouch = null;
@@ -270,6 +298,13 @@ export class OwController {
     const enemy =
       (hit && hit.owner !== s.activePlayer ? hit.id : null) ??
       (hitB && hitB.owner !== s.activePlayer ? hitB.id : null);
+    if (!sel && enemy) {
+      // Nothing of yours selected: clicking an enemy shows its details (and its attack range).
+      this.inspectId = enemy === this.inspectId ? null : enemy;
+      this.selectedBuildingId = null;
+      this.update();
+      return;
+    }
     if (sel && enemy) {
       if (attackableTargets(s, sel).some((t) => t.id === enemy))
         this.dispatch({ type: 'attack', unitId: sel.id, targetId: enemy });
@@ -292,6 +327,7 @@ export class OwController {
       return;
     }
     if (hit && hit.owner === s.activePlayer) {
+      this.inspectId = null;
       this.selectedId = hit.id === this.selectedId ? null : hit.id;
       this.selectedBuildingId = null;
       this.pendingTouch = null;
@@ -299,6 +335,7 @@ export class OwController {
       return;
     }
     if (hitB && hitB.owner === s.activePlayer) {
+      this.inspectId = null;
       this.selectedBuildingId = hitB.id === this.selectedBuildingId ? null : hitB.id;
       this.selectedId = null;
       this.update();
@@ -347,6 +384,7 @@ export class OwController {
           ? hitB.id
           : null;
     this.hoverTargetId = enemyId;
+    this.hoverInfoId = hit?.id ?? hitB?.id ?? null;
     // An enemy out of reach of a strike: preview the approach (move, then strike in one click).
     this.hoverApproach = sel && enemyId ? this.approachFor(sel, enemyId) : null;
     const inReach = (q: Vec) =>
@@ -457,6 +495,8 @@ export class OwController {
       hoverPath: this.hoverPath,
       hoverPoint: this.hoverPoint,
       hoverTargetId: this.hoverTargetId,
+      inspectId: this.inspectId,
+      inspectOutline: this.inspectOutline(),
       hoverApproach: this.hoverApproach,
       hoverOrder: this.hoverOrder,
       orders: Object.values(this.state.units)
@@ -467,6 +507,27 @@ export class OwController {
       movedFrom: this.movedFrom,
     });
     this.renderHud(sel);
+    this.renderInspect();
+  }
+
+  private renderInspect() {
+    const el = document.getElementById('ow-inspect');
+    if (!el) return;
+    // Hover card: any unit or building under the pointer, except what's already in the panel.
+    const id =
+      this.hoverInfoId &&
+      this.hoverInfoId !== this.selectedId &&
+      this.hoverInfoId !== this.selectedBuildingId &&
+      this.hoverInfoId !== this.inspectId
+        ? this.hoverInfoId
+        : null;
+    const html = id && !this.placing ? this.cardFor(id, false) : null;
+    el.hidden = !html;
+    if (html && el.dataset.html !== html) {
+      el.innerHTML = html;
+      el.dataset.html = html;
+    }
+    this.placeInspect();
   }
 
   private renderHud(sel: OwUnit | undefined) {
@@ -489,12 +550,16 @@ export class OwController {
     const b = this.selectedBuildingId ? s.buildings[this.selectedBuildingId] : undefined;
     const mana = s.mana[me] ?? 0;
     let buttons = '';
-    if (sel) {
+    const inspected = this.inspectId ? this.cardFor(this.inspectId) : null;
+    if (this.inspectId && !inspected) this.inspectId = null;
+    if (inspected && !sel && !b) {
+      info.innerHTML = inspected;
+    } else if (sel) {
       const d = unitDef(sel);
       const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
-      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${d.blurb}${kws ? ` ${kws}.` : ''}`}</span>`;
+      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {

@@ -45,6 +45,10 @@ export type OwRenderUi = {
   hoverPath: PathResult | null;
   hoverPoint: Vec | null;
   hoverTargetId: string | null;
+  /** An enemy whose details are pinned: ringed, with its attack range. */
+  inspectId?: string | null;
+  /** How far the inspected enemy could move next turn. */
+  inspectOutline?: [Vec, Vec][];
   /** Hovering beyond this turn's reach: the multi-turn route a click would order. */
   hoverOrder?: PathResult | null;
   /** The active player's standing orders, drawn as dashed routes. */
@@ -109,6 +113,21 @@ export class OwRenderer {
       this.overlay.stroke({ width: 2.5, color: C.reach, alpha: 0.9 });
       const d = unitDef(sel);
       this.dashedCircle(sel.pos, d.range + d.radius, C.range);
+    }
+    const insp = ui.inspectId ? s.units[ui.inspectId] : undefined;
+    if (insp) {
+      const d = unitDef(insp);
+      for (const [a, b] of ui.inspectOutline ?? []) this.overlay.moveTo(a.x, a.y).lineTo(b.x, b.y);
+      this.overlay.stroke({ width: 2, color: C.threat, alpha: 0.75 });
+      this.overlay
+        .circle(insp.pos.x, insp.pos.y, d.radius + 5)
+        .stroke({ width: 2.5, color: 0xffffff, alpha: 0.9 });
+      this.dashedCircle(insp.pos, d.range + d.radius, C.threat);
+    } else if (ui.inspectId && s.buildings[ui.inspectId]) {
+      const b = s.buildings[ui.inspectId]!;
+      this.overlay
+        .circle(b.pos.x, b.pos.y, buildingDef(b).radius + 5)
+        .stroke({ width: 2.5, color: 0xffffff, alpha: 0.9 });
     }
     if (sel && ui.hoverPath) {
       const pts = ui.hoverPath.path;
