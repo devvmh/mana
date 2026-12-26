@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Fixed:** the Overworld tutorial said the rift pays mana and that the Anchor is a way to win. Rift stones give no mana; the Anchor opens a second gate in Hell. The design doc no longer mentions a rift mana trickle.
 - **Tutorial guides.** A grey-bearded Skyhold veteran leads the Overworld tutorial. A horned guide with a lantern of mana crystals leads the Hell tutorial. A small portrait of her sits beside the demon tutor's explanations in Hell.
 - **Online play survives flaky connections.**
   - The client pings every 5 s. A link with no answer in 4 s (or a connection with no welcome in 6 s) counts as dead and is replaced, so a sleeping phone or a Wi-Fi switch no longer leaves a "connected" socket that hears nothing.

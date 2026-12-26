@@ -224,7 +224,7 @@ Snowballing is the main risk in a two-economy game, where whoever's richer in He
 ```
 
 - **Stocks:** mana and Food (per player), Hell units, Overworld army, Rift Stones held, Heat (per hex), Sin (per well), Seal (per gate).
-- **Flows:** wells → mana (risky). Mana → Overworld units and buildings. Granaries → Food → Hell units. Rift Stones → mana trickle, and Anchors → second gate. Fights → Heat → demon attention → losses. Harvest → Sin → Larvae.
+- **Flows:** wells → mana (risky). Mana → Overworld units and buildings. Granaries → Food → Hell units. Rift Stones → the right to build an Anchor (no mana), and Anchors → second gate. Fights → Heat → demon attention → losses. Harvest → Sin → Larvae.
 - **Cross-pressure:** winning above (Rift Stones, protecting Granaries and Anchors) expands your Hell economy. Raiding enemy Granaries and Anchors starves their Hell. Each layer is a lever on the other.
 
 ## 8. Factions
@@ -274,7 +274,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 - **Rising sine wave:** quiet early Hell → a first demon scare (a wanderer, a Larva, or a mid-game push) → a breather while you rebuild → bigger late-game fights, overruns, and Overworld demons. Wanderer odds rise when nothing has happened, so long lulls are self-correcting.
 - **Match length target:** 20–30 rounds, about 30–45 minutes hot-seat or online at a brisk pace. Async play is supported, so turns can be hours apart.
 - **Turn length target:** Overworld 1–3 minutes, Hell 20–60 seconds. Hell is intentionally the _smaller_ game: a punchy, tense coda to every turn. Demon phases animate quickly (2–4 seconds) and can be skipped.
-- **Balance levers (all data-driven):** well yields, Food ration, unit costs, demon sense radius and speed, Heat amounts, Sin threshold, Seal, overrun burst, wanderer odds, Rift Stone bonuses.
+- **Balance levers (all data-driven):** well yields, Food ration, unit costs, demon sense radius and speed, Heat amounts, Sin threshold, Seal, overrun burst, wanderer odds, second-gate bonuses.
 - **Balance method:** headless simulation of thousands of bot-vs-bot games per tuning change (tech-design §9), followed by human playtests.
 - **Difficulty for newcomers:** AI difficulty levels, and an optional "demon tutor" overlay that explains why a demon chose its target.
 

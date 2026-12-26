@@ -160,7 +160,7 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
       },
       {
         title: 'Rifts and the Anchor',
-        text: 'The glowing <b>rift</b> pays mana every turn to whoever holds it, and building the <b>Anchor</b> on it is a second way to win. Thornwild wins by a Rite instead. See the Encyclopedia for every faction.',
+        text: 'The glowing <b>rift stone</b> in the middle gives no mana (all mana comes from Hell), but whoever holds it can build a <b>Rift Anchor</b> there: a second gate in Hell, closer to the deep wells. Thornwild performs a Rite there instead. See the Encyclopedia for every faction.',
       },
       {
         title: 'You know the Overworld',
