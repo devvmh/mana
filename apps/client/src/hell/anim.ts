@@ -113,6 +113,7 @@ export class HellAnimator {
         }
         case 'devoured':
         case 'corrupted':
+        case 'larvaDevoured':
         case 'larvaAttacked': {
           const id = e.t === 'larvaAttacked' ? e.larvaId : e.demonId;
           const from = hexOf(id);
@@ -125,7 +126,8 @@ export class HellAnimator {
             dur: strike(),
             color,
           });
-          if (e.t !== 'larvaAttacked' || e.killed) deaths.set(e.unitId, t + strike() * 0.6);
+          if (e.t === 'larvaDevoured') deaths.set(e.larvaId, t + strike() * 0.6);
+          else if (e.t !== 'larvaAttacked' || e.killed) deaths.set(e.unitId, t + strike() * 0.6);
           t += strike();
           break;
         }

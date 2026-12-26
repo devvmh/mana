@@ -40,8 +40,6 @@ export const COLORS = {
   heat: 0xff4a1f,
   well: 0xffc94d,
   sin: 0xc070ff,
-  lair: 0x050202,
-  lairStroke: 0x8a1410,
   player: 0x8fc8ff,
   warden: 0xd9ecff,
   husk: 0x7c8466,
@@ -303,11 +301,6 @@ export class HellRenderer {
 
   private drawMarks(s: HellState) {
     const g = this.marks;
-    for (const lair of s.map.lairs) {
-      g.poly(flat(hexCorners(px(lair), HEX - 3)))
-        .fill({ color: COLORS.lair })
-        .stroke({ width: 2, color: COLORS.lairStroke });
-    }
     for (const w of Object.values(s.map.wells)) {
       const p = px(w.hex);
       const fouled = !!huskAt(s, w.hex);
@@ -399,8 +392,15 @@ export class HellRenderer {
       for (const h of hexesInRange(intent.end, later)) {
         if (inMap(s, h)) g.poly(flat(hexCorners(px(h), HEX - 2))).fill({ color: COLORS.orange, alpha: 0.05 });
       }
+      // Red: it strikes these hexes this phase (it doesn't move). Orange: where it ends up next
+      // to, so it could strike there the phase after, unless you move away.
       for (const h of intent.reach) {
         g.poly(flat(hexCorners(px(h), HEX - 4))).stroke({ width: 2, color: COLORS.red, alpha: 0.85 });
+      }
+      if (!intent.strike) {
+        for (const h of intent.next) {
+          g.poly(flat(hexCorners(px(h), HEX - 4))).stroke({ width: 2, color: COLORS.orange, alpha: 0.7 });
+        }
       }
       if (intent.path.length > 0) {
         const pts = [demon.hex, ...intent.path].map(px);

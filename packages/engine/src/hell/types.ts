@@ -17,6 +17,11 @@ export type HellUnit = {
   spawnedTurn: number;
   /** Bloodied while state.turn <= bloodiedUntil. */
   bloodiedUntil: number;
+  /**
+   * Moved, spawned or fought on its owner's latest turn (cleared when that player's next turn
+   * starts). A unit that stays still, and isn't harvesting, has no scent of its own.
+   */
+  stirred?: boolean;
 };
 
 /** A unit a demon corrupted while it stood on a well. Neutral; blocks the well and emits Heat. */
@@ -29,8 +34,13 @@ export type Demon = {
   id: string;
   kind: 'resident' | 'wanderer';
   hex: Hex;
-  /** Residents drift around their lair when nothing is sensed. */
+  /** Where a resident started (no lair: it roams freely). A slain one comes back here. */
   lair: Hex | null;
+  /**
+   * Moved during this turn's demon phases. It can't strike again until a player has had a turn,
+   * so a demon that walks up to you always gives you a chance to get away.
+   */
+  movedThisTurn?: boolean;
   /** Wanderers head for this edge hex and leave. */
   exit: Hex | null;
   /** Wanderers: demon phases in a row it couldn't move. At 2 it fades back out through the rift. */
@@ -105,6 +115,7 @@ export type HellPlayer = {
 export type HellMap = {
   radius: number;
   wells: Record<HexKey, Well>;
+  /** Demon starting positions (named lairs for saved-game compatibility; they're plain hexes). */
   lairs: Hex[];
   gateHexes: Hex[];
   /** Per seat: where a Rift Anchor opens that player's second Hellgate. */
@@ -160,6 +171,7 @@ export type HellEvent =
   | { t: 'devoured'; demonId: string; unitId: string; hex: Hex }
   | { t: 'corrupted'; demonId: string; unitId: string; huskId: string; hex: Hex }
   | { t: 'larvaMoved'; larvaId: string; path: Hex[] }
+  | { t: 'larvaDevoured'; demonId: string; larvaId: string; hex: Hex }
   | { t: 'larvaAttacked'; larvaId: string; unitId: string; damage: number; killed: boolean; hex: Hex }
   | { t: 'gateBattered'; gateId: string; seal: number }
   | { t: 'gateOverrun'; gateId: string; burst: number }

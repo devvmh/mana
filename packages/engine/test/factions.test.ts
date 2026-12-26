@@ -99,6 +99,7 @@ describe('asymmetric matches', () => {
       hasAttacked: false,
       spawnedTurn: 0,
       bloodiedUntil: 0,
+      stirred: true,
     });
     s.heat[hexKey({ q: 0, r: 5 })] = 3;
     expect(unitAttraction(s, mk('p1', 'a'))).toBe(4);

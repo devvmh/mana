@@ -28,15 +28,22 @@ export const DEFAULT_HELL_TUNING = {
     huskEmission: 1,
     decayPerPhase: 1,
   },
-  /** huntRange: residents only chase hexes within this distance of their lair (territorial). */
-  demon: { sense: 4, move: 1, catchesPerPhase: 1, leash: 3, huntRange: 5 },
+  /**
+   * Demons have a starting position but no lair: one with nothing to chase wanders. Each phase a
+   * demon either moves or strikes, never both: it only catches what is already next to it when
+   * the phase begins, so a demon that walks up to you gives you a turn to get away.
+   */
+  demon: { sense: 4, move: 1, catchesPerPhase: 1 },
   /**
    * Scent. A Delver harvesting a clean well is `yield - harvestBelow` more attractive (a deep
    * well: +3). Strong scents carry: for every point of attraction above `carryFrom`, a demon
-   * notices it `carryPerPoint` hexes farther away, and strays that much farther from its lair to
-   * chase it. So a deep-well harvest (attraction 4) is noticed from 10 hexes, nearly anywhere.
+   * notices it `carryPerPoint` hexes farther away. So a deep-well harvest (attraction 4) is
+   * noticed from 10 hexes, nearly anywhere.
+   * A unit that neither moved, spawned, fought nor harvested on its owner's last turn has no
+   * scent of its own (Heat and blood still give it away). Sin smells a little: +1 per `sinPer` on
+   * a well. A Larva smells of `larva`, and demons eat Larvae they catch.
    */
-  scent: { harvestBelow: 1, carryFrom: 2, carryPerPoint: 3 },
+  scent: { harvestBelow: 1, carryFrom: 2, carryPerPoint: 3, sinPer: 4, larva: 2 },
   larva: { hp: 3, move: 2, attack: 2, sense: 3 },
   husk: { hp: 3 },
   sin: { threshold: 12, drainPerTurn: 1 },

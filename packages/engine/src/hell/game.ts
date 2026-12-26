@@ -173,11 +173,14 @@ function startTurn(s: HellState, events: HellEvent[]) {
     if (u.owner !== pid) continue;
     u.movesLeft = unitMove(s, u);
     u.hasAttacked = false;
+    u.stirred = false;
   }
 }
 
 function endTurn(s: HellState, events: HellEvent[]) {
   const phases = s.tuning.demonPhasesPerTurn;
+  // A demon that walked up to something last turn may strike now; this turn's moves start afresh.
+  for (const d of s.demons) delete d.movedThisTurn;
   for (let i = 0; i < phases; i++) runDemonPhase(s, i + 1, events);
 
   const idx = s.playerOrder.indexOf(s.activePlayer);
@@ -252,6 +255,7 @@ export function applyHellCommand(
         hasAttacked: false,
         spawnedTurn: s.turn,
         bloodiedUntil: 0,
+        stirred: true,
       };
       p.food -= stats.food;
       p.stats.spawned++;
@@ -266,6 +270,7 @@ export function applyHellCommand(
       if (!path) return fail('hex not reachable');
       u.hex = cmd.to;
       u.movesLeft -= path.length;
+      u.stirred = true;
       events.push({ t: 'moved', unitId: u.id, path });
       break;
     }
@@ -278,6 +283,7 @@ export function applyHellCommand(
       target.hp -= damage;
       u.hasAttacked = true;
       u.movesLeft = 0;
+      u.stirred = true;
       u.bloodiedUntil = s.turn + s.tuning.heat.bloodiedTurns;
       combatHeat(s, target.hex);
       const killed = target.hp <= 0;
@@ -315,6 +321,7 @@ export function applyHellCommand(
       p.stats.husksCleared++;
       u.hasAttacked = true;
       u.movesLeft = 0;
+      u.stirred = true;
       events.push({ t: 'cleansed', unitId: u.id, huskId: husk.id, hex: husk.hex });
       break;
     }

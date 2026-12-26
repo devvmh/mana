@@ -72,7 +72,7 @@ export const HELL_TUTORIAL: Tutorial<HellState> = {
     },
     {
       title: 'Read the demons',
-      text: "<b>Red hexes</b> are where a demon can reach next phase: stay out of them. A dotted red line is a demon's <b>gaze</b>: what it is going for, and how strong the pull is. Hover over a demon (or tap it) and the panel explains exactly why.",
+      text: "Demons <b>move or strike</b>, never both. <b>Red hexes</b> are where a demon strikes next phase: get out of them. <b>Orange</b> is where it will end up beside, so it can strike there the turn after. A unit that stands still (and isn't harvesting) leaves no scent. A dotted red line is a demon's <b>gaze</b>: what it is going for, and how strong the pull is. Hover over a demon (or tap it) and the panel explains exactly why.",
     },
     {
       title: 'Harvest',

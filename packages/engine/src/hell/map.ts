@@ -9,8 +9,8 @@ export const ORIGIN = hex(0, 0);
 export const reflect = (h: Hex): Hex => hex(-h.q, -h.r);
 
 /**
- * Generate a Hell map: two lairs near the centre, a gate slot on each side of the edge,
- * and point-symmetric wells (deep by the lairs, shallow by the gates, middling between).
+ * Generate a Hell map: two demon starting hexes near the centre, a gate slot on each side of the edge,
+ * and point-symmetric wells (deep by the demons' starts, shallow by the gates, middling between).
  */
 export function generateHellMap(rng: RngState, tuning: HellTuning): HellMap {
   const R = tuning.mapRadius;

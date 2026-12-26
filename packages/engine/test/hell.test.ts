@@ -7,6 +7,7 @@ import {
   type HellUnit,
   hex,
   hexDistance,
+  hexAttraction,
   hexKey,
   legalCommands,
   newHellGame,
@@ -49,6 +50,8 @@ function addUnit(
     hasAttacked: false,
     spawnedTurn: 0,
     bloodiedUntil: 0,
+    // Test units have just moved, so demons can smell them (still units go unnoticed).
+    stirred: true,
     ...extra,
   };
   return s.units[id]!;
@@ -195,6 +198,7 @@ describe('demons', () => {
     expect(Object.values(state.husks)).toHaveLength(1);
     expect(events.find((e) => e.t === 'corrupted')).toBeTruthy();
     expect(state.units[offWell.id]).toBeDefined();
+    state.units[offWell.id]!.stirred = true; // it moves again (a still unit goes unnoticed)
     ({ state, events } = run(state, { type: 'endTurn' }));
     expect(state.units[offWell.id]).toBeUndefined();
     expect(events.find((e) => e.t === 'devoured')).toBeTruthy();
@@ -206,6 +210,8 @@ describe('demons', () => {
     g.seal = 1;
     const next = g.hex.q < 0 ? hex(g.hex.q + 1, g.hex.r) : hex(g.hex.q - 1, g.hex.r);
     addDemon(s, next);
+    // Battering is a strike: a demon beside the gate, drawn there by a unit on it, stays and hits.
+    addUnit(s, 'warden', g.hex);
     const { state, events } = run(s, { type: 'endTurn' });
     expect(events.some((e) => e.t === 'gateOverrun')).toBe(true);
     expect(state.players.p1!.mana).toBe(25);
@@ -231,13 +237,17 @@ describe('combat and danger', () => {
     expect(state.units[w.id]!.bloodiedUntil).toBeGreaterThanOrEqual(state.turn);
   });
 
-  it('badges the unit a demon will catch as red', () => {
+  it('badges the unit a demon will catch as red, and one it walks up to as orange', () => {
     const s = blank();
     addDemon(s, { q: 0, r: 0 });
-    const near = addUnit(s, 'delver', { q: 2, r: 0 });
-    const far = addUnit(s, 'delver', { q: 0, r: 6 });
-    expect(unitDanger(s, near.id)).toBe('red');
-    expect(unitDanger(s, far.id)).toBe('safe');
+    const beside = addUnit(s, 'delver', { q: 1, r: 0 });
+    expect(unitDanger(s, beside.id)).toBe('red');
+    const t = blank();
+    addDemon(t, { q: 0, r: 0 });
+    const near = addUnit(t, 'delver', { q: 2, r: 0 });
+    const far = addUnit(t, 'delver', { q: 0, r: 6 });
+    expect(unitDanger(t, near.id)).toBe('orange');
+    expect(unitDanger(t, far.id)).toBe('safe');
   });
 });
 
@@ -312,6 +322,74 @@ describe('Hellsworn (Cinder)', () => {
   });
 });
 
+describe('demon rules (move or strike, stillness, Sin and Larvae)', () => {
+  it('a demon that walks up to a unit does not catch it in the same phase', () => {
+    const s = blank();
+    s.tuning.demonPhasesPerTurn = 1;
+    addDemon(s, { q: 0, r: 0 });
+    const u = addUnit(s, 'warden', { q: 2, r: 0 });
+    const { state, events } = run(s, { type: 'endTurn' });
+    expect(events.some((e) => e.t === 'demonMoved')).toBe(true);
+    expect(state.units[u.id]).toBeDefined();
+    expect(hexDistance(state.demons[0]!.hex, u.hex)).toBe(1);
+    // Within the turn it walked up, it can't strike yet: the unit gets a turn to react.
+    expect(planDemon(state, state.demons[0]!).strike).toBe(false);
+    // If the unit stays put and keeps giving itself away, the next turn's phase is a strike.
+    state.units[u.id]!.stirred = true;
+    const next = run(state, { type: 'endTurn' });
+    expect(next.state.units[u.id]).toBeUndefined();
+    expect(next.events.some((e) => e.t === 'demonMoved')).toBe(false);
+  });
+
+  it('a unit that stays still and is not harvesting has no scent', () => {
+    const s = blank();
+    addDemon(s, { q: 0, r: 0 });
+    const still = addUnit(s, 'warden', { q: 1, r: 0 }, { stirred: false });
+    expect(unitAttraction(s, still)).toBe(0);
+    expect(unitDanger(s, still.id)).toBe('orange');
+    expect(planDemon(s, s.demons[0]!).strike).toBe(false);
+    // A harvesting Delver is never still: the well gives it away.
+    s.map.wells[hexKey(hex(3, 0))] = { hex: hex(3, 0), yield: 2 };
+    const harvester = addUnit(s, 'delver', { q: 3, r: 0 }, { stirred: false });
+    expect(unitAttraction(s, harvester)).toBe(2);
+  });
+
+  it("moving, spawning and fighting stir a unit; its owner's next turn quiets it", () => {
+    const s = blank();
+    const u = addUnit(s, 'warden', { q: 0, r: 3 }, { stirred: false });
+    const { state } = run(s, { type: 'move', unitId: u.id, to: hex(0, 2) });
+    expect(state.units[u.id]!.stirred).toBe(true);
+    const after = run(state, { type: 'endTurn' }, { type: 'endTurn' }).state;
+    expect(after.units[u.id]!.stirred).toBe(false);
+  });
+
+  it('Sin and Larvae draw demons a little', () => {
+    const s = blank();
+    s.map.wells[hexKey(hex(3, 0))] = { hex: hex(3, 0), yield: 2 };
+    s.sin[hexKey(hex(3, 0))] = 8;
+    expect(hexAttraction(s, hex(3, 0))).toBe(2);
+    s.larvae.l1 = { id: 'l1', hex: hex(-3, 0), hp: 3 };
+    expect(hexAttraction(s, hex(-3, 0))).toBe(s.tuning.scent.larva);
+  });
+
+  it('a demon eats a Larva beside it', () => {
+    const s = blank();
+    s.tuning.demonPhasesPerTurn = 1;
+    addDemon(s, { q: 0, r: 0 });
+    s.larvae.l1 = { id: 'l1', hex: hex(1, 0), hp: 3 };
+    const { state, events } = run(s, { type: 'endTurn' });
+    expect(state.larvae.l1).toBeUndefined();
+    expect(events.some((e) => e.t === 'larvaDevoured')).toBe(true);
+  });
+
+  it('demons roam with no lair to return to', () => {
+    const s = blank();
+    addDemon(s, { q: 0, r: 0 }, hex(-5, 0));
+    const plan = planDemon(s, s.demons[0]!);
+    expect(plan.drifting).toBe(true);
+  });
+});
+
 const structuredCloneish = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 describe('wanderers', () => {
@@ -363,6 +441,7 @@ describe('scent: rich harvests carry far', () => {
     let caught = false;
     for (let i = 0; i < 10 && !caught; i++) {
       const events: HellEvent[] = [];
+      for (const x of s.demons) delete x.movedThisTurn; // a new turn each phase
       runDemonPhase(s, 1, events);
       caught = events.some((e) => e.t === 'corrupted');
     }
@@ -382,8 +461,8 @@ describe('scent: rich harvests carry far', () => {
     well(s, 0, 0, 4);
     addUnit(s, 'delver', { q: 0, r: 0 });
     const d = addDemon(s, { q: 7, r: 0 });
-    s.heat['6,0'] = 4;
-    expect(planOf(s, d).target).toEqual(hex(6, 0));
+    s.heat['5,0'] = 4;
+    expect(planOf(s, d).target).toEqual(hex(5, 0));
   });
 });
 

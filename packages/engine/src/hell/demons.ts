@@ -10,7 +10,9 @@ import {
   isDemonWalkable,
   isGateOpen,
   isOccupied,
+  larvaAt,
   reachHexes,
+  unitAt,
   unitAttraction,
   walkablePaths,
   wellAt,
@@ -19,17 +21,37 @@ import type { Demon, HellEvent, HellState, HellUnit, Larva } from './types.ts';
 
 export type DemonIntent = {
   demonId: string;
-  /** Where it's heading: a sensed hex, its lair (returning), or its exit (wanderer). Null when drifting. */
+  /** Where it's heading: a sensed hex or its exit (wanderer); its own hex when striking. Null when drifting. */
   target: Hex | null;
-  /** Hexes it will step through this phase, excluding its start. */
+  /** Hexes it will step through this phase, excluding its start (none when it strikes). */
   path: Hex[];
   end: Hex;
-  /** Hexes it can catch from after moving. */
+  /** Hexes it strikes this phase: next to it, and only when it doesn't move. */
   reach: Hex[];
+  /** Hexes next to where it ends up: what it could strike the phase after. */
+  next: Hex[];
+  /** It strikes this phase instead of moving. */
+  strike: boolean;
   /** Several targets tied; hidden randomness picks. Shown as "?". */
   tie: boolean;
-  /** Nothing sensed: random drift around the lair (only known after the phase runs). */
+  /** Nothing sensed: it wanders (only known after the phase runs). */
   drifting: boolean;
+};
+
+/** Units a demon would catch right where it stands: noticed ones (any, for a wanderer), most attractive first. */
+function preyAround(s: HellState, demon: Demon): HellUnit[] {
+  const around = reachHexes(s, demon.hex);
+  return Object.values(s.units)
+    .filter((u) => around.some((h) => hexEquals(h, u.hex)))
+    .filter((u) => demon.kind === 'wanderer' || unitAttraction(s, u) > 0)
+    .sort((a, b) => unitAttraction(s, b) - unitAttraction(s, a) || a.id.localeCompare(b.id));
+}
+
+const larvaeAround = (s: HellState, demon: Demon): Larva[] => {
+  const around = reachHexes(s, demon.hex);
+  return Object.values(s.larvae)
+    .filter((l) => around.some((h) => hexEquals(h, l.hex)))
+    .sort((a, b) => a.id.localeCompare(b.id));
 };
 
 /** One step from `from` toward `target`, strictly closer, first in fixed direction order. */
@@ -66,23 +88,49 @@ function walkToward(s: HellState, demon: Demon, target: Hex, stopAdjacent: boole
  * are flagged and drifting is reported instead of resolved. With it (the engine), they are resolved.
  */
 export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonIntent {
-  const finish = (target: Hex | null, path: Hex[], tie: boolean, drifting: boolean): DemonIntent => {
+  const finish = (
+    target: Hex | null,
+    path: Hex[],
+    tie: boolean,
+    drifting: boolean,
+    strike = false,
+  ): DemonIntent => {
     const end = path[path.length - 1] ?? demon.hex;
-    return { demonId: demon.id, target, path, end, reach: reachHexes(s, end), tie, drifting };
+    return {
+      demonId: demon.id,
+      target,
+      path,
+      end,
+      reach: strike ? reachHexes(s, demon.hex) : [],
+      next: reachHexes(s, end),
+      strike,
+      tie,
+      drifting,
+    };
   };
+
+  // Move or strike, never both: something worth eating already next to it is caught this phase,
+  // unless the demon only just walked up (then its prey gets a turn to react first).
+  if (!demon.movedThisTurn) {
+    const prey = preyAround(s, demon)[0];
+    if (prey) return finish(prey.hex, [], false, false, true);
+    const larva = larvaeAround(s, demon)[0];
+    if (larva) return finish(larva.hex, [], false, false, true);
+  }
 
   if (demon.kind === 'wanderer' && demon.exit) {
     return finish(demon.exit, walkToward(s, demon, demon.exit, false), false, false);
   }
 
   // Strong scents carry: each point of attraction above carryFrom reaches carryPerPoint further.
-  const { sense, huntRange } = s.tuning.demon;
+  const { sense } = s.tuning.demon;
   const carry = (a: number) => noticeRange(s, a) - sense;
   const sensed = hexesInRange(demon.hex, s.tuning.mapRadius * 2)
     .filter((h) => inMap(s, h))
     .map((h) => ({ h, a: hexAttraction(s, h), d: hexDistance(h, demon.hex) }))
     .filter((c) => c.a > 0 && c.d <= sense + carry(c.a))
-    .filter((c) => !demon.lair || hexDistance(c.h, demon.lair) <= huntRange + carry(c.a));
+    // Heat or Sin with nothing to eat: once it has sniffed the hex up close, it loses interest.
+    .filter((c) => c.d > 1 || !!unitAt(s, c.h) || !!larvaAt(s, c.h));
 
   if (sensed.length > 0) {
     const maxA = Math.max(...sensed.map((c) => c.a));
@@ -94,16 +142,13 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
     return finish(chosen.h, walkToward(s, demon, chosen.h, true), tied.length > 1, false);
   }
 
-  const lair = demon.lair;
-  if (lair && hexDistance(demon.hex, lair) > s.tuning.demon.leash) {
-    return finish(lair, walkToward(s, demon, lair, false), false, false);
-  }
   if (!rng) return finish(null, [], false, true);
-  // Drift: stay or step to a free neighbour that keeps it on its leash.
-  const options: Hex[][] = [[]];
-  for (const n of hexNeighbors(demon.hex)) {
-    if (isDemonWalkable(s, n) && (!lair || hexDistance(n, lair) <= s.tuning.demon.leash)) options.push([n]);
-  }
+  // Nothing sensed: wander. Stay, or step to a free neighbour. Gates repel an idle demon: it
+  // only batters one when a hunt brings it there.
+  const byGate = (h: Hex) => s.gates.some((g) => hexDistance(g.hex, h) <= 1);
+  const options: Hex[][] = byGate(demon.hex) ? [] : [[]];
+  for (const n of hexNeighbors(demon.hex)) if (isDemonWalkable(s, n) && !byGate(n)) options.push([n]);
+  if (options.length === 0) options.push([]);
   return finish(null, options[nextInt(rng, options.length)] ?? [], false, true);
 }
 
@@ -117,8 +162,8 @@ export function noticeRange(s: HellState, attraction: number): number {
 /** Why a demon does what it's about to do, in pieces the client can phrase (the demon tutor). */
 export type DemonWhy =
   | { kind: 'wander' }
+  | { kind: 'strike'; target: Hex; scent: AttractionParts }
   | { kind: 'hunt'; target: Hex; scent: AttractionParts; distance: number; reach: number; tie: boolean }
-  | { kind: 'return'; lair: Hex }
   | { kind: 'drift' };
 
 export function explainDemon(
@@ -126,10 +171,10 @@ export function explainDemon(
   demon: Demon,
   intent: DemonIntent = planDemon(s, demon),
 ): DemonWhy {
+  if (intent.strike && intent.target)
+    return { kind: 'strike', target: intent.target, scent: attractionParts(s, intent.target) };
   if (demon.kind === 'wanderer' && demon.exit) return { kind: 'wander' };
   if (intent.drifting || !intent.target) return { kind: 'drift' };
-  if (demon.lair && hexEquals(intent.target, demon.lair) && hexAttraction(s, intent.target) <= 0)
-    return { kind: 'return', lair: demon.lair };
   const scent = attractionParts(s, intent.target);
   return {
     kind: 'hunt',
@@ -197,10 +242,13 @@ function removeUnit(s: HellState, u: HellUnit) {
 }
 
 function demonFeeds(s: HellState, demon: Demon, intent: DemonIntent, events: HellEvent[]) {
-  const victims = Object.values(s.units)
-    .filter((u) => intent.reach.some((h) => hexEquals(h, u.hex)))
-    .sort((a, b) => unitAttraction(s, b) - unitAttraction(s, a) || a.id.localeCompare(b.id))
-    .slice(0, s.tuning.demon.catchesPerPhase);
+  const victims = intent.strike ? preyAround(s, demon).slice(0, s.tuning.demon.catchesPerPhase) : [];
+  // Nothing else to catch: a Larva next to it makes a meal.
+  const larva = intent.strike && victims.length === 0 ? larvaeAround(s, demon)[0] : undefined;
+  if (larva) {
+    delete s.larvae[larva.id];
+    events.push({ t: 'larvaDevoured', demonId: demon.id, larvaId: larva.id, hex: larva.hex });
+  }
   for (const u of victims) {
     const owner = s.players[u.owner];
     removeUnit(s, u);
@@ -215,7 +263,9 @@ function demonFeeds(s: HellState, demon: Demon, intent: DemonIntent, events: Hel
     }
   }
   for (const g of s.gates) {
-    if (!isGateOpen(g) || !intent.reach.some((h) => hexEquals(h, g.hex))) continue;
+    // Battering is a strike too: only a demon that starts beside the gate and stays put.
+    if (!isGateOpen(g) || intent.path.length > 0 || demon.movedThisTurn || hexDistance(demon.hex, g.hex) > 1)
+      continue;
     g.seal--;
     events.push({ t: 'gateBattered', gateId: g.id, seal: g.seal });
     if (g.seal <= 0) {
@@ -302,6 +352,7 @@ export function runDemonPhase(s: HellState, index: number, events: HellEvent[]):
     const intent = planDemon(s, demon, s.rng);
     if (intent.path.length > 0) {
       demon.hex = intent.end;
+      demon.movedThisTurn = true;
       events.push({ t: 'demonMoved', demonId: demon.id, path: intent.path });
     }
     demonFeeds(s, demon, intent, events);
@@ -329,23 +380,23 @@ export type Danger = 'red' | 'orange' | 'safe';
 export function unitDanger(s: HellState, unitId: string, intents: DemonIntent[] = planAllDemons(s)): Danger {
   const u = s.units[unitId];
   if (!u) return 'safe';
-  const demonRange = s.tuning.demon.move * 2 + 1;
   for (const intent of intents) {
-    if (!intent.reach.some((h) => hexEquals(h, u.hex))) continue;
-    // Only the most attractive unit in reach is caught; others in reach get away (orange).
-    const inReach = Object.values(s.units).filter((x) => intent.reach.some((h) => hexEquals(h, x.hex)));
-    const top = inReach.sort(
-      (a, b) => unitAttraction(s, b) - unitAttraction(s, a) || a.id.localeCompare(b.id),
-    )[0];
-    if (top?.id === u.id || intent.tie || intent.drifting) return 'red';
+    if (!intent.strike || !intent.reach.some((h) => hexEquals(h, u.hex))) continue;
+    // A striking demon catches the most attractive noticed unit next to it, one a phase, and
+    // stays to strike again in a later phase of the same turn.
+    const demon = s.demons.find((d) => d.id === intent.demonId);
+    const meals = s.tuning.demon.catchesPerPhase * s.tuning.demonPhasesPerTurn;
+    const rank = demon ? preyAround(s, demon).findIndex((x) => x.id === u.id) : -1;
+    if (rank >= 0 && rank < meals) return 'red';
   }
   for (const larva of Object.values(s.larvae)) {
     const li = planLarva(s, larva);
     const end = li.path[li.path.length - 1] ?? larva.hex;
     if (li.targetUnitId === u.id && hexDistance(end, u.hex) <= 1) return 'red';
   }
+  // Orange: next to where a demon ends up (it could strike the phase after), or near a Larva.
   const near =
-    s.demons.some((d) => hexDistance(d.hex, u.hex) <= demonRange) ||
+    intents.some((i) => i.next.some((h) => hexEquals(h, u.hex))) ||
     Object.values(s.larvae).some(
       (l) => hexDistance(l.hex, u.hex) <= s.tuning.larva.sense + s.tuning.larva.move,
     );
