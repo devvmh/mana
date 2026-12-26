@@ -2,6 +2,10 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Fix: seat balance.** On River Delta the west start won about 65% of bot games, whichever seat took it (swapping the starts flipped the result). Taking the first move turned out not to matter. Two causes:
+  - **Starts on nav-cell edges:** the starts (260, 800) sat exactly on a 20px cell edge. `floor` puts a point and its mirror image in cells that aren't mirrors, so the two seats' path grids were offset by a cell. Starts are now on cell centres. Point-to-cell lookups (`cellCoord`) now send a point on an edge to the map-centre side, so mirrored points always land in mirrored cells.
+  - **Tie-breaks:** the bot broke ties by scan order. It now breaks them by each unit's way toward the map centre.
+  - **Result:** both seats now open with exact mirror moves, checked by a test for every map and faction. Seat 1 wins about 50% on both maps (55/45/54/44% across seed sets), with no seat bonus needed. River Delta's lagoon was also not quite point-symmetric, now fixed.
 - **Fix: Hell could fill up with wanderers and freeze the match.** Wanderers block each other, so in long games they jammed in the middle of Hell. They never reached their exits, and new ones kept arriving. Sim games ended with 13 wanderers, no harvesting and no income for either side, for 100 rounds. Now there's only one wanderer at a time, and a boxed-in wanderer fades out after 2 phases.
 - **Bot economy fixes:**
   - The Hell bot no longer spawns Wardens forever while it has no Delvers.
@@ -9,7 +13,6 @@
   - The Overworld army attacks when it's clearly stronger, even below its usual army size.
 - **Shorter matches:** with these fixes, sim matches (Normal mirror, all 16 pairings, 3 seeds) take a median of **40 rounds**, down from 52, with 1 draw in 48 (the 120-round cap).
   - Raising Hell yield made games _longer_, so yields stay as they are.
-  - Seat 1 still wins more (29–18). Fixing that is the next M8 story.
 - **Hellsworn, now double-edged:** Cinder units in Hell still draw half the demons' attention while unhurt, but once Bloodied they draw **twice as much** as anyone else's (tuning `heat.hellswornBloodiedMult`). A fight in Hell lights a Cinder unit up.
 - **A smarter computer, at two levels:** **Normal** focus-fires on wounded enemies, strikes on the move (`moveAttack`) and pulls back badly hurt units toward a healer or its Sovereign. **Easy** does none of that and waits for a bigger army before attacking. In the sim, Normal beats the same bot without these tactics 15–7 (2 draws) and Easy 14–9 (1 draw), over 24 mirror matches across all four factions.
 - **Play against the computer:** the full match menu has an Opponent picker: Computer (Normal or Easy, plays Red) or Hot-seat. The computer plays its whole turn in both worlds a step at a time, so you can follow it, and there's no pass-the-device screen. The banner shows whose turn it is. In the URL, `ai=p2` (or `p1`, or `p1,p2` to watch) sets which seats it plays, and `aiDelay` sets its speed in ms.

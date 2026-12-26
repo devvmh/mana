@@ -40,9 +40,11 @@ export const RIVER_CROSSING: OwMap = {
     { kind: 'water', points: westPond },
     { kind: 'water', points: mirror(W, H, westPond) },
   ],
+  // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
+  // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
   starts: [
-    { x: 260, y: 800 },
-    { x: W - 260, y: H - 800 },
+    { x: 250, y: 790 },
+    { x: W - 250, y: H - 790 },
   ],
   // Two safe-ish rifts per side, and one contested at the middle ford.
   rifts: [
@@ -54,7 +56,8 @@ export const RIVER_CROSSING: OwMap = {
   ],
 };
 
-const lagoon = poly(1010, 590, 1390, 570, 1480, 800, 1390, 1030, 1010, 1010, 920, 800);
+// Point-symmetric (like the whole map): each corner has its twin at (W - x, H - y).
+const lagoon = poly(1010, 590, 1390, 570, 1480, 800, 1390, 1010, 1010, 1030, 920, 800);
 const northChannel = poly(1125, 360, 1285, 360, 1290, 780, 1110, 780);
 const northMouth = poly(1135, 0, 1275, 0, 1265, 170, 1145, 170);
 const westChannel = poly(640, 1060, 1000, 860, 1060, 980, 700, 1190);
@@ -90,9 +93,11 @@ export const RIVER_DELTA: OwMap = {
     { kind: 'cliff', points: deltaCliff },
     { kind: 'cliff', points: mirror(W, H, deltaCliff) },
   ],
+  // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
+  // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
   starts: [
-    { x: 260, y: 800 },
-    { x: W - 260, y: H - 800 },
+    { x: 250, y: 790 },
+    { x: W - 250, y: H - 790 },
   ],
   // Two rifts per side, and one on the bank beside each ford (never on it: buildings block).
   rifts: [
