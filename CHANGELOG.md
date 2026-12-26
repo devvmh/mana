@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- Faction bots: a flavour bot (the faction's style) and an optimal bot (the best in the sims) for each faction, picked by name in the simulator and as computer opponents. The match bot gained unit preferences, a build order, army stances (dug in, on the water, in the woods), strike reach and attack timing.
 - **Tidecourt's Kelp Farm is now a Fishing Boat, and it moves.** It's an unarmed naval unit with 8 HP. A Coral-shaper launches it onto whatever water it stands beside, for 6 mana, so you choose the lake. While it lives it gives the same +1 Food a turn and +2 Food cap in Hell, so it's a target worth raiding. It comes with new painted art. The computer launches one after its rift stone, relaunches it if it's sunk, and keeps it at home.
 - **Called-up units cost their plain price.** Thornwild's Elders (and now the Coral-shaper) no longer pay a 25% premium.
 - **Thralls become a horde unit:** 1 mana, 2 HP, attack 4 (was 3 mana, 12 HP, attack 5). The new **Swarm** keyword caps any strike back at a Thrall at 1 damage, so one survives the counter-blow. It keeps Persist.

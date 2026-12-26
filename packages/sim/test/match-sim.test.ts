@@ -39,3 +39,21 @@ describe('bot plays Thornwild', () => {
     expect((s.ow.rites ?? []).some((r) => r.owner === 'p1')).toBe(true);
   });
 });
+
+describe('faction bots', () => {
+  const pairs = [
+    ['sky-flavour', 'concord', 'cin-optimal', 'cinder'],
+    ['tide-flavour', 'tidecourt', 'thorn-flavour', 'thornwild'],
+  ] as const;
+  it.each(pairs)('%s (%s) and %s (%s) build armies', (a, fa, b, fb) => {
+    const r = playMatch({
+      seed: `fb-${a}`,
+      bots: [MATCH_BOTS[a]!(), MATCH_BOTS[b]!()],
+      factions: { p1: fa, p2: fb },
+      maxRounds: 12,
+    });
+    expect(r.rounds).toBeGreaterThan(5);
+    expect(r.units.p1).toBeGreaterThan(3);
+    expect(r.units.p2).toBeGreaterThan(3);
+  });
+});
