@@ -47,6 +47,7 @@ import {
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { playOwEvents } from '../sounds.ts';
+import { onSettings, settings } from '../settings.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
 import {
   FEET,
@@ -108,6 +109,8 @@ export class OwController {
     this.host = host;
     this.state = host ? host.state : newSkirmish({ seed });
     this.bindHud();
+    // Settings that change the picture (team marks, motion) redraw at once.
+    onSettings(() => this.update());
     this.renderer.anim = this.anim;
     // Shots leave from, and land on, a painted figure's chest rather than its feet.
     this.anim.chest = (u) => {
@@ -120,7 +123,8 @@ export class OwController {
       requestAnimationFrame(frame);
       if (document.body.dataset.mode !== 'skirmish') return;
       if (this.anim.busy()) this.redraw();
-      this.renderer.idle(performance.now() / 1000);
+      // Idle life (swaying, breathing) is off with "Reduce motion".
+      if (!settings().reduceMotion) this.renderer.idle(performance.now() / 1000);
     };
     requestAnimationFrame(frame);
     window.addEventListener('pointermove', (e) => {

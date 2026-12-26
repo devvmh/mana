@@ -120,6 +120,32 @@ async function start(hook: ManaTestHook): Promise<void> {
   app.stage.addChild(world);
   const camera = new Camera(world, app.canvas);
   hook.camera = () => camera.state;
+  app.canvas.setAttribute('role', 'img');
+  app.canvas.setAttribute(
+    'aria-label',
+    'Game board. Play with the panels and keys; the log describes everything that happens.',
+  );
+  // Keyboard camera: arrows pan, + and - zoom about the middle of the screen.
+  window.addEventListener('keydown', (e) => {
+    const t = e.target;
+    if (t instanceof HTMLInputElement || t instanceof HTMLSelectElement || t instanceof HTMLTextAreaElement)
+      return;
+    const step = 80;
+    const pan: Record<string, [number, number]> = {
+      ArrowLeft: [step, 0],
+      ArrowRight: [-step, 0],
+      ArrowUp: [0, step],
+      ArrowDown: [0, -step],
+    };
+    const p = pan[e.key];
+    if (p) {
+      e.preventDefault();
+      camera.panBy(p[0], p[1]);
+    } else if (e.key === '+' || e.key === '=')
+      camera.zoomAt(app.screen.width / 2, app.screen.height / 2, 1.2);
+    else if (e.key === '-' || e.key === '_')
+      camera.zoomAt(app.screen.width / 2, app.screen.height / 2, 1 / 1.2);
+  });
 
   let seed = url.searchParams.get('seed');
   if (!seed && mode !== 'menu' && mode !== 'online') {

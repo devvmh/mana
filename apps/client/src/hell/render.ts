@@ -1,3 +1,5 @@
+import { animNow } from '../motion.ts';
+import { settings } from '../settings.ts';
 import {
   type DemonIntent,
   type Hex,
@@ -85,6 +87,8 @@ export class HellRenderer {
   private readonly tiles = new Graphics({ label: 'tiles' });
   private readonly overlay = new Graphics({ label: 'overlay' });
   private readonly marks = new Graphics({ label: 'marks' });
+  /** Team marks over the pieces (accessibility). */
+  private readonly teamMarks = new Graphics({ label: 'team-marks' });
   private readonly bodies = new Graphics({ label: 'bodies' });
   private readonly intents = new Graphics({ label: 'intents' });
   private readonly texts = new Container({ label: 'texts' });
@@ -118,6 +122,7 @@ export class HellRenderer {
       this.bodies,
       this.figures,
       this.texts,
+      this.teamMarks,
     );
   }
 
@@ -169,7 +174,7 @@ export class HellRenderer {
 
   render(s: HellState, ui: RenderUi): void {
     if (this.drawnRadius !== s.map.radius) this.drawTiles(s);
-    for (const g of [this.overlay, this.marks, this.bodies, this.intents]) g.clear();
+    for (const g of [this.overlay, this.marks, this.bodies, this.intents, this.teamMarks]) g.clear();
     for (const c of this.texts.removeChildren()) c.destroy();
     this.used.clear();
 
@@ -421,6 +426,15 @@ export class HellRenderer {
       if (selected) g.circle(p.x, p.y, 17).stroke({ width: 3, color: 0xffffff });
       else if (!fresh && !this.busy && (u.movesLeft > 0 || !u.hasAttacked))
         g.circle(p.x, p.y, 16).stroke({ width: 1.5, color: 0xffffff, alpha: 0.5 });
+      if (settings().teamMarks) {
+        // Shape, not just colour, says whose piece it is: Blue a circle, Red a square.
+        const mx = p.x + 11;
+        const my = p.y - 13;
+        const m = this.teamMarks;
+        if (u.owner === 'p1') m.circle(mx, my, 5);
+        else m.rect(mx - 5, my - 5, 10, 10);
+        m.fill({ color }).stroke({ width: 2, color: 0x000000 });
+      }
       const unitTex = this.pieceArt(u.owner, u.kind === 'warden' ? 'warden' : 'delver');
       if (unitTex) {
         // A painted piece stands on an owner-coloured base, like the Overworld's miniatures.
@@ -497,7 +511,7 @@ export class HellRenderer {
   /** The playback's effects: strikes, spawn rings, floating harvest, and the computer's cue. */
   private drawAnimFx() {
     const g = this.marks;
-    const t = performance.now() / 1000;
+    const t = animNow();
     for (const f of this.anim!.fx) {
       const k = (t - f.t0) / f.dur;
       if (k < 0 || k > 1) continue;

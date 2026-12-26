@@ -25,6 +25,7 @@ import {
   wellIncome,
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
+import { onSettings } from '../settings.ts';
 import { playHellEvents } from '../sounds.ts';
 import { HellAnimator } from './anim.ts';
 import { describeEvent } from './describe.ts';
@@ -86,6 +87,8 @@ export class HellController {
     this.state = host ? host.state : newHellGame({ seed });
     this.renderer.anim = this.anim;
     this.bindHud();
+    // Settings that change the picture (team marks, motion) redraw at once.
+    onSettings(() => this.update());
     this.update();
     // Redraw every frame while a playback runs, plus once after it ends to bring back intents.
     let was = false;

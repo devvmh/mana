@@ -1,3 +1,4 @@
+import { animNow } from '../motion.ts';
 import type { HellEvent, HellState, HellUnit, Hex, Point } from '@mana/engine';
 
 /** Seconds per hex walked. */
@@ -16,7 +17,7 @@ export type HellFx =
   | { kind: 'cue'; pts: Point[]; t0: number; dur: number };
 export type HellGhost = { unit: HellUnit; t0: number };
 
-const now = () => performance.now() / 1000;
+const now = animNow;
 const RED = 0xff3b2f;
 const SIN = 0xc070ff;
 const SPAWN_C = 0x7fd58a;
