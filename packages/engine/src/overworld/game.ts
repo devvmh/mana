@@ -626,6 +626,33 @@ export function trainSpot(s: OwState, b: OwBuilding, defId: string): Vec | null 
   return spotNear(s, b.pos, buildingDef(b).radius, defId);
 }
 
+/** Can a new unit of this def stand at `p`: on its terrain, inside the map, clear of bodies? */
+export function roomFor(s: OwState, d: UnitDef, p: Vec): boolean {
+  const okTerrain = d.air || exactClearance(s.map, p, d.domain ?? 'ground', gaitOf(d)) >= d.radius;
+  const inMap =
+    p.x > d.radius && p.y > d.radius && p.x < s.map.width - d.radius && p.y < s.map.height - d.radius;
+  if (!okTerrain || !inMap) return false;
+  const units = Object.values(s.units).every(
+    (o) => unitDef(o).air !== d.air || dist(o.pos, p) >= unitDef(o).radius + d.radius,
+  );
+  return (
+    units &&
+    (d.air || Object.values(s.buildings).every((o) => dist(o.pos, p) >= buildingDef(o).radius + d.radius))
+  );
+}
+
+/** How far past the trainer's edge (plus the new unit's radius) you may place a new unit. */
+export const PLACE_REACH = 90;
+
+/** Why a new unit can't be placed at `p` beside this trainer, or null. */
+export function placeProblem(s: OwState, center: Vec, inner: number, defId: string, p: Vec): string | null {
+  const d = UNIT_DEFS[defId];
+  if (!d) return 'unknown unit';
+  if (dist(center, p) > inner + d.radius + PLACE_REACH) return 'too far from where it is trained';
+  if (!roomFor(s, d, roundVec(p))) return 'no room there';
+  return null;
+}
+
 /** The first clear spot for a new unit on rings around a body of radius `inner` at `center`. */
 export function spotNear(s: OwState, center: Vec, inner: number, defId: string): Vec | null {
   const d = UNIT_DEFS[defId];
@@ -642,22 +669,13 @@ export function spotNear(s: OwState, center: Vec, inner: number, defId: string):
       const k = i % 2 === 0 ? i / 2 : -(i + 1) / 2;
       const a = facing + (k * Math.PI) / 9;
       const p = roundVec({ x: b.pos.x + ring * Math.cos(a), y: b.pos.y + ring * Math.sin(a) });
-      const okTerrain = d.air || exactClearance(s.map, p, d.domain ?? 'ground', gaitOf(d)) >= d.radius;
-      const inMap =
-        p.x > d.radius && p.y > d.radius && p.x < s.map.width - d.radius && p.y < s.map.height - d.radius;
-      const free =
-        Object.values(s.units).every(
-          (o) => unitDef(o).air !== d.air || dist(o.pos, p) >= unitDef(o).radius + d.radius,
-        ) &&
-        (d.air ||
-          Object.values(s.buildings).every((o) => dist(o.pos, p) >= buildingDef(o).radius + d.radius));
-      if (okTerrain && inMap && free) return p;
+      if (roomFor(s, d, p)) return p;
     }
   }
   return null;
 }
 
-export function canTrain(s: OwState, buildingId: string, defId: string): string | null {
+export function canTrain(s: OwState, buildingId: string, defId: string, pos?: Vec): string | null {
   const b = s.buildings[buildingId];
   if (!b || b.owner !== s.activePlayer || s.status !== 'playing') return 'not your building';
   const bd = buildingDef(b);
@@ -666,6 +684,7 @@ export function canTrain(s: OwState, buildingId: string, defId: string): string 
   if (b.trainedThisTurn) return 'already trained this turn';
   const cost = UNIT_DEFS[defId]?.cost ?? Infinity;
   if ((s.mana[b.owner] ?? 0) < cost) return `needs ${cost} mana`;
+  if (pos) return placeProblem(s, b.pos, bd.radius, defId, pos);
   if (!trainSpot(s, b, defId)) return 'no room to place the unit';
   return null;
 }
@@ -725,13 +744,14 @@ export const RITE_BREAK_RADIUS = 50;
 export const calledCost = (defId: string): number => Math.ceil((UNIT_DEFS[defId]?.cost ?? 0) * TRAIN_PREMIUM);
 
 /** Why a mobile trainer can't call up this unit now, or null if it can. */
-export function canTrainFrom(s: OwState, unitId: string, defId: string): string | null {
+export function canTrainFrom(s: OwState, unitId: string, defId: string, pos?: Vec): string | null {
   const u = s.units[unitId];
   if (!u || !canActOw(s, u)) return 'not your unit';
   const d = unitDef(u);
   if (!(d.trains ?? []).includes(defId)) return `${d.name} can't train that`;
   if (u.hasAttacked) return 'already acted this turn';
   if ((s.mana[u.owner] ?? 0) < calledCost(defId)) return `needs ${calledCost(defId)} mana`;
+  if (pos) return placeProblem(s, u.pos, d.radius, defId, pos);
   if (!spotNear(s, u.pos, d.radius, defId)) return 'no room nearby';
   return null;
 }
@@ -933,9 +953,9 @@ function startBuild(
 }
 
 /** A mobile trainer (Elder) calls up a unit beside itself. */
-function callUp(s: OwState, trainer: OwUnit, defId: string, events: OwEvent[]) {
+function callUp(s: OwState, trainer: OwUnit, defId: string, events: OwEvent[], pos?: Vec) {
   const cost = calledCost(defId);
-  const spot = spotNear(s, trainer.pos, unitDef(trainer).radius, defId)!;
+  const spot = pos ? roundVec(pos) : spotNear(s, trainer.pos, unitDef(trainer).radius, defId)!;
   s.mana[trainer.owner] = (s.mana[trainer.owner] ?? 0) - cost;
   trainer.hasAttacked = true;
   const nu = addUnit(s, trainer.owner, defId, spot, true);
@@ -1184,11 +1204,11 @@ export function applyOwCommand(
       break;
     }
     case 'train': {
-      const why = canTrain(s, cmd.buildingId, cmd.defId);
+      const why = canTrain(s, cmd.buildingId, cmd.defId, cmd.pos);
       if (why) return fail(why);
       const b = s.buildings[cmd.buildingId]!;
       const cost = UNIT_DEFS[cmd.defId]!.cost;
-      const spot = trainSpot(s, b, cmd.defId)!;
+      const spot = cmd.pos ? roundVec(cmd.pos) : trainSpot(s, b, cmd.defId)!;
       s.mana[b.owner] = (s.mana[b.owner] ?? 0) - cost;
       b.trainedThisTurn = true;
       const u = addUnit(s, b.owner, cmd.defId, spot, true);
@@ -1196,9 +1216,9 @@ export function applyOwCommand(
       break;
     }
     case 'trainFrom': {
-      const why = canTrainFrom(s, cmd.unitId, cmd.defId);
+      const why = canTrainFrom(s, cmd.unitId, cmd.defId, cmd.pos);
       if (why) return fail(why);
-      callUp(s, s.units[cmd.unitId]!, cmd.defId, events);
+      callUp(s, s.units[cmd.unitId]!, cmd.defId, events, cmd.pos);
       break;
     }
     case 'queue': {

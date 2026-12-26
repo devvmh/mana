@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Choose where new units stand.**
+  - Hover a train button (on a building, or on an Elder or Sovereign that calls up units) to see that unit's full stats.
+  - Pick the button and the unit stays selected: its card stays up, a green ring shows how far out it can go, and a ghost follows the pointer. Tap a spot to place it there.
+  - Picking the same button again puts it on the first clear spot, as before. Esc cancels.
+  - Train commands take an optional position, and the server checks it.
 - **Greed draws demons.** A Delver on a deep well (4 mana a turn) now draws the nearest demon from across Hell, past its usual territory. Its plan is marked with a gold $. Only Heat or Sin the demon already senses keeps it at home, and one demon answers each greedy harvest. The Overworld help no longer mentions cliffs.
 - **Terrain slows you down.**
   - Forests still cost double to cross, but Thornwild now moves through them at full speed.
