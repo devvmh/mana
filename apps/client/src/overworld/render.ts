@@ -45,6 +45,10 @@ export type OwRenderUi = {
   hoverPath: PathResult | null;
   hoverPoint: Vec | null;
   hoverTargetId: string | null;
+  /** Hovering beyond this turn's reach: the multi-turn route a click would order. */
+  hoverOrder?: PathResult | null;
+  /** The active player's standing orders, drawn as dashed routes. */
+  orders?: { unitId: string; path: Vec[] }[];
   /** Hovering an enemy out of range: where the unit would step to strike it. */
   hoverApproach?: Vec | null;
   showThreats: boolean;
@@ -88,6 +92,13 @@ export class OwRenderer {
     this.bodies.clear();
     for (const c of this.texts.removeChildren()) c.destroy();
 
+    for (const o of ui.orders ?? []) {
+      const u = s.units[o.unitId];
+      if (!u || o.path.length < 2) continue;
+      const color = PLAYER_COLORS[u.owner] ?? 0xffffff;
+      this.dashedPath(o.path, color, o.unitId === ui.selectedId ? 0.9 : 0.5);
+      this.flag(o.path[o.path.length - 1]!, color);
+    }
     if (ui.showThreats) {
       for (const z of threatZones(s, s.activePlayer))
         this.overlay.circle(z.pos.x, z.pos.y, z.r).fill({ color: C.threat, alpha: 0.05 });
@@ -112,6 +123,18 @@ export class OwRenderer {
       this.dashedCircle(end, d.range + d.radius, C.range, 0.35);
       const t = label(`${Math.round(ui.hoverPath.cost)} / ${Math.round(sel.movesLeft)}`, 12, 0xffffff);
       t.position.set(end.x, end.y - d.radius - 12);
+      this.texts.addChild(t);
+    } else if (sel && ui.hoverOrder) {
+      // A standing order a click would set: dashed route, with the number of turns it takes.
+      const pts = ui.hoverOrder.path;
+      this.dashedPath(pts, 0xffffff, 0.8);
+      const end = pts[pts.length - 1]!;
+      const d = unitDef(sel);
+      this.flag(end, PLAYER_COLORS[sel.owner] ?? 0xffffff);
+      const left = Math.max(0, ui.hoverOrder.cost - sel.movesLeft);
+      const turns = (sel.movesLeft > 1 ? 1 : 0) + Math.ceil(left / d.move);
+      const t = label(`order: ${turns} turn${turns === 1 ? '' : 's'}`, 12, 0xffffff);
+      t.position.set(end.x, end.y - d.radius - 14);
       this.texts.addChild(t);
     } else if (sel && ui.hoverPoint && !ui.hoverTargetId) {
       this.overlay
@@ -172,6 +195,37 @@ export class OwRenderer {
         this.texts.addChild(t);
       }
     }
+  }
+
+  /** A dashed polyline (Pixi has no native dashes). */
+  private dashedPath(pts: Vec[], color: number, alpha: number) {
+    const g = this.overlay;
+    const dash = 10;
+    const gapLen = 7;
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1]!;
+      const b = pts[i]!;
+      const len = Math.hypot(b.x - a.x, b.y - a.y);
+      for (let t = 0; t < len; t += dash + gapLen) {
+        const t2 = Math.min(len, t + dash);
+        g.moveTo(a.x + ((b.x - a.x) * t) / len, a.y + ((b.y - a.y) * t) / len).lineTo(
+          a.x + ((b.x - a.x) * t2) / len,
+          a.y + ((b.y - a.y) * t2) / len,
+        );
+      }
+    }
+    g.stroke({ width: 2.5, color, alpha });
+  }
+
+  /** A small flag marking where a standing order ends. */
+  private flag(p: Vec, color: number) {
+    const g = this.overlay;
+    g.moveTo(p.x, p.y)
+      .lineTo(p.x, p.y - 22)
+      .stroke({ width: 2, color: 0x000000, alpha: 0.8 });
+    g.poly([p.x, p.y - 22, p.x + 13, p.y - 17, p.x, p.y - 12])
+      .fill({ color })
+      .stroke({ width: 1, color: 0x000000 });
   }
 
   private drawRift(p: Vec) {

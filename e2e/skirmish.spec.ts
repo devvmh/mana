@@ -124,3 +124,24 @@ test('clicking an enemy out of range moves into range and strikes, in one click'
   const after = (await state(page)).units[g.id]!;
   expect(Math.hypot(after.pos.x - sov.pos.x, after.pos.y - sov.pos.y)).toBeLessThan(100);
 });
+
+test('click beyond reach to give a multi-turn order; it walks at the end of the turn', async ({ page }) => {
+  await open(page);
+  const s = await state(page);
+  const u = Object.values(s.units).find(
+    (x) => x.owner === 'p1' && x.defId !== 'sovereign' && x.defId !== 'builder',
+  )!;
+  const far = { x: u.pos.x + u.movesLeft * 2.5, y: u.pos.y };
+  let at = await screen(page, u.pos);
+  await page.mouse.click(at.x, at.y);
+  at = await screen(page, far);
+  await page.mouse.click(at.x, at.y);
+  await expect
+    .poll(async () => ((await state(page)).units[u.id] as unknown as { order?: Vec }).order ?? null)
+    .not.toBeNull();
+  expect((await state(page)).units[u.id]!.pos).toEqual(u.pos); // nothing moves yet
+  await expect(page.locator('[data-act="cancel-order"]')).toBeVisible();
+  await page.locator('#ow-end').click();
+  const after = (await state(page)).units[u.id]!;
+  expect(Math.hypot(after.pos.x - u.pos.x, after.pos.y - u.pos.y)).toBeGreaterThan(u.movesLeft * 0.5);
+});

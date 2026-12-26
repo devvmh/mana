@@ -79,6 +79,7 @@ A player's turn = collect income → Overworld phase → Hell phase
 ### Operational loops (moment to moment)
 
 - **Overworld:** select unit → see move and attack rings → hover a destination to preview threats (enemy rings that would cover you), damage, and retaliation → commit → watch the result.
+- **Overworld, multi-turn moves:** click beyond a unit's reach to give it a standing order (a dashed route to a flag). Unless cancelled, it walks on at the end of each of your Overworld phases until it arrives.
 - **Hell:** select Delver → hover a hex to preview _how that move changes demon intent_ (intent arrows update live) → commit → repeat → end turn → watch the demons move.
 
 Both follow Koster's look → hypothesise → poke → observe → update.
