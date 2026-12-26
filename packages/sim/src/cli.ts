@@ -1,4 +1,5 @@
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { BOTS, MATCH_BOTS } from '@mana/ai';
 import {
@@ -27,10 +28,19 @@ const { values } = parseArgs({
     turns: { type: 'string', default: '15' },
     tuning: { type: 'string' },
     out: { type: 'string' },
+    replays: { type: 'string' },
     json: { type: 'boolean', default: false },
     help: { type: 'boolean', default: false },
   },
 });
+
+/** With --replays: write the game's replay to <dir>/<seed>.json, and keep it out of --out. */
+function saveReplay(r: MatchGameResult) {
+  if (!values.replays || !r.replay) return;
+  mkdirSync(values.replays, { recursive: true });
+  writeFileSync(join(values.replays, `${r.seed}.json`), JSON.stringify(r.replay));
+  delete r.replay;
+}
 
 if (values.help) {
   console.log(`Usage: npm run sim -- [options]
@@ -42,6 +52,7 @@ Match mode:
   --factions <a,b>   seat 1 and seat 2 factions: ${PLAYABLE_FACTIONS.join(' | ')} | generic (default generic)
   --map <id>         Overworld map: ${Object.keys(OW_MAPS).join(' | ')} (default river-crossing)
   --matchups         play every faction pairing, both seat orders, and print a win-rate table
+  --replays <dir>    save each game as a replay file (open it from the client's Replays page)
   --games, --seed, --out, --json as below (default 40 games)
 
 Hell mode:
@@ -83,8 +94,10 @@ if (values.mode === 'match') {
               maxRounds,
               factions: { p1: f1, p2: f2 },
               ...(map ? { map } : {}),
+              record: !!values.replays,
             }),
           );
+          saveReplay(rs.at(-1)!);
         }
         const sum = summarizeMatches(rs);
         rows.push({
@@ -137,8 +150,10 @@ if (values.mode === 'match') {
         maxRounds,
         ...(factions ? { factions } : {}),
         ...(map ? { map } : {}),
+        record: !!values.replays,
       }),
     );
+    saveReplay(results.at(-1)!);
   }
   const ms = performance.now() - start;
   if (values.out) writeFileSync(values.out, results.map((r) => JSON.stringify(r)).join('\n') + '\n');

@@ -7,6 +7,8 @@ import {
   type MatchCommand,
   type MatchState,
   newMatch,
+  parseReplay,
+  ReplayCursor,
   newMatchOverworld,
   type OwCommand,
   type OwState,
@@ -290,5 +292,26 @@ describe('standing orders in a match', () => {
     expect(
       Math.hypot(r.state.ow.units[u.id]!.pos.x - before.x, r.state.ow.units[u.id]!.pos.y - before.y),
     ).toBeGreaterThan(50);
+  });
+});
+
+describe('replays', () => {
+  it('rebuilds any point of a game from its start and commands, forwards and back', () => {
+    const start = newMatch({ seed: 'rp' });
+    const s = JSON.parse(JSON.stringify(start)) as typeof start;
+    const commands: MatchCommand[] = [];
+    for (let i = 0; i < 12; i++) {
+      const cmd: MatchCommand = { type: s.phase === 'hell' ? 'endTurn' : 'enterHell' };
+      expect(applyMatchCommand(s, cmd, { inPlace: true }).ok).toBe(true);
+      commands.push(cmd);
+    }
+    const replay = parseReplay(JSON.parse(JSON.stringify({ v: 1, start, commands })));
+    expect(replay).not.toBeNull();
+    const c = new ReplayCursor(replay!);
+    expect(c.at(12)).toEqual(s);
+    expect(c.at(0)).toEqual(start);
+    expect(c.at(5).ow.turn).toBe(c.at(5).ow.turn);
+    expect(c.turnStarts).toEqual([0, 2, 4, 6, 8, 10]);
+    expect(parseReplay({ v: 2 })).toBeNull();
   });
 });

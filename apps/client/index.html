@@ -163,6 +163,10 @@
         <button id="menu-settings" type="button" class="menu-settings small" aria-haspopup="dialog">
           Settings: sound and accessibility
         </button>
+        <a class="menu-card" href="./?mode=replay" id="menu-replays">
+          <b>Replays</b>
+          <span>Watch your finished matches again, or a replay file from a friend or the simulator.</span>
+        </a>
         <a class="menu-card" href="./?mode=codex" id="menu-codex">
           <b>Encyclopedia</b>
           <span>Every faction's units and buildings: stats, abilities and what beats what.</span>
@@ -292,6 +296,7 @@
         <p class="muted">The enemy Sovereign has fallen.</p>
         <div class="actions">
           <button id="ow-again" type="button" class="primary">Play again</button>
+          <button id="ow-replay" type="button" class="match-only">Watch the replay</button>
           <a href="./" class="button-link">Menu</a>
         </div>
       </div>
@@ -319,6 +324,43 @@
 
     <div id="toast" class="panel" role="status" hidden></div>
     <aside id="tutorial" class="panel" aria-live="polite" hidden></aside>
+    <div id="replay-bar" class="panel" role="toolbar" aria-label="Replay controls" hidden>
+      <button id="replay-restart" type="button" class="small" title="Back to the start">⏮</button>
+      <button id="replay-back" type="button" class="small" title="Back one turn">◀ Turn</button>
+      <button id="replay-play" type="button" class="small primary" aria-pressed="false">Play</button>
+      <button id="replay-step" type="button" class="small" title="One move">Step</button>
+      <button id="replay-next" type="button" class="small" title="Forward one turn">Turn ▶</button>
+      <label class="small"
+        >Speed
+        <select id="replay-speed">
+          <option value="0.5">½×</option>
+          <option value="1" selected>1×</option>
+          <option value="2">2×</option>
+          <option value="4">4×</option>
+          <option value="8">8×</option>
+        </select></label
+      >
+      <input id="replay-range" type="range" min="0" max="0" value="0" aria-label="Move" />
+      <span id="replay-pos" class="muted small"></span>
+      <button id="replay-download" type="button" class="small-link" title="Save this replay as a file">
+        Download
+      </button>
+    </div>
+    <div id="replay-pick" class="overlay" hidden>
+      <div class="panel dialog" role="dialog" aria-labelledby="replay-pick-title">
+        <h2 id="replay-pick-title">Replays</h2>
+        <p class="muted">
+          Your last few finished matches, or open a replay file (drop it here). The simulator saves its games
+          with <code>--replays</code>.
+        </p>
+        <ul id="replay-list" class="replay-list"></ul>
+        <label class="name-row"
+          >Open a file <input id="replay-file" type="file" accept=".json,application/json"
+        /></label>
+        <p id="replay-error" class="muted" role="alert"></p>
+        <div class="actions"><a href="./" class="button-link">Menu</a></div>
+      </div>
+    </div>
     <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <div id="settings" class="overlay" hidden>

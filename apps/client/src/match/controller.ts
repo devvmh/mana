@@ -18,6 +18,8 @@ import {
   type OwMap,
   type RngState,
   seedRng,
+  type MatchReplay,
+  ReplayCursor,
 } from '@mana/engine';
 import { MATCH_BOTS, type MatchBot } from '@mana/ai';
 import type { GameSummary } from '@mana/shared';
@@ -31,6 +33,22 @@ import { $, announce, toast } from '../ui.ts';
 import { setMood } from '../audio.ts';
 import { glideMs } from '../motion.ts';
 import { forgetMatch, loadMatch, storeMatch } from './save.ts';
+import { keepReplay } from './replays.ts';
+
+/** What the replay bar can do with a replay. */
+export type ReplayControls = {
+  at: number;
+  length: number;
+  paused: boolean;
+  turnStarts: number[];
+  play(): void;
+  pause(): void;
+  step(): void;
+  seek(n: number): void;
+  speed(ms: number): void;
+};
+
+const clone = (s: MatchState): MatchState => JSON.parse(JSON.stringify(s)) as MatchState;
 
 type Screen = { width: number; height: number };
 
@@ -81,9 +99,15 @@ export class MatchController {
   /** Online: an end of turn is in flight. */
   private pending = false;
   private readonly aiSeats: Set<string>;
-  private readonly aiDelay: number;
+  private aiDelay: number;
   private readonly aiRng: RngState;
   private readonly bot: MatchBot;
+  /** Offline: where this match started and every command since (its replay). */
+  private readonly start: MatchState | null;
+  private readonly log: MatchCommand[];
+  private kept = false;
+  /** Watching a replay: both seats are played from the log, and nobody can act. */
+  private readonly replay: { cursor: ReplayCursor; at: number; paused: boolean; once: boolean } | null;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private aiSteps = 0;
   /** The computer's next command, held while the camera pans to it and it's pointed out. */
@@ -115,15 +139,25 @@ export class MatchController {
       aiLevel?: 'easy' | 'normal' | 'passive';
       /** Offline: keep the match in localStorage under this key, so a reload resumes it. */
       saveKey?: string;
+      /** Watch this replay instead of playing. */
+      replay?: MatchReplay;
     } = {},
   ) {
     this.parts = parts;
+    const replay = opts.replay ? new ReplayCursor(opts.replay) : null;
+    this.replay = replay ? { cursor: replay, at: 0, paused: false, once: false } : null;
+    if (replay) opts = { ...opts, initial: replay.at(0), ai: replay.replay.start.ow.playerOrder };
     this.aiSeats = new Set(opts.remote ? [] : (opts.ai ?? []));
     this.aiDelay = opts.aiDelay ?? 700;
     this.saveKey = opts.remote ? null : (opts.saveKey ?? null);
     const saved = this.saveKey ? loadMatch(this.saveKey) : null;
     this.aiRng = saved?.aiRng ?? seedRng(`${seed}:ai`);
-    this.bot = MATCH_BOTS[opts.aiLevel ?? 'normal']!();
+    this.bot = this.replay
+      ? {
+          name: 'replay',
+          nextCommand: () => this.replay!.cursor.replay.commands[this.replay!.at++] ?? { type: 'endTurn' },
+        }
+      : MATCH_BOTS[opts.aiLevel ?? 'normal']!();
     this.remote = opts.remote ?? null;
     this.state =
       opts.initial ??
@@ -133,6 +167,9 @@ export class MatchController {
         ...(opts.factions ? { factions: opts.factions } : {}),
         ...(opts.map ? { map: opts.map } : {}),
       });
+    const fresh = !opts.remote && !this.replay;
+    this.start = fresh ? (saved?.start ?? (saved ? null : clone(this.state))) : null;
+    this.log = fresh ? [...(saved?.log ?? [])] : [];
     this.lastPlayer = activePlayer(this.state);
     this.ow = new OwController(seed, parts.owRenderer, {
       state: this.state.ow,
@@ -178,12 +215,26 @@ export class MatchController {
 
   /** Offline: remember the match so a reload (or a dev server restart) picks it back up. */
   private save() {
+    if (this.state.status === 'ended' && this.start && !this.kept) {
+      this.kept = true;
+      const r = this.recording();
+      if (r) keepReplay(r);
+    }
     if (!this.saveKey) return;
     if (this.state.status === 'ended') forgetMatch(this.saveKey);
-    else storeMatch(this.saveKey, { state: this.state, aiRng: this.aiRng });
+    else
+      storeMatch(this.saveKey, {
+        state: this.state,
+        aiRng: this.aiRng,
+        ...(this.start ? { start: this.start, log: this.log } : {}),
+      });
   }
 
   private nameOf(seat: string): string {
+    if (this.replay) {
+      const n = this.replay.cursor.replay.names?.[seat];
+      return n ? `${n} (${PLAYER_NAMES[seat] ?? seat})` : (PLAYER_NAMES[seat] ?? seat);
+    }
     const n = this.remote?.game.seats.find((x) => x.seat === seat)?.name;
     if (this.aiSeats.has(seat))
       return `Computer${this.bot.name === 'easy' ? ', Easy' : ''} (${PLAYER_NAMES[seat] ?? seat})`;
@@ -192,7 +243,73 @@ export class MatchController {
 
   /** Is it the computer's turn? Humans can't act then. */
   get aiTurn(): boolean {
+    if (this.replay && (this.replay.paused || this.replay.at >= this.replay.cursor.length)) return false;
     return this.state.status === 'playing' && this.aiSeats.has(activePlayer(this.state));
+  }
+
+  /** Keep the replay of an offline match. */
+  private record(cmd: MatchCommand) {
+    if (this.start) this.log.push(cmd);
+  }
+
+  /** The finished (or current) offline match as a replay, if it was recorded from the start. */
+  recording(): MatchReplay | null {
+    if (!this.start) return null;
+    const f = this.state.ow.factions;
+    const title = this.state.ow.playerOrder.map((p) => FACTIONS[f[p] ?? '']?.name ?? p).join(' vs ');
+    const names = Object.fromEntries(this.state.ow.playerOrder.map((p) => [p, this.nameOf(p)]));
+    return { v: 1, start: this.start, commands: [...this.log], names, title, at: Date.now() };
+  }
+
+  /** Replay controls (null when playing for real). */
+  get replayer(): ReplayControls | null {
+    const r = this.replay;
+    if (!r) return null;
+    return {
+      at: r.at,
+      length: r.cursor.length,
+      paused: r.paused,
+      turnStarts: r.cursor.turnStarts,
+      play: () => {
+        if (r.at >= r.cursor.length) this.seek(0);
+        r.paused = false;
+        this.renderBanner();
+        this.scheduleAi();
+      },
+      pause: () => {
+        r.paused = true;
+        this.renderBanner();
+      },
+      step: () => {
+        if (r.at >= r.cursor.length) return;
+        r.paused = false;
+        r.once = true;
+        this.scheduleAi();
+      },
+      seek: (n: number) => this.seek(n),
+      speed: (ms: number) => {
+        this.aiDelay = ms;
+      },
+    };
+  }
+
+  /** Jump the replay to just after its first `n` commands (no animation). */
+  private seek(n: number) {
+    const r = this.replay;
+    if (!r) return;
+    if (this.aiTimer) clearTimeout(this.aiTimer);
+    if (this.viewTimer) clearTimeout(this.viewTimer);
+    this.aiTimer = this.viewTimer = null;
+    this.aiNext = null;
+    this.aiCaption = null;
+    this.marching = false;
+    r.once = false;
+    r.at = Math.max(0, Math.min(r.cursor.length, n));
+    this.state = r.cursor.at(r.at);
+    this.ow.sync(this.state.ow);
+    this.hell.sync(this.state.hell);
+    $('ow-gameover').hidden = this.state.status !== 'ended';
+    this.afterChange();
   }
 
   /**
@@ -213,6 +330,8 @@ export class MatchController {
   /** Whose eyes the board is seen through: your seat online, the human vs the computer, else whoever is up. */
   get viewer(): string | null {
     if (this.remote) return this.remote.seat;
+    // A replay sees everything, hidden Treewalkers included.
+    if (this.replay) return null;
     const s = this.state;
     if (this.aiSeats.size > 0) return ['p1', 'p2'].find((p) => !this.aiSeats.has(p)) ?? activePlayer(s);
     return activePlayer(s);
@@ -286,6 +405,13 @@ export class MatchController {
     const visible = r.owEvents.length + r.hellEvents.length > 0;
     this.aiWait = visible ? this.aiDelay : Math.min(this.aiDelay, 150);
     this.state = r.state;
+    this.record(cmd);
+    if (this.replay?.once) {
+      this.replay.once = false;
+      this.replay.paused = true;
+    }
+    // Enter Hell in a replay: watch the standing orders march first, as the player did.
+    if (this.replay && cmd.type === 'enterHell') this.marching = r.owEvents.some((e) => e.t === 'moved');
     this.ow.sync(r.state.ow, r.owEvents);
     this.hell.sync(r.state.hell, r.hellEvents);
     this.afterChange();
@@ -538,9 +664,13 @@ export class MatchController {
       this.state = r.state;
       return r;
     }
+    if (this.replay) return { ok: false, error: 'This is a replay.' };
     if (this.aiTurn) return { ok: false, error: 'The computer is playing its turn…' };
     const r = applyMatchCommand(this.state, cmd);
-    if (r.ok) this.state = r.state;
+    if (r.ok) {
+      this.state = r.state;
+      this.record(cmd);
+    }
     return r;
   }
 
@@ -711,7 +841,16 @@ export class MatchController {
     name.textContent = `${this.nameOf(p)}${faction && faction !== 'generic' ? ` · ${FACTIONS[faction]?.name ?? faction}` : ''}`;
     name.dataset.player = p;
     const status = $('phase-status');
-    if (!this.remote && this.aiSeats.size > 0) {
+    if (this.replay) {
+      const r = this.replay;
+      status.textContent =
+        s.status === 'ended'
+          ? 'Replay: game over'
+          : r.paused
+            ? 'Replay: paused'
+            : `Replay: ${this.nameOf(p)} ${this.aiCaption ?? 'is playing…'}`;
+      status.dataset.yours = 'false';
+    } else if (!this.remote && this.aiSeats.size > 0) {
       status.textContent =
         s.status === 'ended'
           ? 'Game over'
@@ -737,6 +876,15 @@ export class MatchController {
   private bindUi() {
     $('peek').addEventListener('click', () => this.show(this.view === 'overworld' ? 'hell' : 'overworld'));
     $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));
+    const watch = $<HTMLButtonElement>('ow-replay');
+    watch.hidden = !!this.replay;
+    watch.addEventListener('click', () => {
+      const url = new URL(import.meta.env.BASE_URL, location.href);
+      url.searchParams.set('mode', 'replay');
+      if (this.remote) url.searchParams.set('online', this.remote.game.gameId);
+      else url.searchParams.set('local', '0');
+      location.href = url.toString();
+    });
     $('ow-again').addEventListener('click', () => {
       if (this.remote) {
         location.href = import.meta.env.BASE_URL;

@@ -9,6 +9,7 @@ import {
   type OwEvent,
   pixelToHex,
   type Vec,
+  type MatchReplay,
 } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { Application, Container, Point } from 'pixi.js';
@@ -23,12 +24,13 @@ import {
   overworldTutorial,
   runTutorial,
 } from './tutorial.ts';
+import { initReplayBar, replayFromUrl, showReplayPicker } from './match/replays.ts';
 import { renderCodex } from './codex.ts';
 import { loadArt, loadedArt } from './art.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
 import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
-import { toast } from './ui.ts';
+import { $, toast } from './ui.ts';
 import { MatchController, type MatchParts } from './match/controller.ts';
 import { initAudio, setMood } from './audio.ts';
 import { initSettingsUi } from './settings-ui.ts';
@@ -37,7 +39,7 @@ import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
 
 type Status = 'pending' | 'ok' | 'error';
-export type Mode = 'menu' | 'hell' | 'skirmish' | 'match' | 'online' | 'codex';
+export type Mode = 'menu' | 'hell' | 'skirmish' | 'match' | 'online' | 'codex' | 'replay';
 
 /**
  * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
@@ -62,6 +64,8 @@ export type ManaTestHook = {
   game: () => { gameId: string; invite: string | null; seat: string | null; status: string } | null;
   /** Ids of the pictures that loaded (none unless art is on: tests default to placeholders). */
   art: () => string[];
+  /** Offline match: its replay so far. */
+  recording?: () => unknown;
 };
 
 declare global {
@@ -77,6 +81,7 @@ const MODE_TAGS: Record<Mode, string> = {
   match: 'Match',
   online: 'Online',
   codex: 'Encyclopedia',
+  replay: 'Replay',
 };
 
 function setStatus(id: string, state: Status, text: string) {
@@ -89,7 +94,8 @@ function setStatus(id: string, state: Status, text: string) {
 function pickMode(url: URL): Mode {
   if (url.searchParams.has('game')) return 'online';
   const m = url.searchParams.get('mode');
-  if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match' || m === 'codex') return m;
+  if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match' || m === 'codex' || m === 'replay')
+    return m;
   return url.searchParams.has('seed') ? 'hell' : 'menu';
 }
 
@@ -101,7 +107,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   hook.mode = mode;
   hook.art = loadedArt;
   document.body.dataset.mode = mode;
-  if (mode === 'match' || mode === 'online') document.body.dataset.match = '1';
+  if (mode === 'match' || mode === 'online' || mode === 'replay') document.body.dataset.match = '1';
   const tag = document.getElementById('mode-tag');
   if (tag) tag.textContent = MODE_TAGS[mode];
 
@@ -114,6 +120,22 @@ async function start(hook: ManaTestHook): Promise<void> {
   }
   // The menu needs no sprites: wire it up before (and without) loading the art.
   if (mode === 'menu') void initMenu();
+  // Replays: which one? Without one (or if it can't be had), show the picker and stop there.
+  let replay: MatchReplay | null = null;
+  if (mode === 'replay') {
+    replay = await replayFromUrl(url, import.meta.env.BASE_URL).catch((err: unknown) => {
+      showReplayPicker();
+      $('replay-error').textContent =
+        `Couldn't load that replay: ${err instanceof Error ? err.message : String(err)}`;
+      return null;
+    });
+    if (!replay) {
+      delete document.body.dataset.match;
+      showReplayPicker();
+      hook.mode = mode;
+      return;
+    }
+  }
 
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
@@ -217,12 +239,16 @@ async function start(hook: ManaTestHook): Promise<void> {
     );
   };
 
-  if (mode === 'match' || mode === 'online') {
+  if (mode === 'match' || mode === 'online' || mode === 'replay') {
     const owRenderer = new OwRenderer();
     const hellRenderer = new HellRenderer();
     const parts: MatchParts = { world, camera, screen: () => app.screen, owRenderer, hellRenderer };
     let match: MatchController;
-    if (mode === 'online') {
+    if (replay) {
+      await art();
+      match = new MatchController('replay', parts, { replay });
+      initReplayBar(() => match.replayer, replay);
+    } else if (mode === 'online') {
       const gameId = url.searchParams.get('game') ?? '';
       const invite = url.searchParams.get('invite');
       let id = loadIdentity();
@@ -352,6 +378,7 @@ async function start(hook: ManaTestHook): Promise<void> {
       return { x: g.x, y: g.y };
     };
     hook.view = () => match.view;
+    hook.recording = () => match.recording();
   }
 
   checkHealth()
