@@ -16,7 +16,6 @@ import {
   explainDemon,
   foodCap,
   foodRation,
-  hexDistance,
   hexKey,
   newHellGame,
   offeringHexes,
@@ -60,22 +59,20 @@ const writeBest = (n: number) => {
 /** The demon tutor: what this demon will do next phase and why, in plain words. */
 export function demonTutor(s: HellState, d: Demon): string {
   const why = explainDemon(s, d);
-  const lair = d.lair ? hexDistance(d.hex, d.lair) : null;
-  const who =
-    d.kind === 'wanderer'
-      ? '<b>Wanderer</b>'
-      : `<b>Resident demon</b>${lair !== null ? ` (${lair === 0 ? 'at' : `${lair} from`} its lair)` : ''}`;
+  const who = d.kind === 'wanderer' ? '<b>Wanderer</b>' : '<b>Demon</b>';
   switch (why.kind) {
     case 'wander':
       return `${who}: passing through to the edge of Hell. It ignores everything, but eats whatever it bumps into.`;
     case 'drift':
-      return `${who}: senses nothing worth chasing, so it drifts near its lair. It notices things within ${s.tuning.demon.sense} hexes; strong scents (a deep-well harvest, fresh Heat) carry much farther.`;
-    case 'return':
-      return `${who}: too far from home with nothing to chase, so it heads back to its lair.`;
+      return `${who}: senses nothing worth chasing, so it wanders. It notices things within ${s.tuning.demon.sense} hexes; strong scents (a deep-well harvest, fresh Heat) carry much farther. A unit that stays still and isn't harvesting has no scent.`;
+    case 'strike': {
+      const what = why.scent.what === 'Heat' ? 'what is beside it' : why.scent.what;
+      return `${who}: <b class="red">strikes</b> ${what} next to it this phase instead of moving. A demon only catches what is already beside it when the phase begins.`;
+    }
     case 'hunt': {
       const sum = why.scent.parts.map((p) => `${p.label} ${p.value > 0 ? '+' : ''}${p.value}`).join(', ');
       const what = why.scent.what === 'Heat' ? 'the Heat' : why.scent.what;
-      return `${who}: going for ${what} ${why.distance === 1 ? 'next door' : `${why.distance} hexes away`}${why.tie ? ' (tied with another; chance decides)' : ''}. Its pull is <b>${why.scent.total}</b> (${sum}), noticed from up to ${why.reach} hexes. It chases the strongest pull it notices; nearer wins a tie.`;
+      return `${who}: going for ${what} ${why.distance === 1 ? 'next door' : `${why.distance} hexes away`}${why.tie ? ' (tied with another; chance decides)' : ''}. Its pull is <b>${why.scent.total}</b> (${sum}), noticed from up to ${why.reach} hexes. It chases the strongest pull it notices; nearer wins a tie. Moving takes its whole phase: anything it walks up to gets a turn to slip away.`;
     }
   }
 }

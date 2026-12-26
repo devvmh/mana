@@ -323,7 +323,7 @@ export class OwController {
       case 'demonFree':
         return `<b class="red">The Pact runs out: ${who(e.from)}'s demon breaks free and turns on everyone.</b>`;
       case 'demonSlain':
-        return `<b class="gold">The demon is slain${e.lair ? ' and sinks back to its lair in Hell' : ''}.</b>`;
+        return `<b class="gold">The demon is slain${e.lair ? ' and sinks back to where it started in Hell' : ''}.</b>`;
       case 'queued':
         return BUILDING_DEFS[e.defId]
           ? `${name(e.unitId)} sets off to build a ${BUILDING_DEFS[e.defId]!.name}; it starts the turn it arrives.`

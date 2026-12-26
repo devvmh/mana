@@ -3,7 +3,6 @@ import { ORIGIN } from './map.ts';
 import type { Demon, Gate, HellCommand, HellState, HellUnit, Husk, Larva, UnitKind } from './types.ts';
 
 export const inMap = (s: HellState, h: Hex): boolean => hexDistance(h, ORIGIN) <= s.map.radius;
-export const isLair = (s: HellState, h: Hex): boolean => s.map.lairs.some((l) => hexEquals(l, h));
 export const gateAt = (s: HellState, h: Hex): Gate | undefined => s.gates.find((g) => hexEquals(g.hex, h));
 export const wellAt = (s: HellState, h: Hex) => s.map.wells[hexKey(h)];
 export const heatAt = (s: HellState, h: Hex): number => s.heat[hexKey(h)] ?? 0;
@@ -27,9 +26,8 @@ export const demonAt = (s: HellState, h: Hex): Demon | undefined => s.demons.fin
 export const isOccupied = (s: HellState, h: Hex): boolean =>
   !!(unitAt(s, h) || huskAt(s, h) || larvaAt(s, h) || demonAt(s, h));
 
-/** Can a player unit or larva stand here? (Lairs are pits; gates are walkable.) */
-export const isWalkable = (s: HellState, h: Hex): boolean =>
-  inMap(s, h) && !isLair(s, h) && !isOccupied(s, h);
+/** Can a player unit or larva stand here? (Gates are walkable.) */
+export const isWalkable = (s: HellState, h: Hex): boolean => inMap(s, h) && !isOccupied(s, h);
 
 /** Demons don't step onto gates or other bodies. */
 export const isDemonWalkable = (s: HellState, h: Hex): boolean =>
@@ -45,7 +43,9 @@ export function unitAttraction(s: HellState, u: HellUnit): number {
   // A Delver harvesting a clean well smells of it: the richer the well, the stronger.
   const well = u.kind === 'delver' && !huskAt(s, u.hex) ? wellAt(s, u.hex) : undefined;
   const harvest = well ? Math.max(0, well.yield - s.tuning.scent.harvestBelow) : 0;
-  const base = 1 + harvest + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
+  // Standing still (and not harvesting) leaves no scent of its own; Heat and blood still tell.
+  const own = u.stirred || well ? 1 + harvest : 0;
+  const base = own + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
   // Hellsworn (Cinder): demons barely notice them, until they're Bloodied. Then their burning
   // blood draws demons twice as hard as anyone else's.
   if (!s.players[u.owner]?.traits?.hellsworn) return base;
@@ -83,12 +83,26 @@ export type AttractionParts = { what: string; total: number; parts: { label: str
 
 export function attractionParts(s: HellState, h: Hex): AttractionParts {
   const u = unitAt(s, h);
+  const extras: { label: string; value: number }[] = [];
+  const sin = sinScent(s, h);
+  if (sin > 0) extras.push({ label: 'Sin on the well', value: sin });
+  const larva = larvaAt(s, h);
+  if (larva) extras.push({ label: 'a Larva', value: s.tuning.scent.larva });
+  const done = (what: string, parts: { label: string; value: number }[]): AttractionParts => {
+    const all = [...parts, ...extras];
+    return { what, total: all.reduce((t, p) => t + p.value, 0), parts: all };
+  };
   if (!u) {
     const heat = heatAt(s, h);
-    return { what: 'Heat', total: heat, parts: heat > 0 ? [{ label: 'Heat', value: heat }] : [] };
+    return done(
+      larva ? 'a Larva' : sin > 0 && heat === 0 ? 'a sinful well' : 'Heat',
+      heat > 0 ? [{ label: 'Heat', value: heat }] : [],
+    );
   }
-  const parts: { label: string; value: number }[] = [{ label: 'a unit', value: 1 }];
   const well = u.kind === 'delver' && !huskAt(s, u.hex) ? wellAt(s, u.hex) : undefined;
+  const parts: { label: string; value: number }[] =
+    u.stirred || well ? [{ label: 'a unit on the move', value: 1 }] : [{ label: 'standing still', value: 0 }];
+  if (well) parts[0]!.label = 'a unit';
   const harvest = well ? Math.max(0, well.yield - s.tuning.scent.harvestBelow) : 0;
   if (harvest > 0) parts.push({ label: `harvesting a ${well!.yield}-mana well`, value: harvest });
   if (isBloodied(s, u)) parts.push({ label: 'Bloodied', value: s.tuning.heat.bloodiedBonus });
@@ -101,12 +115,19 @@ export function attractionParts(s: HellState, h: Hex): AttractionParts {
       label: total > sum ? 'Hellsworn blood (doubled)' : 'Hellsworn (halved)',
       value: total - sum,
     });
-  return { what: u.kind === 'warden' ? 'a Warden' : 'a Delver', total, parts };
+  return done(u.kind === 'warden' ? 'a Warden' : 'a Delver', parts);
 }
 
 export function hexAttraction(s: HellState, h: Hex): number {
   const u = unitAt(s, h);
-  return u ? unitAttraction(s, u) : heatAt(s, h);
+  return (
+    (u ? unitAttraction(s, u) : heatAt(s, h)) + sinScent(s, h) + (larvaAt(s, h) ? s.tuning.scent.larva : 0)
+  );
+}
+
+/** Sin smells a little: +1 for every `sinPer` Sin on a well. */
+export function sinScent(s: HellState, h: Hex): number {
+  return Math.floor((s.sin[hexKey(h)] ?? 0) / s.tuning.scent.sinPer);
 }
 
 export const reachHexes = (s: HellState, center: Hex): Hex[] =>

@@ -198,7 +198,7 @@ function overrunsRaiseDemons(s: MatchState, hellEvents: HellEvent[], owEvents: O
   }
 }
 
-/** A demon that came out of Hell (the Pact) and was killed goes home to its lair. */
+/** A demon that came out of Hell (the Pact) and was killed goes back to where it started in Hell. */
 function slainDemonsGoHome(s: MatchState, owEvents: OwEvent[]) {
   for (const e of owEvents) {
     if (e.t !== 'demonSlain' || !e.lair) continue;
