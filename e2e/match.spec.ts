@@ -184,3 +184,23 @@ test('hot-seat is still available', async ({ page }) => {
   await page.waitForURL(/mode=match/);
   expect(page.url()).not.toContain('ai=');
 });
+
+test('a reload (or a dev server restart) resumes the match; ?fresh=1 starts over', async ({ page }) => {
+  await open(page, 'e2e-resume');
+  await page.evaluate(() => {
+    window.__mana!.dispatch({ type: 'enterHell' });
+    window.__mana!.dispatch({ type: 'endTurn' });
+  });
+  const before = await state(page);
+  expect(before.ow.activePlayer).toBe('p2');
+
+  await page.reload();
+  await page.evaluate(() => window.__mana!.ready);
+  await expect(page.locator('#toast')).toContainText('Resumed your game');
+  expect(await state(page)).toEqual(before);
+
+  await page.goto('./?mode=match&seed=e2e-resume&fresh=1');
+  await page.evaluate(() => window.__mana!.ready);
+  expect((await state(page)).ow.activePlayer).toBe('p1');
+  expect(page.url()).not.toContain('fresh');
+});

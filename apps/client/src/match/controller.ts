@@ -26,6 +26,7 @@ import type { HellRenderer } from '../hell/render.ts';
 import { OwController } from '../overworld/controller.ts';
 import { type OwRenderer, PLAYER_NAMES } from '../overworld/render.ts';
 import { $, toast } from '../ui.ts';
+import { forgetMatch, loadMatch, storeMatch } from './save.ts';
 
 type Screen = { width: number; height: number };
 
@@ -86,6 +87,7 @@ export class MatchController {
   private aiCaption: string | null = null;
   /** Pause before the computer's next step (longer after something worth watching). */
   private aiWait = 0;
+  private readonly saveKey: string | null;
 
   constructor(
     seed: string,
@@ -101,16 +103,21 @@ export class MatchController {
       aiDelay?: number;
       /** How well the computer plays. */
       aiLevel?: 'easy' | 'normal';
+      /** Offline: keep the match in localStorage under this key, so a reload resumes it. */
+      saveKey?: string;
     } = {},
   ) {
     this.parts = parts;
     this.aiSeats = new Set(opts.remote ? [] : (opts.ai ?? []));
     this.aiDelay = opts.aiDelay ?? 700;
-    this.aiRng = seedRng(`${seed}:ai`);
+    this.saveKey = opts.remote ? null : (opts.saveKey ?? null);
+    const saved = this.saveKey ? loadMatch(this.saveKey) : null;
+    this.aiRng = saved?.aiRng ?? seedRng(`${seed}:ai`);
     this.bot = MATCH_BOTS[opts.aiLevel ?? 'normal']!();
     this.remote = opts.remote ?? null;
     this.state =
       opts.initial ??
+      saved?.state ??
       newMatch({
         seed,
         ...(opts.factions ? { factions: opts.factions } : {}),
@@ -142,6 +149,14 @@ export class MatchController {
     this.show('overworld', true);
     this.renderBanner();
     this.scheduleAi();
+    if (saved) toast('Resumed your game.');
+  }
+
+  /** Offline: remember the match so a reload (or a dev server restart) picks it back up. */
+  private save() {
+    if (!this.saveKey) return;
+    if (this.state.status === 'ended') forgetMatch(this.saveKey);
+    else storeMatch(this.saveKey, { state: this.state, aiRng: this.aiRng });
   }
 
   private nameOf(seat: string): string {
@@ -470,6 +485,7 @@ export class MatchController {
 
   private afterChange() {
     const s = this.state;
+    this.save();
     // Keep the idle controller's copy fresh (e.g. a destroyed Rift Anchor closes a Hell gate).
     if (this.ow.state !== s.ow) this.ow.sync(s.ow);
     if (this.hell.state !== s.hell) this.hell.sync(s.hell);
