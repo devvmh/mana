@@ -215,11 +215,6 @@
         "defId": "sky-spearman",
         "dx": 40,
         "dy": 50
-      },
-      {
-        "defId": "sky-longbow",
-        "dx": -10,
-        "dy": 110
       }
     ]
   },

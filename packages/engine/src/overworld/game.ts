@@ -19,6 +19,7 @@ import {
   DAMAGE_TABLE,
   FORTIFY_FACTOR,
   RETALIATION_FACTOR,
+  HALL_REBUILD,
   SKIRMISH_ARMY,
   SPLASH_FACTOR,
   SPLASH_RADIUS,
@@ -416,6 +417,8 @@ export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPr
       gap(bu, aTarget) <= db.range + 0.01
     ) {
       ret = damage(bu, aTarget, RETALIATION_FACTOR);
+      // Swarm: a strike back at one of the horde deals at most 1.
+      if (unitDef(a).keywords.includes('swarm')) ret = Math.min(ret, 1);
     }
   }
   const splash = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b).length : 0;
@@ -663,14 +666,19 @@ export function planBuild(
 ): BuildPlan {
   const u = s.units[unitId];
   const d = BUILDING_DEFS[defId];
-  if (!d || d.buildTurns === 0) return { ok: false, error: 'unknown building' };
+  if (!d || (d.buildTurns === 0 && d.role !== 'hall')) return { ok: false, error: 'unknown building' };
   if (u && d.faction !== (s.factions?.[u.owner] ?? 'generic'))
     return { ok: false, error: 'not your faction’s building' };
   if (!u || u.owner !== s.activePlayer || s.status !== 'playing')
     return { ok: false, error: 'not your unit' };
-  if (!unitDef(u).builder) return { ok: false, error: 'only builders can build' };
+  if (d.role === 'hall') {
+    if (!unitDef(u).sovereign) return { ok: false, error: 'only your Sovereign can rebuild the Hall' };
+    if (Object.values(s.buildings).some((b) => b.owner === u.owner && buildingDef(b).role === 'hall'))
+      return { ok: false, error: 'you still have a Hall' };
+  } else if (!unitDef(u).builder) return { ok: false, error: 'only builders can build' };
   if (!opts.anywhere && u.hasAttacked) return { ok: false, error: 'this builder already acted this turn' };
-  if (!opts.anywhere && (s.mana[u.owner] ?? 0) < d.cost) return { ok: false, error: `needs ${d.cost} mana` };
+  const cost = buildCost(d);
+  if (!opts.anywhere && (s.mana[u.owner] ?? 0) < cost) return { ok: false, error: `needs ${cost} mana` };
   const reach = (pos: Vec, r: number) =>
     !!opts.anywhere || dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
   if (d.bridge) {
@@ -988,7 +996,20 @@ export function demonsAct(s: OwState, pid: string, events: OwEvent[]): void {
         }
       }
       if (struck || !s.units[d.id]) continue;
-      const goal = biggestArmy(s, d.pos);
+      const heart = biggestArmy(s, d.pos);
+      if (!heart) continue;
+      // The heart of a packed army is occupied: aim for the nearest open ground around it.
+      const rings = [0, 40, 80, 120, 160].flatMap((r) =>
+        r === 0
+          ? [heart]
+          : Array.from({ length: 12 }, (_, k) =>
+              roundVec({
+                x: heart.x + r * Math.cos((k * Math.PI) / 6),
+                y: heart.y + r * Math.sin((k * Math.PI) / 6),
+              }),
+            ),
+      );
+      const goal = rings.find((p) => orderRoute(s, d, p));
       if (!goal) continue;
       d.order = goal;
       const walked: OwEvent[] = [];
@@ -1002,7 +1023,7 @@ export function demonsAct(s: OwState, pid: string, events: OwEvent[]): void {
   }
 }
 
-/** The middle of the largest player army within reach of a demon (or null if nobody's near). */
+/** The heart of the largest player army within reach of a demon (or null if nobody's near). */
 function biggestArmy(s: OwState, from: Vec): Vec | null {
   let best: OwUnit[] = [];
   for (const pid of s.playerOrder) {
@@ -1010,10 +1031,13 @@ function biggestArmy(s: OwState, from: Vec): Vec | null {
     if (army.length > best.length) best = army;
   }
   if (best.length === 0) return null;
-  return roundVec({
+  const mid = {
     x: best.reduce((t, u) => t + u.pos.x, 0) / best.length,
     y: best.reduce((t, u) => t + u.pos.y, 0) / best.length,
-  });
+  };
+  // Head for the unit nearest the army's middle: the middle itself may be water or a cliff.
+  const heart = [...best].sort((a, b) => dist(a.pos, mid) - dist(b.pos, mid) || a.id.localeCompare(b.id))[0]!;
+  return roundVec(heart.pos);
 }
 
 export function runOrders(s: OwState, events: OwEvent[]): void {
@@ -1046,6 +1070,26 @@ function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]) {
 }
 
 /** Put up a building (the build command, or a queued build arriving). */
+/** What a building costs to build (a Hall is only ever rebuilt, by the Sovereign). */
+export const buildCost = (d: { role: string; cost: number }): number =>
+  d.role === 'hall' ? HALL_REBUILD.cost : d.cost;
+const buildTime = (d: { role: string; buildTurns: number }): number =>
+  d.role === 'hall' ? HALL_REBUILD.turns : d.buildTurns;
+
+/** The buildings this unit can put up now: a Builder's list, or a Sovereign's lost Hall. */
+export function buildableBy(s: OwState, u: OwUnit): BuildingDef[] {
+  const ud = unitDef(u);
+  const faction = s.factions?.[u.owner] ?? 'generic';
+  const mine = Object.values(BUILDING_DEFS).filter((d) => d.faction === faction);
+  if (ud.builder) return mine.filter((d) => d.buildTurns > 0 && d.role !== 'hall');
+  if (
+    ud.sovereign &&
+    !Object.values(s.buildings).some((b) => b.owner === u.owner && buildingDef(b).role === 'hall')
+  )
+    return mine.filter((d) => d.role === 'hall');
+  return [];
+}
+
 function startBuild(
   s: OwState,
   u: OwUnit,
@@ -1054,7 +1098,8 @@ function startBuild(
   events: OwEvent[],
 ) {
   const d = BUILDING_DEFS[defId]!;
-  s.mana[u.owner] = (s.mana[u.owner] ?? 0) - d.cost;
+  const cost = buildCost(d);
+  s.mana[u.owner] = (s.mana[u.owner] ?? 0) - cost;
   let b: OwBuilding;
   if (plan.upgradeId) {
     b = s.buildings[plan.upgradeId]!;
@@ -1062,12 +1107,12 @@ function startBuild(
     b.remaining = d.buildTurns;
     b.hp = Math.min(d.hp, b.hp + (d.hp - buildingDef({ defId: d.upgradeOf ?? d.id }).hp));
   } else {
-    b = addBuilding(s, u.owner, d.id, plan.pos, d.buildTurns);
+    b = addBuilding(s, u.owner, d.id, plan.pos, buildTime(d));
     if (plan.span) b.span = plan.span;
   }
   u.hasAttacked = true;
   u.movesLeft = 0;
-  events.push({ t: 'buildStarted', buildingId: b.id, defId: d.id, owner: u.owner, cost: d.cost });
+  events.push({ t: 'buildStarted', buildingId: b.id, defId: d.id, owner: u.owner, cost });
 }
 
 /** A mobile trainer (Elder) calls up a unit beside itself. */
@@ -1092,7 +1137,7 @@ export function canQueue(
 ): { pos: Vec; approach: Vec } | string {
   const ud = unitDef(u);
   const bd = BUILDING_DEFS[defId];
-  if (bd && ud.builder) {
+  if (bd && (ud.builder || (ud.sovereign && bd.role === 'hall'))) {
     const plan = planBuild(s, u.id, defId, at, { anywhere: true });
     if (!plan.ok) return plan.error;
     // Walk to just short of the site, on the near side.

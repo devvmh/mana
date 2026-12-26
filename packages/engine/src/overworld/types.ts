@@ -29,6 +29,7 @@ export type Keyword =
   | 'escape'
   | 'fortify'
   | 'stiff'
+  | 'swarm'
   | 'splash'
   | 'persist'
   | 'ambush'
