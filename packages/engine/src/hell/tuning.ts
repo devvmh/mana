@@ -32,8 +32,11 @@ export const DEFAULT_HELL_TUNING = {
    * Demons have a starting position but no lair: one with nothing to chase wanders. Each phase a
    * demon either moves or strikes, never both: it only catches what is already next to it when
    * the phase begins, so a demon that walks up to you gives you a turn to get away.
+   * Idle (nothing sensed) and more than `homeFrom` hexes from its start, it steps back toward it
+   * with chance `homePull`. A hunt target's pull fades by `homeFade` per hex beyond `homeFrom` of
+   * its start, so far prey has to smell stronger (see homeWeighted).
    */
-  demon: { sense: 4, move: 1, catchesPerPhase: 1 },
+  demon: { sense: 4, move: 1, catchesPerPhase: 1, homeFrom: 2, homePull: 0.75, homeFade: 0.35 },
   /**
    * Scent. A Delver harvesting a clean well is `yield - harvestBelow` more attractive (a deep
    * well: +3). Strong scents carry: for every point of attraction above `carryFrom`, a demon
