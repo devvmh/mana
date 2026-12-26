@@ -137,6 +137,11 @@ export type OwUnit = {
    * far as it can toward here, until it arrives or the order is cancelled.
    */
   order?: Vec;
+  /**
+   * A queued job: a builder walks (on `order`) to build `defId` at `pos`, starting it the turn it
+   * arrives; an Elder walks to `pos` and calls up `defId` there. Waits if mana is short.
+   */
+  queued?: { defId: string; pos: Vec };
   /** Carriers (the carry keyword): the one unit riding along, off the map until it lands. */
   cargo?: OwUnit;
 };
@@ -174,6 +179,8 @@ export type OwCommand =
   /** Set a standing move order (multi-turn), or replace one. */
   | { type: 'order'; unitId: string; to: Vec }
   | { type: 'cancelOrder'; unitId: string }
+  /** Walk there over as many turns as it takes, then build (builders) or call up (Elders) defId. */
+  | { type: 'queue'; unitId: string; defId: string; pos: Vec }
   /** Move to the cheapest spot in range of the target, then attack it (one click in the client). */
   | { type: 'moveAttack'; unitId: string; targetId: string }
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
@@ -198,6 +205,8 @@ export type OwEvent =
   | { t: 'orderSet'; unitId: string; to: Vec }
   | { t: 'orderDone'; unitId: string }
   | { t: 'orderBlocked'; unitId: string }
+  | { t: 'queued'; unitId: string; defId: string; pos: Vec }
+  | { t: 'queueDropped'; unitId: string; defId: string; reason: string }
   | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }
   | { t: 'boarded'; unitId: string; carrierId: string }

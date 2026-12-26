@@ -531,7 +531,17 @@ export function planBridge(map: OwMap, at: Vec): { a: Vec; b: Vec } | null {
 }
 
 /** Validate a build order and resolve where it lands (rift snapping, in-place upgrades). */
-export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): BuildPlan {
+/**
+ * Can this builder put up `defId` at `at` now? With `anywhere`, skip the checks that a queued
+ * build settles on the way (distance, mana, and having acted this turn).
+ */
+export function planBuild(
+  s: OwState,
+  unitId: string,
+  defId: string,
+  at: Vec,
+  opts: { anywhere?: boolean } = {},
+): BuildPlan {
   const u = s.units[unitId];
   const d = BUILDING_DEFS[defId];
   if (!d || d.buildTurns === 0) return { ok: false, error: 'unknown building' };
@@ -540,9 +550,10 @@ export function planBuild(s: OwState, unitId: string, defId: string, at: Vec): B
   if (!u || u.owner !== s.activePlayer || s.status !== 'playing')
     return { ok: false, error: 'not your unit' };
   if (!unitDef(u).builder) return { ok: false, error: 'only builders can build' };
-  if (u.hasAttacked) return { ok: false, error: 'this builder already acted this turn' };
-  if ((s.mana[u.owner] ?? 0) < d.cost) return { ok: false, error: `needs ${d.cost} mana` };
-  const reach = (pos: Vec, r: number) => dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
+  if (!opts.anywhere && u.hasAttacked) return { ok: false, error: 'this builder already acted this turn' };
+  if (!opts.anywhere && (s.mana[u.owner] ?? 0) < d.cost) return { ok: false, error: `needs ${d.cost} mana` };
+  const reach = (pos: Vec, r: number) =>
+    !!opts.anywhere || dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
   if (d.bridge) {
     const span = planBridge(s.map, at);
     if (!span) return { ok: false, error: `bridges go on water, at most ${BRIDGE_MAX_SPAN} across` };
@@ -765,24 +776,149 @@ export function orderStep(s: OwState, u: OwUnit): Vec | null {
 /** Carry out the active player's standing orders (end of their Overworld phase). Mutates `s`. */
 export function runOrders(s: OwState, events: OwEvent[]): void {
   for (const u of Object.values(s.units)) {
+    if (u.owner !== s.activePlayer) continue;
     // (Under 2 movement left there's nowhere to go: e.g. orders already ran on entering Hell.)
-    if (u.owner !== s.activePlayer || !u.order || u.movesLeft < 2) continue;
-    const to = orderStep(s, u);
-    if (!to) {
-      events.push({ t: 'orderBlocked', unitId: u.id });
-      continue;
+    if (u.order && u.movesLeft >= 2) walkOrder(s, u, events);
+    if (u.queued && s.units[u.id]) runQueued(s, u, events);
+  }
+}
+
+function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]) {
+  const to = orderStep(s, u);
+  if (!to) {
+    events.push({ t: 'orderBlocked', unitId: u.id });
+    return;
+  }
+  const plan = planMove(s, u, to)!;
+  const order = u.order!;
+  u.pos = to;
+  u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
+  u.movedThisTurn = true;
+  u.fortified = false;
+  events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+  if (dist(to, order) < 1) {
+    delete u.order;
+    events.push({ t: 'orderDone', unitId: u.id });
+  }
+}
+
+/** Put up a building (the build command, or a queued build arriving). */
+function startBuild(
+  s: OwState,
+  u: OwUnit,
+  defId: string,
+  plan: Extract<BuildPlan, { ok: true }>,
+  events: OwEvent[],
+) {
+  const d = BUILDING_DEFS[defId]!;
+  s.mana[u.owner] = (s.mana[u.owner] ?? 0) - d.cost;
+  let b: OwBuilding;
+  if (plan.upgradeId) {
+    b = s.buildings[plan.upgradeId]!;
+    b.defId = d.id;
+    b.remaining = d.buildTurns;
+    b.hp = Math.min(d.hp, b.hp + (d.hp - buildingDef({ defId: d.upgradeOf ?? d.id }).hp));
+  } else {
+    b = addBuilding(s, u.owner, d.id, plan.pos, d.buildTurns);
+    if (plan.span) b.span = plan.span;
+  }
+  u.hasAttacked = true;
+  u.movesLeft = 0;
+  events.push({ t: 'buildStarted', buildingId: b.id, defId: d.id, owner: u.owner, cost: d.cost });
+}
+
+/** A mobile trainer (Elder) calls up a unit beside itself. */
+function callUp(s: OwState, trainer: OwUnit, defId: string, events: OwEvent[]) {
+  const cost = calledCost(defId);
+  const spot = spotNear(s, trainer.pos, unitDef(trainer).radius, defId)!;
+  s.mana[trainer.owner] = (s.mana[trainer.owner] ?? 0) - cost;
+  trainer.hasAttacked = true;
+  const nu = addUnit(s, trainer.owner, defId, spot, true);
+  events.push({ t: 'called', unitId: nu.id, defId, trainerId: trainer.id, cost });
+}
+
+/**
+ * Can this unit queue `defId` at `at`? If so, where the job is (a building snaps to its rift or
+ * bridge line) and the point it walks to; otherwise why not.
+ */
+export function canQueue(
+  s: OwState,
+  u: OwUnit,
+  defId: string,
+  at: Vec,
+): { pos: Vec; approach: Vec } | string {
+  const ud = unitDef(u);
+  const bd = BUILDING_DEFS[defId];
+  if (bd && ud.builder) {
+    const plan = planBuild(s, u.id, defId, at, { anywhere: true });
+    if (!plan.ok) return plan.error;
+    // Walk to just short of the site, on the near side.
+    let approach: Vec;
+    if (plan.span) {
+      const { a, b } = plan.span;
+      approach = dist(a, u.pos) <= dist(b, u.pos) ? a : b;
+    } else {
+      const r = plan.upgradeId ? buildingDef(s.buildings[plan.upgradeId]!).radius : bd.radius;
+      const gap = r + ud.radius + BUILD_REACH / 2;
+      const dd = dist(plan.pos, u.pos);
+      approach =
+        dd <= gap
+          ? u.pos
+          : roundVec({
+              x: plan.pos.x + ((u.pos.x - plan.pos.x) / dd) * gap,
+              y: plan.pos.y + ((u.pos.y - plan.pos.y) / dd) * gap,
+            });
     }
-    const plan = planMove(s, u, to)!;
-    const order = u.order;
-    u.pos = to;
-    u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
-    u.movedThisTurn = true;
-    u.fortified = false;
-    events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
-    if (dist(to, order) < 1) {
+    if (dist(approach, u.pos) >= 1 && !orderRoute(s, u, approach)) return 'no way to get there';
+    return { pos: plan.pos, approach };
+  }
+  if (UNIT_DEFS[defId] && (ud.trains ?? []).includes(defId)) {
+    const to = roundVec(at);
+    if (dist(to, u.pos) >= 1 && !orderRoute(s, u, to)) return 'no way to get there';
+    return { pos: to, approach: to };
+  }
+  return `${ud.name} can't make that`;
+}
+
+/**
+ * A queued job, checked whenever the unit's orders run (and when it's queued): start it once
+ * the unit is close enough and the mana is there, wait if only the mana is short, and give it up
+ * if the site has become impossible (someone built there, the rift was taken…).
+ */
+function runQueued(s: OwState, u: OwUnit, events: OwEvent[]) {
+  const q = u.queued!;
+  const drop = (reason: string) => {
+    delete u.queued;
+    delete u.order;
+    events.push({ t: 'queueDropped', unitId: u.id, defId: q.defId, reason });
+  };
+  if (BUILDING_DEFS[q.defId]) {
+    const plan = planBuild(s, u.id, q.defId, q.pos);
+    if (plan.ok) {
+      delete u.queued;
       delete u.order;
-      events.push({ t: 'orderDone', unitId: u.id });
+      startBuild(s, u, q.defId, plan, events);
+      return;
     }
+    const loose = planBuild(s, u.id, q.defId, q.pos, { anywhere: true });
+    if (!loose.ok) drop(loose.error);
+    else if (!u.order && plan.error === 'too far from the builder') {
+      // Arrived but still out of reach (pushed aside on the way): walk the rest.
+      const again = canQueue(s, u, q.defId, q.pos);
+      if (typeof again === 'string') drop(again);
+      else if (dist(again.approach, u.pos) < 1) drop('can’t get close enough');
+      else u.order = again.approach;
+    }
+    return;
+  }
+  if (u.order) return; // an Elder calls up only once it's there
+  const why = canTrainFrom(s, u.id, q.defId);
+  if (!why) {
+    delete u.queued;
+    callUp(s, u, q.defId, events);
+  } else if (!u.hasAttacked && (s.mana[u.owner] ?? 0) >= calledCost(q.defId)) {
+    // Not short of mana, and not just busy this turn: it can't be done here.
+    drop(why);
   }
 }
 
@@ -871,7 +1007,8 @@ export function applyOwCommand(
       if (u.movesLeft <= 0) return fail('no movement left');
       const plan = planMove(s, u, roundVec(cmd.to));
       if (!plan) return fail('cannot reach there');
-      delete u.order; // moving by hand replaces any standing order
+      delete u.order; // moving by hand replaces any standing order (and any queued job)
+      delete u.queued;
       u.pos = roundVec(cmd.to);
       u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
       u.movedThisTurn = true;
@@ -934,21 +1071,8 @@ export function applyOwCommand(
       const plan = planBuild(s, cmd.unitId, cmd.defId, cmd.pos);
       if (!plan.ok) return fail(plan.error);
       const u = s.units[cmd.unitId]!;
-      const d = BUILDING_DEFS[cmd.defId]!;
-      s.mana[u.owner] = (s.mana[u.owner] ?? 0) - d.cost;
-      let b: OwBuilding;
-      if (plan.upgradeId) {
-        b = s.buildings[plan.upgradeId]!;
-        b.defId = d.id;
-        b.remaining = d.buildTurns;
-        b.hp = Math.min(d.hp, b.hp + (d.hp - buildingDef({ defId: d.upgradeOf ?? d.id }).hp));
-      } else {
-        b = addBuilding(s, u.owner, d.id, plan.pos, d.buildTurns);
-        if (plan.span) b.span = plan.span;
-      }
-      u.hasAttacked = true;
-      u.movesLeft = 0;
-      events.push({ t: 'buildStarted', buildingId: b.id, defId: d.id, owner: u.owner, cost: d.cost });
+      delete u.queued;
+      startBuild(s, u, cmd.defId, plan, events);
       break;
     }
     case 'train': {
@@ -966,13 +1090,20 @@ export function applyOwCommand(
     case 'trainFrom': {
       const why = canTrainFrom(s, cmd.unitId, cmd.defId);
       if (why) return fail(why);
-      const trainer = s.units[cmd.unitId]!;
-      const cost = calledCost(cmd.defId);
-      const spot = spotNear(s, trainer.pos, unitDef(trainer).radius, cmd.defId)!;
-      s.mana[trainer.owner] = (s.mana[trainer.owner] ?? 0) - cost;
-      trainer.hasAttacked = true;
-      const nu = addUnit(s, trainer.owner, cmd.defId, spot, true);
-      events.push({ t: 'called', unitId: nu.id, defId: cmd.defId, trainerId: trainer.id, cost });
+      callUp(s, s.units[cmd.unitId]!, cmd.defId, events);
+      break;
+    }
+    case 'queue': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== s.activePlayer || s.status !== 'playing') return fail('not your unit');
+      const why = canQueue(s, u, cmd.defId, cmd.pos);
+      if (typeof why === 'string') return fail(why);
+      u.queued = { defId: cmd.defId, pos: why.pos };
+      if (dist(why.approach, u.pos) >= 1) u.order = why.approach;
+      else delete u.order;
+      events.push({ t: 'queued', unitId: u.id, defId: cmd.defId, pos: why.pos });
+      // Already close enough (and paid up)? Then it starts now.
+      runQueued(s, u, events);
       break;
     }
     case 'forage': {
@@ -1066,8 +1197,9 @@ export function applyOwCommand(
     case 'cancelOrder': {
       const u = s.units[cmd.unitId];
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');
-      if (!u.order) return fail('no order to cancel');
+      if (!u.order && !u.queued) return fail('no order to cancel');
       delete u.order;
+      delete u.queued;
       break;
     }
     case 'endTurn': {
