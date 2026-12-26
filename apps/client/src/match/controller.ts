@@ -90,7 +90,11 @@ export class MatchController {
   private aiCaption: string | null = null;
   /** Pause before the computer's next step (longer after something worth watching). */
   private aiWait = 0;
+  /** Watchdog: how many times in a row the computer has waited on an animation. */
+  private aiWaited = 0;
   private readonly saveKey: string | null;
+  /** Standing orders are walking after To Hell: the switch to Hell waits for them. */
+  private marching = false;
 
   constructor(
     seed: string,
@@ -132,9 +136,12 @@ export class MatchController {
       endLabel: 'To Hell →',
       apply: (cmd) => {
         const r = this.run(cmd.type === 'endTurn' ? { type: 'enterHell' } : { type: 'ow', cmd });
+        // Standing orders march as you leave for Hell: stay to watch them before switching.
+        if (r.ok && cmd.type === 'endTurn') this.marching = r.owEvents.some((e) => e.t === 'moved');
         return r.ok ? { ok: true, state: r.state.ow, events: r.owEvents } : r;
       },
       onChanged: () => this.afterChange(),
+      acting: () => this.acting,
       pact: {
         why: () => {
           const r = canPact(this.state, activePlayer(this.state));
@@ -149,6 +156,7 @@ export class MatchController {
     this.hell = new HellController(seed, parts.hellRenderer, {
       state: this.state.hell,
       treasury: () => this.state.ow.mana[activePlayer(this.state)] ?? 0,
+      acting: () => this.acting,
       apply: (cmd) => {
         const r = this.run(cmd.type === 'endTurn' ? { type: 'endTurn' } : { type: 'hell', cmd });
         if (!r.ok) return r;
@@ -203,9 +211,23 @@ export class MatchController {
     if (!this.aiTurn) return;
     const later = (ms: number) => (this.aiTimer = setTimeout(() => this.aiStep(), ms));
     if (this.watch && (this.viewTimer || this.ow.animating || this.hell.animating)) {
-      later(60);
-      return;
+      // A watchdog: never wait more than 8 s for an animation (or a held view) to finish.
+      if (++this.aiWaited < 130) {
+        later(60);
+        return;
+      }
+      console.warn('computer turn: stopped waiting for animations', {
+        viewTimer: !!this.viewTimer,
+        ow: this.ow.animating,
+        hell: this.hell.animating,
+      });
+      if (this.viewTimer) {
+        clearTimeout(this.viewTimer);
+        this.viewTimer = null;
+      }
+      this.marching = false;
     }
+    this.aiWaited = 0;
     if (!this.aiNext) {
       // A safety valve: a turn is never more than 250 commands.
       const cmd: MatchCommand =
@@ -239,7 +261,11 @@ export class MatchController {
       cmd = this.state.phase === 'hell' ? { type: 'endTurn' } : { type: 'enterHell' };
       r = applyMatchCommand(this.state, cmd);
       if (!r.ok) r = applyMatchCommand(this.state, (cmd = { type: 'endTurn' }));
-      if (!r.ok) return;
+      if (!r.ok) {
+        console.error('computer turn: no legal command', r.error, next.cmd);
+        toast(`The computer is stuck (${r.error}).`);
+        return;
+      }
     }
     if (cmd.type === 'endTurn') {
       this.aiSteps = 0;
@@ -511,6 +537,18 @@ export class MatchController {
       $('ow-gameover').hidden = false;
       return;
     }
+    // Your standing orders are marching (you just pressed To Hell): watch them, then go down.
+    if (this.view === 'overworld' && s.phase === 'hell' && this.marching) {
+      if (this.ow.animating) {
+        if (!this.viewTimer)
+          this.viewTimer = setTimeout(() => {
+            this.viewTimer = null;
+            this.afterChange();
+          }, 100);
+        return;
+      }
+      this.marching = false;
+    }
     // Against the computer, let the demon phase play out before leaving Hell.
     if (
       this.view === 'hell' &&
@@ -571,7 +609,14 @@ export class MatchController {
     const mine =
       !this.remote ||
       (this.remote.game.status === 'playing' && activePlayer(this.state) === this.remote.seat);
-    return this.view === this.state.phase && this.state.status === 'playing' && mine && !this.pending;
+    // Never during the computer's turn: its units are the "active" ones then, not yours.
+    return (
+      this.view === this.state.phase &&
+      this.state.status === 'playing' &&
+      mine &&
+      !this.pending &&
+      !this.aiTurn
+    );
   }
 
   private handoff() {

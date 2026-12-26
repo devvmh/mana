@@ -56,6 +56,8 @@ export type HellHost = {
   /** The Overworld treasury, shown instead of Hell's running total. */
   treasury: () => number;
   onChanged: (cmd: HellCommand, events: HellEvent[]) => void;
+  /** Can the person at this screen act now? (Not during the computer's or an opponent's turn.) */
+  acting?: () => boolean;
 };
 
 /** Owns the solo Hell game: state, selection, input and the DOM HUD. Rendering is delegated. */
@@ -427,6 +429,7 @@ export class HellController {
     }
     window.addEventListener('keydown', (e) => {
       if (e.target instanceof HTMLInputElement || document.body.dataset.mode !== 'hell') return;
+      if (this.host?.acting && !this.host.acting()) return;
       if (e.key === 'Enter' || e.key === 'e' || e.key === 'E') this.dispatch({ type: 'endTurn' });
       else if (e.key === 'd' || e.key === 'D') this.startSpawn('delver');
       else if (e.key === 'w' || e.key === 'W') this.startSpawn('warden');
