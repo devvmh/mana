@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **First painted sprite: the Concord Spearman.**
+  - **On the map:** painted PNG sprites stand on an oval base like a miniature, with the HP bar above their heads, and the figure itself is clickable. They animate like the rest (walk, lunge, hit flash, facing).
+  - **Loading:** a faction's \`art/<id>.png\` replaces its SVG automatically.
+  - **Keying:** \`scripts/key-sprite.py\` turns a generated image on flat magenta into a game-ready 256 px sprite. It keys out the background with a soft, despilled edge and puts the feet on the shared baseline.
+  - **Spec:** \`docs/sprites.md\` is updated to the 256 px frame, the keying step and a "painted" status.
 - **Animations** (Overworld), driven by game events so the engine is unchanged:
   - **Moving:** units walk their path with a small step hop and face the way they move.
   - **Strikes:** melee lunges at its target; ranged, anti-air, magic and siege fire a projectile (arrow, bolt, orb, or a lobbed shot).

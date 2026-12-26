@@ -4,28 +4,43 @@ import { Assets, type Texture } from 'pixi.js';
  * Unit and building art. Each faction keeps its own pictures beside its data, in
  * packages/engine/src/factions/<faction>/art/<defId>.svg, so a mod's art travels with it.
  * Anything without a picture falls back to the placeholder glyph.
+ *
+ * Two kinds: flat SVG icons (drawn inside the unit's token), and painted PNG sprites
+ * (docs/sprites.md: 256 px frame, feet on the 7/8 line), which stand on the token like a
+ * miniature on its base. A PNG wins over an SVG of the same id.
  */
-const URLS: Record<string, string> = Object.fromEntries(
-  Object.entries(
-    import.meta.glob<string>('../../../packages/engine/src/factions/*/art/*.svg', {
-      eager: true,
-      query: '?url',
-      import: 'default',
-    }),
-  ).map(([path, url]) => [path.replace(/^.*\/(.*)\.svg$/, '$1'), url]),
+const glob = (files: Record<string, string>) =>
+  Object.entries(files).map(([path, url]) => [path.replace(/^.*\/(.*)\.(svg|png)$/, '$1'), url] as const);
+const SVG = glob(
+  import.meta.glob<string>('../../../packages/engine/src/factions/*/art/*.svg', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }),
 );
+const PNG = glob(
+  import.meta.glob<string>('../../../packages/engine/src/factions/*/art/*.png', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }),
+);
+const URLS: Record<string, string> = Object.fromEntries([...SVG, ...PNG]);
+const PAINTED = new Set(PNG.map(([id]) => id));
 
 export const artUrl = (defId: string): string | undefined => URLS[defId];
+/** Painted (raster) sprite: stands on its token rather than fitting inside it. */
+export const isPainted = (defId: string): boolean => PAINTED.has(defId);
 
 const textures = new Map<string, Texture>();
 let loading: Promise<void> | null = null;
 
-/** Rasterise every SVG once, crisp enough for close zoom. */
+/** Load every picture once (SVGs rasterised at 4x, crisp enough for close zoom). */
 export function loadArt(): Promise<void> {
   loading ??= Promise.all(
     Object.entries(URLS).map(async ([id, src]) => {
       try {
-        const t = await Assets.load<Texture>({ src, data: { resolution: 4 } });
+        const t = await Assets.load<Texture>(PAINTED.has(id) ? src : { src, data: { resolution: 4 } });
         textures.set(id, t);
       } catch {
         /* keep the glyph */
