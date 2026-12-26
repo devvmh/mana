@@ -2,6 +2,9 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Painted sprites for 19 of 25 units.** All of Concord and all of Tidecourt are painted. Cinder has four (Ash Tyrant, Cinderwright, Pyromancer, Imp) and Thornwild two (Wolfkin, Elder). The rest keep their vector placeholders for now.
+  - **Keying:** \`key-sprite.py\` now keeps transparency an image already has, and still despills the edges.
+  - **HP bars:** they sit above each painted figure's head, by size class (fliers included).
 - **First painted sprite: the Concord Spearman.**
   - **On the map:** painted PNG sprites stand on an oval base like a miniature, with the HP bar above their heads, and the figure itself is clickable. They animate like the rest (walk, lunge, hit flash, facing).
   - **Loading:** a faction's \`art/<id>.png\` replaces its SVG automatically.

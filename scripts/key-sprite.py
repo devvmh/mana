@@ -4,6 +4,7 @@
     python3 scripts/key-sprite.py IN.png OUT.png [--size small|medium|medium-large|large] [--frame 256] [--flier]
 
 - Keys out magenta with a soft edge (alpha from distance to magenta) and despills the pink fringe.
+  Keeps any transparency the image already has (some generators key the background themselves).
 - Trims, scales the subject to its size class (share of frame height), and puts the feet on the
   baseline (7/8 down the frame) so every unit stands at the same height; fliers are centred.
 """
@@ -18,7 +19,10 @@ def key(im: Image.Image) -> Image.Image:
     w, h = im.size
     for y in range(h):
         for x in range(w):
-            r, g, b, _ = px[x, y]
+            r, g, b, a0 = px[x, y]
+            if a0 == 0:
+                px[x, y] = (0, 0, 0, 0)
+                continue
             # "magenta-ness": how far red and blue exceed green
             m = min(r, b) - g
             if m > 150 and r > 180 and b > 180:
@@ -28,7 +32,7 @@ def key(im: Image.Image) -> Image.Image:
                 # despill: pull red/blue down toward green
                 r2 = min(r, g + (r - g) * a // 255 + 10)
                 b2 = min(b, g + (b - g) * a // 255 + 10)
-                px[x, y] = (r2, g, b2, a)
+                px[x, y] = (r2, g, b2, min(a0, a))
     return im
 
 def main():
