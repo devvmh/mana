@@ -1,3 +1,4 @@
+import { DEMON_UNIT_ID } from './roster.ts';
 import { seedRng } from '../rng.ts';
 import { dist, distToSegment, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
@@ -434,6 +435,8 @@ function removeTarget(s: OwState, id: string, events: OwEvent[]) {
   const u = s.units[id];
   if (u) {
     delete s.units[id];
+    if (u.demon)
+      events.push({ t: 'demonSlain', unitId: u.id, ...(u.demon.lair ? { lair: u.demon.lair } : {}) });
     if (unitDef(u).sovereign && s.status === 'playing') {
       const winner = s.playerOrder.find((p) => p !== u.owner) ?? null;
       s.status = 'ended';
@@ -774,6 +777,88 @@ export function orderStep(s: OwState, u: OwUnit): Vec | null {
 }
 
 /** Carry out the active player's standing orders (end of their Overworld phase). Mutates `s`. */
+/** The owner of loose Overworld demons: hostile to everyone. */
+export const DEMON = 'demon';
+/** How far a loose demon notices things to smash. */
+export const DEMON_SENSE = 450;
+
+/**
+ * Raise a demon in the Overworld near `near`. Loose by default (owner DEMON, acting after
+ * `releasedBy`'s turns); with `owner`, it's that player's to command until turn `until`.
+ */
+export function summonDemon(
+  s: OwState,
+  near: Vec,
+  releasedBy: string,
+  events: OwEvent[],
+  opts: { owner?: string; until?: number; lair?: { q: number; r: number } } = {},
+): OwUnit | null {
+  const spot = spotNear(s, near, 0, DEMON_UNIT_ID);
+  if (!spot) return null;
+  const u = addUnit(s, opts.owner ?? DEMON, DEMON_UNIT_ID, spot);
+  u.demon = { releasedBy, ...(opts.lair ? { lair: opts.lair } : {}) };
+  if (opts.owner && opts.until !== undefined) u.pact = { until: opts.until };
+  events.push({ t: 'demonRisen', unitId: u.id, pos: u.pos, releasedBy, pact: !!opts.owner });
+  return u;
+}
+
+/**
+ * Loose demons released by `pid` take a turn: smash the nearest unit or building they sense
+ * (moving in if needed), or else lumber toward the biggest army around.
+ */
+export function demonsAct(s: OwState, pid: string, events: OwEvent[]): void {
+  const version = s.version;
+  const active = s.activePlayer;
+  try {
+    s.activePlayer = DEMON;
+    const loose = Object.values(s.units).filter((u) => u.owner === DEMON && u.demon?.releasedBy === pid);
+    for (const d of loose) {
+      if (!s.units[d.id] || s.status !== 'playing') continue;
+      d.movesLeft = unitDef(d).move;
+      d.hasAttacked = false;
+      d.movedThisTurn = false;
+      const near = [...Object.values(s.units).filter((u) => u.owner !== DEMON), ...Object.values(s.buildings)]
+        .map((t) => ({ id: t.id, d: dist(t.pos, d.pos) }))
+        .filter((t) => t.d <= DEMON_SENSE)
+        .sort((a, b) => a.d - b.d || (a.id < b.id ? -1 : 1));
+      let struck = false;
+      for (const t of near.slice(0, 6)) {
+        const r = applyOwCommand(s, { type: 'moveAttack', unitId: d.id, targetId: t.id }, { inPlace: true });
+        if (r.ok) {
+          events.push(...r.events);
+          struck = true;
+          break;
+        }
+      }
+      if (struck || !s.units[d.id]) continue;
+      const goal = biggestArmy(s, d.pos);
+      if (!goal) continue;
+      d.order = goal;
+      const walked: OwEvent[] = [];
+      walkOrder(s, d, walked);
+      delete d.order;
+      events.push(...walked.filter((e) => e.t === 'moved'));
+    }
+  } finally {
+    s.activePlayer = active;
+    s.version = version;
+  }
+}
+
+/** The middle of the largest player army within reach of a demon (or null if nobody's near). */
+function biggestArmy(s: OwState, from: Vec): Vec | null {
+  let best: OwUnit[] = [];
+  for (const pid of s.playerOrder) {
+    const army = Object.values(s.units).filter((u) => u.owner === pid && dist(u.pos, from) <= 1600);
+    if (army.length > best.length) best = army;
+  }
+  if (best.length === 0) return null;
+  return roundVec({
+    x: best.reduce((t, u) => t + u.pos.x, 0) / best.length,
+    y: best.reduce((t, u) => t + u.pos.y, 0) / best.length,
+  });
+}
+
 export function runOrders(s: OwState, events: OwEvent[]): void {
   for (const u of Object.values(s.units)) {
     if (u.owner !== s.activePlayer) continue;
@@ -1244,6 +1329,9 @@ export function applyOwCommand(
         if (u.hp <= 0) removeTarget(s, u.id, events);
       }
       if (s.status !== 'playing') break;
+      // Demons this player let loose take their turn now.
+      demonsAct(s, s.activePlayer, events);
+      if (s.status !== 'playing') break;
       const idx = s.playerOrder.indexOf(s.activePlayer);
       const next = (idx + 1) % s.playerOrder.length;
       s.activePlayer = s.playerOrder[next] ?? s.activePlayer;
@@ -1256,6 +1344,14 @@ export function applyOwCommand(
         .filter((f) => f.turnsLeft > 0);
       for (const u of Object.values(s.units)) {
         if (u.owner !== pid) continue;
+        // A Pact demon's time is up: it breaks free, and acts after this player's turns from now on.
+        if (u.pact && s.turn >= u.pact.until) {
+          delete u.pact;
+          u.owner = DEMON;
+          u.demon = { ...(u.demon ?? {}), releasedBy: pid };
+          events.push({ t: 'demonFree', unitId: u.id, from: pid });
+          continue;
+        }
         u.movesLeft = unitDef(u).move;
         u.hasAttacked = false;
         u.movedThisTurn = false;

@@ -163,6 +163,8 @@ export type HellEvent =
   | { t: 'larvaAttacked'; larvaId: string; unitId: string; damage: number; killed: boolean; hex: Hex }
   | { t: 'gateBattered'; gateId: string; seal: number }
   | { t: 'gateOverrun'; gateId: string; burst: number }
+  /** Pact of Embers: a demon dragged up into the Overworld. */
+  | { t: 'demonPulled'; demonId: string; hex: Hex }
   | { t: 'gateReopened'; gateId: string }
   | { t: 'riftCrack'; hex: Hex }
   | { t: 'wandererArrived'; demonId: string; hex: Hex }

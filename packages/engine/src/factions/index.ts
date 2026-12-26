@@ -1,5 +1,5 @@
 import { NO_TRAITS } from '../hell/types.ts';
-import { GENERIC_BUILDINGS, GENERIC_ROSTER, MATCH_START } from '../overworld/roster.ts';
+import { DEMON_ROSTER, GENERIC_BUILDINGS, GENERIC_ROSTER, MATCH_START } from '../overworld/roster.ts';
 import type { BuildingDef, UnitDef } from '../overworld/types.ts';
 import cinder from './cinder/faction.json' with { type: 'json' };
 import concord from './concord/faction.json' with { type: 'json' };
@@ -18,6 +18,7 @@ export const GENERIC_FACTION: FactionDef = {
   buildings: GENERIC_BUILDINGS,
   claimsRifts: false,
   forestGuard: 0,
+  pact: false,
   start: { mana: MATCH_START.mana, hall: { defId: 'hall', ...MATCH_START.hall }, army: MATCH_START.army },
   hell: { ...NO_TRAITS },
 };
@@ -47,6 +48,7 @@ export const PLAYABLE_FACTIONS = ['concord', 'cinder', 'tidecourt', 'thornwild']
 export const UNIT_DEFS: Record<string, UnitDef> = Object.assign(
   {},
   ...Object.values(FACTIONS).map((f) => f.units),
+  DEMON_ROSTER,
 );
 export const BUILDING_DEFS: Record<string, BuildingDef> = Object.assign(
   {},

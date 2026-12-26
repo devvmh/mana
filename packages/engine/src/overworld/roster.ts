@@ -249,3 +249,31 @@ export const MATCH_START = {
     { defId: 'archer', dx: -10, dy: 110 },
   ],
 };
+
+/**
+ * Overworld demons (game-design §6.4): huge, slow, hostile to everyone. Raised by a gate overrun or
+ * dragged up by Cinder's Pact of Embers. Not part of any faction.
+ */
+export const DEMON_UNIT_ID = 'risen-demon';
+export const DEMON_ROSTER: Record<string, UnitDef> = {
+  [DEMON_UNIT_ID]: {
+    id: DEMON_UNIT_ID,
+    faction: 'demon',
+    name: 'Risen Demon',
+    glyph: 'Ω',
+    radius: 28,
+    hp: 40,
+    move: 150,
+    range: 10,
+    attack: 10,
+    attackType: 'melee',
+    armor: 'heavy',
+    air: false,
+    keywords: ['splash'],
+    sovereign: false,
+    builder: false,
+    cost: 0,
+    blurb:
+      'A demon loose in the Overworld. Hostile to everyone: after the turn of the player who let it out, it smashes the nearest thing it senses, or lumbers toward the biggest army. It can be killed here.',
+  },
+};

@@ -1,5 +1,7 @@
 import {
   applyOwCommand,
+  factionOf,
+  PACT_COST,
   approachSpot,
   orderRoute,
   canQueue,
@@ -64,6 +66,8 @@ export type OwHost = {
   /** Label for the end button ("To Hell →"). */
   endLabel: string;
   onChanged: (cmd: OwCommand, events: OwEvent[]) => void;
+  /** Cinder's Pact of Embers (a match command): why it can't be done now (null if it can), and doing it. */
+  pact?: { why: () => string | null; run: () => void };
 };
 
 /** Overworld input and HUD: selection, move/attack, build and train, previews and log. */
@@ -289,6 +293,14 @@ export class OwController {
         return `${name(e.unitId)} has its orders: it will march at the end of each turn.`;
       case 'orderDone':
         return `${name(e.unitId)} reaches its flag.`;
+      case 'demonRisen':
+        return e.pact
+          ? `<b class="red">${who(e.releasedBy)} makes the Pact of Embers: a demon claws up out of Hell, theirs to command for 3 turns.</b>`
+          : `<b class="red">A gate has fallen: a demon breaks into the Overworld near ${who(e.releasedBy)}'s lands!</b>`;
+      case 'demonFree':
+        return `<b class="red">The Pact runs out: ${who(e.from)}'s demon breaks free and turns on everyone.</b>`;
+      case 'demonSlain':
+        return `<b class="gold">The demon is slain${e.lair ? ' and sinks back to its lair in Hell' : ''}.</b>`;
       case 'queued':
         return BUILDING_DEFS[e.defId]
           ? `${name(e.unitId)} sets off to build a ${BUILDING_DEFS[e.defId]!.name}; it starts the turn it arrives.`
@@ -766,6 +778,10 @@ export class OwController {
           return `<button type="button" data-train="${id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
         })
         .join('');
+      if (d.anchor && b.owner === me && this.host?.pact && factionOf(s.factions?.[me]).pact) {
+        const why = this.host.pact.why();
+        buttons += `<button type="button" data-act="pact" ${why ? `disabled title="${esc(why)}"` : 'title="Drag the demon nearest your gate up out of Hell to this Anchor. You command it for 3 turns; then it breaks free."'}>Pact of Embers <span class="cost">${PACT_COST}</span></button>`;
+      }
     } else {
       info.textContent = this.host
         ? `${player}: move and fight, build with your Builder, train at buildings. Then go to Hell to gather mana.`
@@ -805,6 +821,7 @@ export class OwController {
       if (btn.dataset.act === 'forage' && sel) this.dispatch({ type: 'forage', unitId: sel.id });
       if (btn.dataset.act === 'cancel-order' && sel) this.dispatch({ type: 'cancelOrder', unitId: sel.id });
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
+      if (btn.dataset.act === 'pact') this.host?.pact?.run();
       if (btn.dataset.call && sel)
         this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });
       if (btn.dataset.callAt && sel?.order)

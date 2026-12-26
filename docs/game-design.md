@@ -187,7 +187,7 @@ Koster's four needs, applied:
 - At 0 Seal the gate is **overrun**:
   - You immediately gain a **big mana burst** (~25 mana: the energy of the breach).
   - The gate is closed. A main gate reforms after 2 rounds. A Rift Anchor gate is destroyed and its Anchor shatters.
-  - _(Later milestone)_ **A demon breaks into the Overworld** at the matching location: the Rift Stone nearest your start for a main gate, or the Anchor's Rift Stone. See §6.4.
+  - **A demon breaks into the Overworld** near the gate's owner: by their Rift Anchor for a second gate, or a little way out from their start (towards the middle) for a main gate. See §6.4.
 - This is a deliberate dilemma: a player who's losing may _let_ a gate fall for the mana, at the cost of unleashing a demon near their own territory.
 
 ### 6.3 Backpressure: success attracts trouble
@@ -201,10 +201,10 @@ Snowballing is the main risk in a two-economy game, where whoever's richer in He
 4. **Overrun is catch-up:** the player whose gate gets battered gets a mana burst.
 5. **Watch it in simulation:** the sim harness measures how much a mana lead at round 10 predicts the winner (tech-design §9). If that number gets too high, we tune the levers above.
 
-### 6.4 Demons in the Overworld (later milestone)
+### 6.4 Demons in the Overworld
 
-- Overworld demons are huge units (radius ~60, HP ~40, high damage, slow) that are hostile to everyone. Each turn, after the turn of the player who summoned or released it, it attacks the nearest unit or building within its sense range. Otherwise it moves toward the largest nearby army.
-- Unlike in Hell, they can be killed in the Overworld. A killed demon returns to its Lair in Hell.
+- Overworld demons (the **Risen Demon**: radius 28, HP 40, attack 10 melee with Splash, move 150) are hostile to everyone. After each turn of the player who released it, it smashes the nearest unit or building within its sense range (450), moving in if it has to. Otherwise it lumbers toward the largest army nearby.
+- Unlike in Hell, they can be killed in the Overworld. A demon that was dragged out of Hell (the Pact) returns to its Lair when killed; one raised by an overrun simply dies.
 - Sources: gate overruns (§6.2) and the Cinder Throne's **Pact of Embers** (§8).
 
 ## 7. Games made of games: the economy map
@@ -250,7 +250,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 - **Overworld:** aggressive and short-ranged. **Burn:** ground fire zones that damage units ending their turn inside them, which shapes the continuous-space battlefield. Imps give fragile, fast air harassment.
 - **Sample roster:** Sovereign (the Ash Tyrant), Cinder Thrall (cheap melee, Persist), Pyromancer (area burn, Splash, Stiff), Imp (fast air, Ambush), Magma Brute (heavy), Salamander (amphibious via lava-steam).
 - **Hell twist (_Hellsworn_):** Cinder units count as half attraction (rounded down) when they aren't Bloodied, so demons notice them less. But **Bloodied Cinder units count double**: once they fight, their burning blood draws demons twice as hard as anyone's. Their Warden ability, **Offering**, sacrifices the Warden to put **+5 Heat** on a hex within 3. This is a lure. Weaponising demons against the opponent is the Cinder skill ceiling.
-- **Endgame power (_Pact of Embers_)** (later milestone): needs the top-tier building (the Obsidian Spire) and a demon within 2 hexes of one of Cinder's Hellgates. For a large mana cost, that demon is dragged out of Hell. It disappears from the Hell map, clearing the way for Cinder harvesters, and appears in the Overworld at the Spire **under Cinder control for 3 turns**. After that it breaks free and becomes a hostile Overworld demon (§6.4) that will happily turn on Cinder's own army. Getting a demon close to your own gate (and risking an overrun) is the setup, and aiming the 3 turns is the payoff.
+- **Endgame power (_Pact of Embers_)**: needs a finished **Rift Anchor** (Cinder's top-tier building for now; an Obsidian Spire may replace it) and a demon within 2 hexes of one of Cinder's open Hellgates. For 30 mana, that demon is dragged out of Hell. It disappears from the Hell map, clearing the way for Cinder harvesters, and appears in the Overworld at the Anchor **under Cinder control for 3 turns**. One at a time. After that it breaks free and becomes a hostile Overworld demon (§6.4) that will happily turn on Cinder's own army. Getting a demon close to your own gate (and risking an overrun) is the setup, and aiming the 3 turns is the payoff.
 
 ### Thornwild: chaotic, wilderness, no buildings
 
