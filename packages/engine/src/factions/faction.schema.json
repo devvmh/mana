@@ -302,11 +302,11 @@
     },
     "stride": {
       "default": [],
-      "description": "Terrain this faction’s units cross at full speed. Everyone else pays double in forests and half again on beaches.",
+      "description": "Terrain this faction’s units cross faster: full speed in forests (others pay double) or on beaches (others pay half again), and double speed in water.",
       "type": "array",
       "items": {
         "type": "string",
-        "enum": ["forest", "beach"]
+        "enum": ["forest", "beach", "water"]
       }
     },
     "forestGuard": {

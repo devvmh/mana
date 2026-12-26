@@ -118,10 +118,10 @@ export const FactionSchema = z.object({
       'Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).',
     ),
   stride: z
-    .array(z.enum(['forest', 'beach']))
+    .array(z.enum(['forest', 'beach', 'water']))
     .default([])
     .describe(
-      'Terrain this faction’s units cross at full speed. Everyone else pays double in forests and half again on beaches.',
+      'Terrain this faction’s units cross faster: full speed in forests (others pay double) or on beaches (others pay half again), and double speed in water.',
     ),
   forestGuard: z
     .number()
