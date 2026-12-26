@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Greed draws demons.** A Delver on a deep well (4 mana a turn) now draws the nearest demon from across Hell, past its usual territory. Its plan is marked with a gold $. Only Heat or Sin the demon already senses keeps it at home, and one demon answers each greedy harvest. The Overworld help no longer mentions cliffs.
 - **Terrain slows you down.**
   - Forests still cost double to cross, but Thornwild now moves through them at full speed.
   - Beaches (land within 40 of water) cost half again, except for Tidecourt.

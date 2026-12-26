@@ -13,6 +13,7 @@ import {
   nextInt,
   planDemon,
   reflect,
+  planAllDemons,
   runDemonPhase,
   hexNeighbors,
   seedRng,
@@ -342,5 +343,45 @@ describe('wanderers', () => {
     runDemonPhase(s, 1, events);
     expect(s.demons).toHaveLength(0);
     expect(events).toContainEqual({ t: 'wandererLeft', demonId: 'w1' });
+  });
+});
+
+describe('greed: deep harvests draw demons from afar', () => {
+  const deep = (s: HellState, q: number, r: number) =>
+    (s.map.wells[`${q},${r}`] = { hex: hex(q, r), yield: s.tuning.greed.yield });
+
+  it('a Delver on a deep well draws the nearest demon past its territory, which catches it', () => {
+    const s = blank();
+    deep(s, 0, 0);
+    addUnit(s, 'delver', { q: 0, r: 0 });
+    const near = addDemon(s, { q: 7, r: 0 });
+    const far = addDemon(s, { q: -7, r: 7 });
+    // 7 hexes away: well outside sense (4) and the lair's hunt range (5).
+    const plan = planAllDemons(s).find((p) => p.demonId === near)!;
+    expect(plan.lured).toBe(true);
+    expect(plan.target).toEqual(hex(0, 0));
+    expect(plan.path.length).toBe(1);
+    // Only one demon answers.
+    expect(planAllDemons(s).find((p) => p.demonId === far)!.lured).toBeFalsy();
+    // It keeps coming until it eats the Delver.
+    let caught = false;
+    for (let i = 0; i < 10 && !caught; i++) {
+      const events: HellEvent[] = [];
+      runDemonPhase(s, 1, events);
+      caught = events.some((e) => e.t === 'corrupted');
+    }
+    expect(caught).toBe(true);
+  });
+
+  it('a shallow well draws nothing, and Heat near a demon holds it', () => {
+    const s = blank();
+    s.map.wells['0,0'] = { hex: hex(0, 0), yield: 2 };
+    addUnit(s, 'delver', { q: 0, r: 0 });
+    const d = addDemon(s, { q: 7, r: 0 });
+    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBeFalsy();
+    deep(s, 0, 0);
+    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBe(true);
+    s.heat['6,0'] = 2;
+    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBeFalsy();
   });
 });
