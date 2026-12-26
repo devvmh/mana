@@ -84,6 +84,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `onWater`                       | Must be built on open water, the whole footprint afloat. Needs an amphibious builder.                                                                                 |
 | `coastal`                       | Must be on the shore. Needed to launch `naval` units.                                                                                                                 |
 | `bridge`                        | Placed on water and spans to the nearest banks. Armies cross it, ships can't pass under it, and units on it drown if it falls.                                        |
+| `nearWater` / `nearForest`      | Must be built with water / a forest within this distance of its edge (Granaries use 150 each).                                                                        |
 
 ### Start army slots
 

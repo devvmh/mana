@@ -12,6 +12,7 @@ import {
   roundVec,
   calledCost,
   camouflaged,
+  siteNeeds,
   gaitOf,
   canForage,
   exactClearance,
@@ -198,6 +199,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return null;
   }
 
+  /** Is there room for a building of this radius here (ignoring the builder's reach)? */
+  const siteClearFor = (s: OwState, p: Vec, r: number) =>
+    Object.values(s.buildings).every((b) => dist(b.pos, p) >= buildingDef(b).radius + r + 4) &&
+    Object.values(s.units).every((o) => dist(o.pos, p) >= unitDef(o).radius + r);
+
   function builderCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
     const want = nextBuild(s, me);
     if (!want) return null;
@@ -228,6 +234,25 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       for (const p of sites.slice(0, 40))
         if (planBuild(s, u.id, want, p).ok) return { type: 'build', unitId: u.id, defId: want, pos: p };
       goal = sites[0] ?? null;
+    } else if (d.nearWater !== undefined || d.nearForest !== undefined) {
+      // Needs a lake and/or a forest close by (the Granary): the nearest such open ground to home.
+      const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
+      const base = hall?.pos ?? u.pos;
+      const sites: Vec[] = [];
+      for (let y = 20; y < s.map.height; y += 40)
+        for (let x = 20; x < s.map.width; x += 40) {
+          const p = { x, y };
+          if (
+            dist(p, base) < 900 &&
+            exactClearance(s.map, p, 'ground') >= d.radius + 2 &&
+            !siteNeeds(s.map, d, p)
+          )
+            sites.push(p);
+        }
+      sites.sort((a, b) => dist(a, base) - dist(b, base) || a.x - b.x || a.y - b.y);
+      for (const p of sites.slice(0, 40))
+        if (planBuild(s, u.id, want, p).ok) return { type: 'build', unitId: u.id, defId: want, pos: p };
+      goal = sites.find((p) => siteClearFor(s, p, d.radius)) ?? null;
     } else {
       const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
       const base = hall?.pos ?? u.pos;

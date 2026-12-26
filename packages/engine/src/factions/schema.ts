@@ -82,6 +82,20 @@ const BuildingSchema = z.object({
     .describe('Must be built on open water (the whole footprint afloat). Needs an amphibious builder.'),
   foodCap: z.number().int().min(0).max(20).default(0).describe('Raises the Hell Food cap.'),
   bridge: z.boolean().default(false).describe('Placed on water; spans to the nearest banks.'),
+  nearWater: z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .optional()
+    .describe('Must be built with water within this distance of its edge.'),
+  nearForest: z
+    .number()
+    .int()
+    .min(0)
+    .max(1000)
+    .optional()
+    .describe('Must be built with a forest within this distance of its edge.'),
   blurb: z.string().max(200).default(''),
 });
 
