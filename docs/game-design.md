@@ -145,7 +145,7 @@ Koster's four needs, applied:
 
 ### 6.2 Hell
 
-- **Map:** hex, axial coordinates, radius ~7. Main Hellgates are at the edge, one per player and spaced evenly. **Wells:** shallow (1 mana, near gates), middling (2), deep (4, near the centre and near **Demon Lairs**). **Rift sites** are hexes partway in, each linked to one Overworld Rift Stone.
+- **Map:** hex, axial coordinates, radius ~7. Main Hellgates are at the edge, one per player and spaced evenly. **Wells:** shallow (1 mana, near gates), middling (2), deep (4, near the centre, where the demons start). **Rift sites** are hexes partway in, each linked to one Overworld Rift Stone.
 - **Food:** each of your gates receives a fixed Food ration at the start of your turn. You start with **2** and your main gate gets **1** a turn; each Granary adds +1. Unspent Food carries over, up to a cap of 8, and each Granary raises the cap by 2. Food is the _only_ cost of Hell units, so how much you can field in Hell is set by how much you've invested above.
   - **Solo Hell sandbox:** much leaner. You get **8 Food to start and 8 more at the start of turn 10**, with no per-turn ration, so every unit you send down counts.
 - **Units** (common to all factions, with faction twists in §8):
@@ -162,24 +162,26 @@ Koster's four needs, applied:
 - A unit that attacked or was attacked becomes **Bloodied** until the end of its owner's next turn: +2 attraction wherever it goes.
 - Husks (corrupted units) emit +1 Heat per demon phase on their hex.
 - Hex Heat decays by 1 each demon phase.
-- **Attraction(hex) = (number of units on hex) + hex Heat + Bloodied bonuses.** That's all of it. It's visible, local, and readable.
+- **Attraction(hex) = (units on the hex that moved or are harvesting) + hex Heat + Bloodied bonuses + a little for Sin and Larvae.** That's all of it. It's visible, local, and readable.
 
 #### Demons
 
-- 2 **Resident** demons in a 1v1 (one per Lair) plus the occasional **Wanderer**.
-- **Residents are territorial:** they only chase hexes within 5 of their Lair (`huntRange`). That's what makes the deep wells dangerous and the edges safe-ish, and it stops residents from camping a gate. Wanderers are what threaten gates. (Added in M1: without it, simulated residents followed units to the gate and ate every spawn.)
-- **Scent:** a Delver harvesting a clean well is more attractive by the well's yield − 1 (deep well: +3, so attraction 4). Strong scents carry: for every point of attraction above 2, a demon notices it 3 hexes farther away and strays 3 hexes farther from its Lair to chase it (`scent` tuning). A deep-well harvest is noticed from 10 hexes, so expect a visitor, unless something more enticing, like fresh Heat, is closer to the demon. Heat and Bloodied units carry the same way. (Added after playtesting: big harvests were too safe.)
+- 2 **Resident** demons in a 1v1 plus the occasional **Wanderer**. Residents have a **starting position** near the centre (by the deep wells) but **no lair**: they roam wherever their noses lead. A slain Overworld demon that came out of Hell returns to its starting position.
+- **Stillness:** a unit that neither moved, spawned, fought nor cleansed on its owner's latest turn has **no scent of its own** (Heat and Bloodied still give it away). A harvesting Delver always smells: the well gives it away.
+- **Sin and Larvae** draw demons a little: +1 attraction for every 4 Sin on a well, and +2 for a Larva. A demon eats a Larva beside it if there's nothing better.
+- **Scent:** a Delver harvesting a clean well is more attractive by the well's yield − 1 (deep well: +3, so attraction 4). Strong scents carry: for every point of attraction above 2, a demon notices it 3 hexes farther away (`scent` tuning). A deep-well harvest is noticed from 10 hexes, so expect a visitor, unless something more enticing, like fresh Heat, is closer to the demon. Heat and Bloodied units carry the same way. (Added after playtesting: big harvests were too safe.)
 - **Solo play (the M1 sandbox)** runs 2 demon phases after each turn, the second standing in for the opponent's turn.
 - **Demon phase, per demon** (this runs after _every_ player turn):
   1. **Sense:** look at all hexes within sense radius 4.
-  2. **Choose a target:** within its hunting range, the hex with the highest attraction, with ties broken by distance and then by hidden seeded RNG. If nothing is sensed, a resident drifts around its Lair (random walk, leashed to 3 hexes from it). A wanderer keeps heading for its exit edge.
-  3. **Move** 1 hex toward the target (so 2 hexes per round in a 1v1).
-  4. **Catch:** the demon grabs **the single most attractive unit within its reach** (its own hex and the adjacent hexes). Every other unit in reach gets away this time.
+  2. **Move or strike, never both.** If a noticed unit (or failing that, a Larva) is already beside it when the phase begins, and it didn't move earlier this turn, it **strikes**. Otherwise it moves. So a demon that walks up to you always gives you a turn to get away. (Added after playtesting: moving a Warden or a Delver past a demon was a death sentence.)
+  3. **Choose a target** (when moving): the hex with the highest attraction it notices, with ties broken by distance and then by hidden seeded RNG. Heat or Sin with nothing to eat stops interesting it once it has sniffed it up close. If nothing is sensed, it wanders (a random step, never idling beside a gate). A wanderer keeps heading for its exit edge.
+  4. **Move** 1 hex toward the target.
+  5. **Catch** (when striking): the demon grabs **the single most attractive noticed unit beside it**. Every other unit gets away this time.
      - If that unit is standing **on a well**, it's **corrupted**: it becomes a neutral **Husk** on that hex. A Husk blocks the well's harvest, emits Heat, and has to be killed (HP 3) by a Warden, which generates more Heat. Tidecourt can cleanse it instead.
      - If it is **not on a well**, it's **devoured** (destroyed).
-  5. **Batter gates:** if a gate is within the demon's reach, the gate loses 1 Seal (see below).
+  6. **Batter gates:** a striking demon (one that starts the phase beside a gate and doesn't move) takes 1 Seal off it (see below).
 - **Wanderers:** each demon phase there's a 5% chance (rising 1% per phase with no wanderer, reset on arrival) that a wanderer tears in at a random edge hex, crosses the map toward the opposite edge, and leaves. **Only one wanderer at a time:** none stir while one is crossing. A wanderer boxed in for 2 demon phases in a row fades back out through the rift. Wanderers telegraph one phase ahead (a "rift crack" on the entry hex).
-- **Intent display:** each demon's projected move and reach for the _next_ demon phase is drawn as an arrow plus a red reach outline. It's recomputed after every action. Hidden RNG means a tie can resolve differently from what's shown, and ties are marked with a "?". For the phase after that one, the client shows only a softer orange "possible reach" (sense radius + movement), because it depends on the opponent.
+- **Intent display:** each demon's projected move for the _next_ demon phase is drawn as an arrow. A demon about to strike gets a red outline round the hexes it strikes. A moving one gets an orange outline round where it will end up beside: it could strike there the phase after. It's recomputed after every action. Hidden RNG means a tie can resolve differently from what's shown, and ties are marked with a "?". Unit badges: red = caught next phase; orange = a demon will be beside it.
 - **Demons can't be fought in Hell.** Later (long-term roadmap): very expensive faction abilities to repel or banish one for a round.
 
 #### Gate Seal and overrun
@@ -205,7 +207,7 @@ Snowballing is the main risk in a two-economy game, where whoever's richer in He
 ### 6.4 Demons in the Overworld
 
 - Overworld demons (the **Risen Demon**: radius 28, HP 40, attack 10 melee with Splash, move 150) are hostile to everyone. After each turn of the player who released it, it smashes the nearest unit or building within its sense range (450), moving in if it has to. Otherwise it lumbers toward the largest army nearby.
-- Unlike in Hell, they can be killed in the Overworld. A demon that was dragged out of Hell (the Pact) returns to its Lair when killed; one raised by an overrun simply dies.
+- Unlike in Hell, they can be killed in the Overworld. A demon that was dragged out of Hell (the Pact) returns to its starting position in Hell when killed; one raised by an overrun simply dies.
 - Sources: gate overruns (§6.2) and the Cinder Throne's **Pact of Embers** (§8).
 
 ## 7. Games made of games: the economy map
@@ -264,7 +266,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 
 ## 9. Variation and escalation
 
-- **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Hell maps vary the well layout, the number of Lairs, and where gates and rift sites are.
+- **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Hell maps vary the well layout, the number of demons and where they start, and where gates and rift sites are.
 - **Situation generators:** wanderers (random), Larvae (driven by harvesting), opponent faction (four very different pressure patterns), and the match phase (early, mid, late, §4).
 - **Escalation inside a match:** income needs rise faster than shallow wells provide, so everyone is pushed toward the demons over time. Heat accumulates as both sides fight more. Sin accumulates on the best wells. Second gates move the fight inward.
 - **Later rule variants** (the "Ms. Pac-Man" levers): more demons, a demon that hunts Bloodied units across the whole map, a Hell that shrinks each round, team games with a shared Hell, simultaneous Hell turns.

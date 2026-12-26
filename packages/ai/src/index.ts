@@ -148,9 +148,10 @@ export function greedyBot(opts: { orangePenalty?: number } = {}): HellBot {
         (w) => !claimed.has(hexKey(w.hex)) && !huskAt(s, w.hex) && !unitAt(s, w.hex),
       );
       if (p && canSpawn(s, kind) && (kind === 'warden' || freeWells.length > 0)) {
-        const spots = spawnHexes(s);
         const nearest = (h: Hex) => Math.min(99, ...freeWells.map((w) => hexDistance(w.hex, h)));
-        const spot = [...spots].sort((a, b) => nearest(a) - nearest(b))[0];
+        // Never spawn into a demon's jaws: a fresh unit can't act until next turn.
+        const safe = spawnHexes(s).filter((h) => !s.demons.some((d) => hexDistance(d.hex, h) <= 2));
+        const spot = safe.sort((a, b) => nearest(a) - nearest(b))[0];
         if (spot) return { type: 'spawn', kind, hex: spot };
       }
       return { type: 'endTurn' };

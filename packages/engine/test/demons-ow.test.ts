@@ -88,10 +88,8 @@ describe('Overworld demons', () => {
     const gate = m.hell.gates.find((g) => g.owner === 'p1')!;
     // A demon right on the gate's doorstep, and the gate one hit from falling.
     gate.seal = 1;
-    m.hell.demons[0]!.hex = { q: gate.hex.q + 2, r: gate.hex.r };
-    // (Demons only hunt near their lair: give this one a lair by the gate.)
-    m.hell.demons[0]!.lair = { q: gate.hex.q + 2, r: gate.hex.r };
-    // A Delver on the gate draws the demon onto it.
+    // A demon right beside the gate; a Delver spawned on the gate keeps it there to strike.
+    m.hell.demons[0]!.hex = { q: gate.hex.q + (gate.hex.q < 0 ? 1 : -1), r: gate.hex.r };
     let r = applyMatchCommand(m, { type: 'enterHell' }, { inPlace: true });
     if (!r.ok) throw new Error(r.error);
     r = applyMatchCommand(

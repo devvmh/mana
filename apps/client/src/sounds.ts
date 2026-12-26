@@ -64,6 +64,7 @@ export function hellSound(e: HellEvent): Sfx | null {
       return 'melee';
     case 'devoured':
     case 'corrupted':
+    case 'larvaDevoured':
     case 'wandererArrived':
     case 'demonPulled':
       return 'demon';

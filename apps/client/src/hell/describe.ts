@@ -33,6 +33,8 @@ export function describeEvent(e: HellEvent, before: HellState, after: HellState)
       return `<b class="red">${unitName(before, e.unitId)} devoured.</b>`;
     case 'corrupted':
       return `<b class="sin">${unitName(before, e.unitId)} corrupted into a Husk</b> on its well.`;
+    case 'larvaDevoured':
+      return `<b class="sin">A demon devours a Larva.</b>`;
     case 'larvaAttacked':
       return `Larva bit a ${unitName(before, e.unitId)} for ${e.damage}${e.killed ? ', <b class="red">killing it</b>' : ''}.`;
     case 'gateBattered':

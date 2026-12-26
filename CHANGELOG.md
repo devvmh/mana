@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Hell demons, reworked.**
+  - **Move or strike:** each phase a demon moves or strikes, never both, and it can't strike in the same turn it walks up. A demon that approaches a unit always gives it a turn to get away, so a Warden or Delver can slip past one.
+  - **Stillness:** a unit that stays still and isn't harvesting has no scent of its own.
+  - **Sin and Larvae:** Sin on a well draws demons a little (+1 for every 4 Sin) and Larvae a bit more (+2). Demons eat a Larva beside them.
+  - **No lairs:** demons have a starting position and roam freely. Lair pits are gone from the map, and a slain Overworld demon returns to where it started.
+  - **Gates:** battering a gate is a strike too, and an idle demon won't loiter beside one.
+  - **New colours:** red now means a demon strikes there next phase; orange means a demon will be beside it.
+  - **Effect on the solo Hell sim** (greedy bot, 40 games): devoured 0.75 → 0.55 a game. But free-roaming demons reach the players' sides, so harvest falls from 26 to 16 and gate overruns rise from 0.05 to 0.6 a game.
 - **Computer: closing the gaps the balance analysis found.**
   - **Gate-Shade:** Thornwild's moves toward richer wells, clear of demons. Before, the Hell bot never moved it. In the solo Hell sim this lifts Thornwild's income from 26 to 47 mana over 15 turns.
   - **Harbor:** Tidecourt now builds one.
