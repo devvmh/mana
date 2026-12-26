@@ -115,6 +115,23 @@
       "keywords": ["splash", "stiff"],
       "cost": 14,
       "blurb": "A war-beast of the deep. Water only: shells shores and buildings from the river."
+    },
+    {
+      "id": "tide-fishingBoat",
+      "name": "Fishing Boat",
+      "glyph": "F",
+      "radius": 14,
+      "hp": 8,
+      "move": 200,
+      "range": 0,
+      "attack": 0,
+      "attackType": "melee",
+      "armor": "light",
+      "domain": "naval",
+      "cost": 6,
+      "foodBonus": 1,
+      "foodCap": 2,
+      "blurb": "Unarmed. While it sails: +1 Food per turn and +2 Food cap in Hell. Water only; keep it safe, it's a juicy target."
     }
   ],
   "buildings": [
@@ -127,8 +144,8 @@
       "hp": 40,
       "cost": 0,
       "buildTurns": 0,
-      "trains": ["tide-builder", "tide-reefguard", "tide-harpooner"],
-      "blurb": "Your seat of power. Trains coral-shapers, reef guards and harpooners."
+      "trains": ["tide-builder", "tide-reefguard", "tide-harpooner", "tide-fishingBoat"],
+      "blurb": "Your seat of power. Trains coral-shapers, reef guards, harpooners and fishing boats (on the water beside it)."
     },
     {
       "id": "tide-temple",
@@ -154,20 +171,6 @@
       "buildTurns": 2,
       "trains": ["tide-leviathan"],
       "blurb": "Rises from open water: build it afloat. Raises leviathans.",
-      "onWater": true
-    },
-    {
-      "id": "tide-granary",
-      "name": "Fishing Boat",
-      "glyph": "G",
-      "role": "granary",
-      "radius": 16,
-      "hp": 15,
-      "cost": 6,
-      "buildTurns": 2,
-      "foodBonus": 1,
-      "foodCap": 2,
-      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate. Fishes open water: build it afloat.",
       "onWater": true
     },
     {

@@ -343,6 +343,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const d = UNIT_DEFS[id];
       if (!d) return -Infinity;
       if (d.builder) return 1000;
+      // Food units (Tidecourt's Fishing Boats) stand in for granaries: as many as it wants granaries.
+      if (d.foodBonus) return units.filter((u) => u.defId === id).length < wantGranaries ? 900 : -Infinity;
       const vsArmy = Object.entries(armorMix).reduce(
         (t, [armor, n]) =>
           t + (DAMAGE_TABLE[d.attackType][armor as keyof (typeof DAMAGE_TABLE)['melee']] * n) / total,
@@ -376,7 +378,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         .filter((b) => b.owner === me && b.remaining === 0)
         .flatMap((b) => buildingDef(b).trains),
       ...units.flatMap((t) => unitDef(t).trains ?? []),
-    ].filter((id) => !UNIT_DEFS[id]?.builder && !(UNIT_DEFS[id]?.trains ?? []).length);
+    ].filter(
+      (id) =>
+        !UNIT_DEFS[id]?.builder && !(UNIT_DEFS[id]?.trains ?? []).length && (UNIT_DEFS[id]?.attack ?? 0) > 0,
+    );
     const best = [...new Set(offered)].sort((a, c) => value(c) - value(a))[0];
     const bestCost = best ? (UNIT_DEFS[best]?.cost ?? 0) : 0;
     const army = units.filter((u) => !unitDef(u).builder && !unitDef(u).sovereign).length;
@@ -389,6 +394,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
         .sort((a, c) => value(c) - value(a));
       for (const id of options) {
+        if (value(id) === -Infinity) continue;
         const cost = UNIT_DEFS[id]?.cost ?? 0;
         if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < reserve) continue;
         if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
@@ -636,9 +642,15 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const mine = Object.values(ow.units).filter((u) => u.owner === me && !done.has(u.id));
     const army = Object.values(ow.units).filter(
       (u) =>
-        u.owner === me && !unitDef(u).builder && !unitDef(u).sovereign && !(unitDef(u).trains ?? []).length,
+        u.owner === me &&
+        !unitDef(u).builder &&
+        !unitDef(u).sovereign &&
+        !(unitDef(u).trains ?? []).length &&
+        unitDef(u).attack > 0,
     );
     for (const u of mine) {
+      // Unarmed food boats stay home, safe on the water where they were launched.
+      if (unitDef(u).attack <= 0) continue;
       const cmd =
         unitDef(u).builder && !u.hasAttacked ? builderCommand(ow, me, u) : armyCommand(ow, me, u, army);
       // One move per unit per turn (then it may still attack), so a stuck plan can't loop forever.

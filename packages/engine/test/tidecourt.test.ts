@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import {
   applyHellCommand,
   applyOwCommand,
+  attackableTargets,
+  economyOf,
   costField,
   exactClearance,
   FACTIONS,
@@ -306,5 +308,30 @@ describe('bridges', () => {
     expect(r.state.map.bridges).toHaveLength(0);
     expect(r.state.units[spear.id]).toBeUndefined();
     expect(r.events).toContainEqual({ t: 'drowned', unitId: spear.id });
+  });
+});
+
+describe('Fishing Boat', () => {
+  it('the Hall launches one on the water; it feeds Hell while it sails and cannot attack', () => {
+    const m = newMatch({ seed: 'fish', factions: { p1: 'tidecourt', p2: 'cinder' } });
+    const s = m.ow;
+    const hall = Object.values(s.buildings).find((b) => b.owner === 'p1')!;
+    const before = economyOf(s, 'p1');
+    const spot = trainSpot(s, hall, 'tide-fishingBoat');
+    expect(spot).not.toBeNull();
+    s.mana.p1 = 20;
+    const r = applyOwCommand(s, { type: 'train', buildingId: hall.id, defId: 'tide-fishingBoat' });
+    if (!r.ok) throw new Error(r.error);
+    const boat = Object.values(r.state.units).find((u) => u.defId === 'tide-fishingBoat')!;
+    expect(exactClearance(r.state.map, boat.pos, 'naval')).toBeGreaterThan(0);
+    const after = economyOf(r.state, 'p1');
+    expect(after.foodBonus).toBe(before.foodBonus + 1);
+    expect(after.foodCap).toBe(before.foodCap + 2);
+    const foe = put(r.state, 'cin-thrall', 'p2', boat.pos.x + 20, boat.pos.y);
+    boat.movesLeft = 200;
+    boat.hasAttacked = false;
+    expect(attackableTargets({ ...r.state, activePlayer: 'p1' }, boat).some((t) => t.id === foe.id)).toBe(
+      false,
+    );
   });
 });
