@@ -15,7 +15,7 @@ import {
 } from '@mana/engine';
 import { MATCH_BOTS, type MatchBot } from '@mana/ai';
 import type { GameSummary } from '@mana/shared';
-import type { Container } from 'pixi.js';
+import { type Container, Point } from 'pixi.js';
 import type { Camera, CameraState } from '../camera.ts';
 import { type DispatchResult, HellController } from '../hell/controller.ts';
 import type { HellRenderer } from '../hell/render.ts';
@@ -49,6 +49,9 @@ export type MatchParts = {
  * match as host. Shows the world for the current phase (or the other one, to peek), keeps a
  * camera per world, and puts up the pass-the-device screen between players.
  */
+/** How long the camera takes to glide to the computer's next action. */
+const PAN_MS = 450;
+
 export class MatchController {
   state: MatchState;
   readonly ow: OwController;
@@ -66,6 +69,10 @@ export class MatchController {
   private readonly bot: MatchBot;
   private aiTimer: ReturnType<typeof setTimeout> | null = null;
   private aiSteps = 0;
+  /** The computer's next command, held while the camera pans to it. */
+  private aiNext: MatchCommand | null = null;
+  /** Pause before the computer's next step (longer after something worth watching). */
+  private aiWait = 0;
 
   constructor(
     seed: string,
@@ -85,7 +92,7 @@ export class MatchController {
   ) {
     this.parts = parts;
     this.aiSeats = new Set(opts.remote ? [] : (opts.ai ?? []));
-    this.aiDelay = opts.aiDelay ?? 220;
+    this.aiDelay = opts.aiDelay ?? 700;
     this.aiRng = seedRng(`${seed}:ai`);
     this.bot = MATCH_BOTS[opts.aiLevel ?? 'normal']!();
     this.remote = opts.remote ?? null;
@@ -136,28 +143,90 @@ export class MatchController {
     return this.state.status === 'playing' && this.aiSeats.has(activePlayer(this.state));
   }
 
-  /** Play the computer's turn one command at a time, on a timer, so the human can watch. */
+  /**
+   * Play the computer's turn one command at a time, slowly enough to follow: each step waits for
+   * the last one's animation to finish, the camera pans to anything happening off-centre, and
+   * moves and attacks are followed by a pause (aiDelay; quiet bookkeeping goes faster).
+   */
   private scheduleAi() {
     if (this.aiTimer || !this.aiTurn) return;
-    this.aiTimer = setTimeout(() => {
-      this.aiTimer = null;
-      if (!this.aiTurn) return;
+    this.aiTimer = setTimeout(() => this.aiStep(), this.aiWait || this.aiDelay);
+  }
+
+  private aiStep() {
+    this.aiTimer = null;
+    if (!this.aiTurn) return;
+    if (this.view === 'overworld' && this.ow.animating) {
+      this.aiTimer = setTimeout(() => this.aiStep(), 60);
+      return;
+    }
+    let cmd = this.aiNext;
+    this.aiNext = null;
+    if (!cmd) {
       // A safety valve: a turn is never more than 250 commands.
-      let cmd: MatchCommand =
-        ++this.aiSteps > 250 ? { type: 'endTurn' } : this.bot.nextCommand(this.state, this.aiRng);
-      let r = applyMatchCommand(this.state, cmd);
-      if (!r.ok) {
-        cmd = this.state.phase === 'hell' ? { type: 'endTurn' } : { type: 'enterHell' };
-        r = applyMatchCommand(this.state, cmd);
-        if (!r.ok) r = applyMatchCommand(this.state, (cmd = { type: 'endTurn' }));
-        if (!r.ok) return;
+      cmd = ++this.aiSteps > 250 ? { type: 'endTurn' } : this.bot.nextCommand(this.state, this.aiRng);
+      const focus = this.focusOf(cmd);
+      if (focus && this.panTo(focus)) {
+        this.aiNext = cmd;
+        this.aiTimer = setTimeout(() => this.aiStep(), PAN_MS + 120);
+        return;
       }
-      if (cmd.type === 'endTurn') this.aiSteps = 0;
-      this.state = r.state;
-      this.ow.sync(r.state.ow, r.owEvents);
-      this.hell.sync(r.state.hell, r.hellEvents);
-      this.afterChange();
-    }, this.aiDelay);
+    }
+    let r = applyMatchCommand(this.state, cmd);
+    if (!r.ok) {
+      cmd = this.state.phase === 'hell' ? { type: 'endTurn' } : { type: 'enterHell' };
+      r = applyMatchCommand(this.state, cmd);
+      if (!r.ok) r = applyMatchCommand(this.state, (cmd = { type: 'endTurn' }));
+      if (!r.ok) return;
+    }
+    if (cmd.type === 'endTurn') this.aiSteps = 0;
+    const visible = r.owEvents.length + r.hellEvents.length > 0;
+    this.aiWait = visible ? this.aiDelay : Math.min(this.aiDelay, 150);
+    this.state = r.state;
+    this.ow.sync(r.state.ow, r.owEvents);
+    this.hell.sync(r.state.hell, r.hellEvents);
+    this.afterChange();
+  }
+
+  /** Where in the Overworld a computer command happens, if it's worth looking at. */
+  private focusOf(cmd: MatchCommand): { x: number; y: number }[] | null {
+    if (cmd.type !== 'ow' || this.view !== 'overworld') return null;
+    const s = this.state.ow;
+    const c = cmd.cmd;
+    const unit = 'unitId' in c ? s.units[c.unitId] : undefined;
+    if (!unit) return null;
+    const pts = [unit.pos];
+    if ('to' in c) pts.push(c.to);
+    if ('targetId' in c) {
+      const t = s.units[c.targetId] ?? s.buildings[c.targetId];
+      if (t) pts.push(t.pos);
+    }
+    return pts;
+  }
+
+  /** Glide the camera so these world points are comfortably on screen. False if they already are. */
+  private panTo(pts: { x: number; y: number }[]): boolean {
+    const { owRenderer, camera, screen } = this.parts;
+    const sc = screen();
+    const g = pts.map((p) => owRenderer.root.toGlobal(new Point(p.x, p.y)));
+    const mx = sc.width * 0.2;
+    const my = sc.height * 0.2;
+    if (g.every((p) => p.x > mx && p.x < sc.width - mx && p.y > my && p.y < sc.height - my)) return false;
+    const cx = g.reduce((a, p) => a + p.x, 0) / g.length;
+    const cy = g.reduce((a, p) => a + p.y, 0) / g.length;
+    const dx = sc.width / 2 - cx;
+    const dy = sc.height / 2 - cy;
+    const t0 = performance.now();
+    let done = 0;
+    const tick = () => {
+      const k = Math.min(1, (performance.now() - t0) / PAN_MS);
+      const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
+      camera.panBy(dx * (e - done), dy * (e - done));
+      done = e;
+      if (k < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    return true;
   }
 
   /** Apply a match command and keep both controllers in step. */

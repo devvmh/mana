@@ -2,6 +2,10 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Playtest fixes.**
+  - **Closer starts:** on both maps the halls start about a quarter closer, 1600 apart instead of 2200, so armies meet sooner. River Crossing's start moved clear of the west pond.
+  - **Easier to inspect enemies:** the whole painted figure is clickable and hoverable, not just its base, and fliers too. Hovering shows the details card.
+  - **Followable computer turns:** the computer waits for each animation to finish, then pauses (700 ms after a move or attack) before its next action. Before an Overworld move or attack, the camera glides to it if it's off-centre.
 - **E2E tests play without art.** Automated browsers skip loading the pictures (`?art=1` turns them on, `?art=0` turns them off anywhere). With them, the two-device online test's join dialog sat behind a few megabytes of downloads and timed out in CI.
 - **Painted terrain and projectiles.**
   - **Terrain:** grass, water, forest and cliffs are painted textures. Shores, forest fringes and rubble follow the polygon edges, but edges where two pieces of river meet get none. Burn zones show as charred, ember-lit ground. \`scripts/terrain-art.py\` builds the textures from the generated set, colour-matching each fill to its edges.
