@@ -2,7 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
-- **The tutorial demon.** A horned guide with a lantern of mana crystals leads both tutorials from the step panel. A small portrait of her sits beside the demon tutor's explanations in Hell.
+- **Tutorial guides.** A grey-bearded Skyhold veteran leads the Overworld tutorial. A horned guide with a lantern of mana crystals leads the Hell tutorial. A small portrait of her sits beside the demon tutor's explanations in Hell.
 - **Online play survives flaky connections.**
   - The client pings every 5 s. A link with no answer in 4 s (or a connection with no welcome in 6 s) counts as dead and is replaced, so a sleeping phone or a Wi-Fi switch no longer leaves a "connected" socket that hears nothing.
   - Reconnects use jittered exponential backoff (up to 10 s), and retry at once when the browser comes back online or the tab wakes up.

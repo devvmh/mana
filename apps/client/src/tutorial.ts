@@ -15,9 +15,21 @@ import {
   type OwUnit,
 } from '@mana/engine';
 import tutorImg from './assets/tutor-demon.webp';
+import veteranImg from './assets/tutor-veteran.webp';
 
 /** The guide: a demon who knows Hell well (the tutorials and the demon tutor). */
 export const TUTOR_IMG = tutorImg;
+
+/** Who leads a tutorial: Hell's demon, or a Skyhold veteran up top. */
+export type Guide = { img: string; alt: string };
+const DEMON_GUIDE: Guide = {
+  img: tutorImg,
+  alt: 'Your guide, a horned demon with a lantern of mana crystals',
+};
+const VETERAN_GUIDE: Guide = {
+  img: veteranImg,
+  alt: 'Your guide, a grey-bearded Skyhold veteran in plate, helmet under his arm',
+};
 
 export type TutorialStep<S> = {
   title: string;
@@ -27,7 +39,7 @@ export type TutorialStep<S> = {
   done?: (s: S) => boolean;
 };
 
-export type Tutorial<S> = { id: string; name: string; steps: TutorialStep<S>[] };
+export type Tutorial<S> = { id: string; name: string; guide: Guide; steps: TutorialStep<S>[] };
 
 const mine = (owner: string) => (u: { owner: string }) => u.owner === owner;
 
@@ -36,6 +48,7 @@ export const HELL_TUTORIAL_SEED = 'tutorial';
 export const HELL_TUTORIAL: Tutorial<HellState> = {
   id: 'hell',
   name: 'Hell tutorial',
+  guide: DEMON_GUIDE,
   steps: [
     {
       title: 'Welcome to Hell',
@@ -114,6 +127,7 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
   return {
     id: 'overworld',
     name: 'Overworld tutorial',
+    guide: VETERAN_GUIDE,
     steps: [
       {
         title: 'Welcome to the Overworld',
@@ -166,7 +180,7 @@ export function runTutorial<S>(t: Tutorial<S>, state: () => S): void {
     const step = t.steps[i]!;
     const last = i === t.steps.length - 1;
     panel.innerHTML = `
-      <img class="tutorial-guide" src="${TUTOR_IMG}" alt="Your guide, a horned demon with a lantern of mana crystals" />
+      <img class="tutorial-guide" src="${t.guide.img}" alt="${t.guide.alt}" />
       <div class="tutorial-body">
       <div class="tutorial-head"><span class="tag">${t.name}</span> <span class="muted">${i + 1} / ${t.steps.length}</span>
       <button type="button" class="small-link tutorial-close" aria-label="Close the tutorial">×</button></div>
