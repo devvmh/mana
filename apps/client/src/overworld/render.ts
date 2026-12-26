@@ -43,7 +43,10 @@ export type OwRenderUi = {
   selectedId: string | null;
   selectedBuildingId: string | null;
   /** Placing a building: its def and whether the hovered spot is legal (and where it would snap). */
-  ghost: { defId: string; pos: Vec; ok: boolean; span?: { a: Vec; b: Vec } } | null;
+  /** `queue`: out of reach this turn, but the builder can walk there and build on arrival. */
+  ghost: { defId: string; pos: Vec; ok: boolean; queue?: boolean; span?: { a: Vec; b: Vec } } | null;
+  /** The active player's queued jobs: where each building will go (or unit will be called up). */
+  queuedSites?: { defId: string; pos: Vec; building: boolean }[];
   outline: [Vec, Vec][];
   attackable: string[];
   hoverPath: PathResult | null;
@@ -233,15 +236,30 @@ export class OwRenderer {
         .fill({ color: C.good, alpha: 0.35 })
         .stroke({ width: 2, color: C.good });
     }
+    for (const q of ui.queuedSites ?? []) {
+      // A queued job: a dashed gold ring where the building will go (or the unit will be called).
+      const r = q.building ? (BUILDING_DEFS[q.defId]?.radius ?? 16) : 12;
+      const n = Math.max(10, Math.round(r / 2.5));
+      for (let i = 0; i < n; i += 1) {
+        const a0 = (i / n) * Math.PI * 2;
+        const a1 = a0 + (Math.PI / n) * 1.1;
+        this.overlay
+          .moveTo(q.pos.x + Math.cos(a0) * r, q.pos.y + Math.sin(a0) * r)
+          .arc(q.pos.x, q.pos.y, r, a0, a1)
+          .stroke({ width: 2, color: C.range, alpha: 0.85 });
+      }
+      this.overlay.circle(q.pos.x, q.pos.y, r).fill({ color: C.range, alpha: 0.1 });
+    }
     if (ui.ghost) {
       const d = BUILDING_DEFS[ui.ghost.defId];
+      const color = ui.ghost.ok ? C.good : ui.ghost.queue ? C.range : C.bad;
       if (d && ui.ghost.span) {
-        this.deck(this.overlay, ui.ghost.span, ui.ghost.ok ? C.good : C.bad, 0.35);
+        this.deck(this.overlay, ui.ghost.span, color, 0.35);
       } else if (d) {
         this.overlay
           .circle(ui.ghost.pos.x, ui.ghost.pos.y, d.radius)
-          .fill({ color: ui.ghost.ok ? C.good : C.bad, alpha: 0.3 })
-          .stroke({ width: 2, color: ui.ghost.ok ? C.good : C.bad });
+          .fill({ color, alpha: 0.3 })
+          .stroke({ width: 2, color });
       }
     }
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {

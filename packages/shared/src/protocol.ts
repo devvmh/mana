@@ -12,6 +12,7 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('moveAttack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('order'), unitId: Id, to: Vec }),
   z.object({ type: z.literal('cancelOrder'), unitId: Id }),
+  z.object({ type: z.literal('queue'), unitId: Id, defId: Id, pos: Vec }),
   z.object({ type: z.literal('build'), unitId: Id, defId: Id, pos: Vec }),
   z.object({ type: z.literal('train'), buildingId: Id, defId: Id }),
   z.object({ type: z.literal('heal'), unitId: Id }),
