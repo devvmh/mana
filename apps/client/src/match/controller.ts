@@ -106,6 +106,7 @@ export class MatchController {
       },
       onChanged: () => this.afterChange(),
     });
+    parts.hellRenderer.setFactions(this.state.ow.factions);
     this.hell = new HellController(seed, parts.hellRenderer, {
       state: this.state.hell,
       treasury: () => this.state.ow.mana[activePlayer(this.state)] ?? 0,

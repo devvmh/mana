@@ -8,6 +8,10 @@ import { Assets, type Texture } from 'pixi.js';
  * Two kinds: flat SVG icons (drawn inside the unit's token), and painted PNG sprites
  * (docs/sprites.md: 256 px frame, feet on the 7/8 line), which stand on the token like a
  * miniature on its base. A PNG wins over an SVG of the same id.
+ *
+ * Hell pieces: each faction may paint its own Delver, Warden and Gate
+ * (<prefix>-delver.png etc. in its art folder); the shared pieces (demons, larva, husk,
+ * wells, and fallbacks hell-delver / hell-warden / hell-gate) live in packages/engine/src/hell/art.
  */
 const glob = (files: Record<string, string>) =>
   Object.entries(files).map(([path, url]) => [path.replace(/^.*\/(.*)\.(svg|png)$/, '$1'), url] as const);
@@ -19,11 +23,10 @@ const SVG = glob(
   }),
 );
 const PNG = glob(
-  import.meta.glob<string>('../../../packages/engine/src/factions/*/art/*.png', {
-    eager: true,
-    query: '?url',
-    import: 'default',
-  }),
+  import.meta.glob<string>(
+    ['../../../packages/engine/src/factions/*/art/*.png', '../../../packages/engine/src/hell/art/*.png'],
+    { eager: true, query: '?url', import: 'default' },
+  ),
 );
 const URLS: Record<string, string> = Object.fromEntries([...SVG, ...PNG]);
 const PAINTED = new Set(PNG.map(([id]) => id));
