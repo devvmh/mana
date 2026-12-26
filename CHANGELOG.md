@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Easier to follow, and a stuck-turn fix.**
+  - Hell's demon phases play slower: each opens with a "Demon phase 1/2" title and a pause, demons walk at about half speed with a beat after each one, and their blows last longer. Player moves are unchanged.
+  - Pressing To Hell with standing orders now stays in the Overworld while those units march, then goes down to Hell.
+  - Fix: during the computer's turn you could select its units (and get the move flag), because input was open and the "active" units were the computer's. Taps and keys are now ignored until it's your turn.
+  - Fix: the computer's turn could stall waiting on an animation. A watchdog moves it on after 8 seconds, and a turn with no legal command now says so instead of stopping silently.
 - **Accessibility.** New options in Settings:
   - **Reduce motion** (on by default if your system asks for it): animations play three times as fast on a steady clock, the camera jumps instead of gliding, and idle sway stops.
   - **Team marks:** a badge on every piece whose shape says whose it is (Blue ●, Red ■, demons ▲), in the Overworld and in Hell, so colour isn't the only cue.

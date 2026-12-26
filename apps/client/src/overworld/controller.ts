@@ -70,6 +70,8 @@ export type OwHost = {
   onChanged: (cmd: OwCommand, events: OwEvent[]) => void;
   /** Cinder's Pact of Embers (a match command): why it can't be done now (null if it can), and doing it. */
   pact?: { why: () => string | null; run: () => void };
+  /** Can the person at this screen act now? (Not during the computer's or an opponent's turn.) */
+  acting?: () => boolean;
 };
 
 /** Overworld input and HUD: selection, move/attack, build and train, previews and log. */
@@ -849,6 +851,7 @@ export class OwController {
     }
     window.addEventListener('keydown', (e) => {
       if (document.body.dataset.mode !== 'skirmish') return;
+      if (this.host?.acting && !this.host.acting()) return;
       if (!$('ow-handoff').hidden) {
         if (e.key === 'Enter' || e.key === ' ') $('ow-handoff-go').click();
         return;
