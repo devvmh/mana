@@ -98,6 +98,8 @@ const DEATH = 0.7;
 const SPAWN = 0.35;
 
 const now = () => performance.now() / 1000;
+/** Seconds a "look here" marker pulses before the computer acts. */
+export const CUE = 0.55;
 const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
 const clamp01 = (k: number) => Math.max(0, Math.min(1, k));
 
@@ -116,6 +118,8 @@ export class OwAnimator {
   private facing = new Map<string, 1 | -1>();
   ghosts: Ghost[] = [];
   shots: Shot[] = [];
+  /** "Look here" markers: what the computer is about to do (the actor first, then its goal). */
+  cues: { pts: Vec[]; t0: number }[] = [];
   /** Height of a piece's chest above its position (painted figures stand tall); set by the view. */
   chest: (u: OwUnit) => number = () => 0;
   /** Off for prefers-reduced-motion. */
@@ -306,17 +310,23 @@ export class OwAnimator {
     return k < 0 ? 1 : 1 - k;
   }
 
+  cue(pts: Vec[]) {
+    this.cues.push({ pts, t0: now() });
+  }
+
   /** Is anything mid-animation (so the scene must be redrawn every frame)? */
   busy(t = now()): boolean {
     this.ghosts = this.ghosts.filter((g) => t - g.t0 < DEATH);
     this.shots = this.shots.filter((s) => t - s.t0 < s.dur + IMPACT);
+    this.cues = this.cues.filter((c) => t - c.t0 < CUE);
     return (
       this.walks.size +
         this.lunges.size +
         this.hits.size +
         this.spawns.size +
         this.ghosts.length +
-        this.shots.length >
+        this.shots.length +
+        this.cues.length >
       0
     );
   }
@@ -328,5 +338,6 @@ export class OwAnimator {
     this.spawns.clear();
     this.ghosts = [];
     this.shots = [];
+    this.cues = [];
   }
 }

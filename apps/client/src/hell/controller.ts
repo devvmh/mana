@@ -21,10 +21,12 @@ import {
   unitCap,
   unitDanger,
   type UnitKind,
+  hexToPixel,
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
+import { HellAnimator } from './anim.ts';
 import { describeEvent } from './describe.ts';
-import { HellRenderer, type RenderUi } from './render.ts';
+import { HEX, HellRenderer, type RenderUi } from './render.ts';
 
 export type DispatchResult = { ok: true } | { ok: false; error: string };
 
@@ -71,13 +73,35 @@ export class HellController {
 
   private readonly renderer: HellRenderer;
   private readonly host: HellHost | null;
+  private readonly anim = new HellAnimator((h) => hexToPixel(h, HEX));
+  private ui: RenderUi | null = null;
 
   constructor(seed: string, renderer: HellRenderer, host: HellHost | null = null) {
     this.renderer = renderer;
     this.host = host;
     this.state = host ? host.state : newHellGame({ seed });
+    this.renderer.anim = this.anim;
     this.bindHud();
     this.update();
+    // Redraw every frame while a playback runs, plus once after it ends to bring back intents.
+    let was = false;
+    const frame = () => {
+      requestAnimationFrame(frame);
+      const busy = this.anim.busy();
+      if ((busy || was) && this.ui) this.renderer.render(this.state, this.ui);
+      was = busy;
+    };
+    requestAnimationFrame(frame);
+  }
+
+  /** Is a playback (walk, spawn, demon phase) still running? */
+  get animating(): boolean {
+    return this.anim.busy();
+  }
+
+  /** Point out what's about to happen (the computer's next move). */
+  cue(hexes: Hex[]) {
+    this.anim.cue(hexes);
   }
 
   newGame(seed: string) {
@@ -98,6 +122,7 @@ export class HellController {
     const before = this.state;
     this.state = state;
     if (events.length) {
+      this.anim.play(events, before, state);
       this.lastEvents = events;
       this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
       for (const e of events) {
@@ -121,6 +146,7 @@ export class HellController {
       return r;
     }
     this.state = r.state;
+    this.anim.play(r.events, before, r.state);
     this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
     this.lastEvents = r.events;
     for (const e of r.events) {
@@ -276,6 +302,7 @@ export class HellController {
       lastEvents: this.lastEvents,
       trailFrom: this.trailFrom,
     };
+    this.ui = ui;
     this.renderer.render(s, ui);
     this.renderHud(sel?.id ?? null);
   }

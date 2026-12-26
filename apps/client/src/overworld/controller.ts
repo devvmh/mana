@@ -164,6 +164,12 @@ export class OwController {
   }
 
   /** Match mode: take a fresh state from the host (after Hell or the other player acted). */
+  /** Point out what's about to happen (the computer's next move): the actor first, then its goal. */
+  cue(pts: Vec[]) {
+    this.anim.cue(pts);
+    this.redraw();
+  }
+
   /** Is something still animating (a walk, a shot, a death)? */
   get animating(): boolean {
     return this.anim.busy();
