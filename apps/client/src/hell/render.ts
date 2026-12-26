@@ -16,8 +16,10 @@ import {
   ORIGIN,
   planAllDemons,
   unitDanger,
+  FACTIONS,
 } from '@mana/engine';
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { artTexture } from '../art.ts';
 
 export const HEX = 32;
 
@@ -85,10 +87,66 @@ export class HellRenderer {
   private readonly bodies = new Graphics({ label: 'bodies' });
   private readonly intents = new Graphics({ label: 'intents' });
   private readonly texts = new Container({ label: 'texts' });
+  /** Painted pieces: ground (wells, gates, husks) under the bodies layer, figures above it. */
+  private readonly ground = new Container({ label: 'ground-sprites' });
+  private readonly figures = new Container({ label: 'figure-sprites' });
+  private used = new Map<Container, number>();
+  /** Art prefix per owner (sky, cin, tide, thorn), for faction-painted Delvers, Wardens and Gates. */
+  private prefixes: Record<string, string> = {};
   private drawnRadius = -1;
 
   constructor() {
-    this.root.addChild(this.tiles, this.overlay, this.marks, this.intents, this.bodies, this.texts);
+    this.root.addChild(
+      this.tiles,
+      this.overlay,
+      this.marks,
+      this.ground,
+      this.intents,
+      this.bodies,
+      this.figures,
+      this.texts,
+    );
+  }
+
+  /** Tell the renderer which faction each owner plays, so their pieces wear that faction's art. */
+  setFactions(factions: Record<string, string | undefined>) {
+    this.prefixes = {};
+    for (const [owner, f] of Object.entries(factions)) {
+      const id = f ? Object.keys(FACTIONS[f]?.units ?? {})[0] : undefined;
+      if (id) this.prefixes[owner] = id.split('-')[0]!;
+    }
+  }
+
+  /** The owner's faction picture for a piece, else the shared one. */
+  private pieceArt(owner: string, piece: 'delver' | 'warden' | 'gate'): Texture | undefined {
+    const prefix = this.prefixes[owner];
+    return (prefix ? artTexture(`${prefix}-${piece}`) : undefined) ?? artTexture(`hell-${piece}`);
+  }
+
+  /** Place a pooled sprite. anchorY 1 puts (x, y) at the frame's bottom edge; 0.5 centres it. */
+  private sprite(
+    layer: Container,
+    tex: Texture,
+    x: number,
+    y: number,
+    size: number,
+    opts: { alpha?: number; anchorY?: number; tint?: number } = {},
+  ) {
+    const i = this.used.get(layer) ?? 0;
+    this.used.set(layer, i + 1);
+    let sp = layer.children[i] as Sprite | undefined;
+    if (!sp) {
+      sp = new Sprite();
+      layer.addChild(sp);
+    }
+    sp.texture = tex;
+    sp.anchor.set(0.5, opts.anchorY ?? 1);
+    sp.position.set(x, y);
+    sp.width = size;
+    sp.height = size;
+    sp.alpha = opts.alpha ?? 1;
+    sp.tint = opts.tint ?? 0xffffff;
+    sp.visible = true;
   }
 
   extent(s: HellState): { width: number; height: number } {
@@ -100,6 +158,7 @@ export class HellRenderer {
     if (this.drawnRadius !== s.map.radius) this.drawTiles(s);
     for (const g of [this.overlay, this.marks, this.bodies, this.intents]) g.clear();
     for (const c of this.texts.removeChildren()) c.destroy();
+    this.used.clear();
 
     const view = ui.preview ?? s;
     this.drawOverlay(view, ui);
@@ -108,6 +167,10 @@ export class HellRenderer {
     const intents = planAllDemons(view);
     this.drawIntents(view, intents);
     this.drawBodies(view, ui, intents);
+    for (const layer of [this.ground, this.figures]) {
+      const n = this.used.get(layer) ?? 0;
+      layer.children.forEach((c, i) => (c.visible = i < n));
+    }
   }
 
   private drawTiles(s: HellState) {
@@ -154,7 +217,15 @@ export class HellRenderer {
     for (const w of Object.values(s.map.wells)) {
       const p = px(w.hex);
       const fouled = !!huskAt(s, w.hex);
-      g.circle(p.x, p.y, 4 + w.yield * 2).fill({ color: fouled ? 0x555544 : COLORS.well, alpha: 0.95 });
+      const size =
+        w.yield >= s.tuning.wells.deep ? 'deep' : w.yield >= s.tuning.wells.middling ? 'middling' : 'shallow';
+      const wellTex = artTexture(`hell-well-${size}`);
+      if (wellTex) {
+        this.sprite(this.ground, wellTex, p.x, p.y + HEX * 0.55, HEX * 1.5, {
+          tint: fouled ? 0x777766 : 0xffffff,
+        });
+      } else
+        g.circle(p.x, p.y, 4 + w.yield * 2).fill({ color: fouled ? 0x555544 : COLORS.well, alpha: 0.95 });
       const sin = s.sin[hexKey(w.hex)] ?? 0;
       if (sin > 0) {
         const frac = Math.min(1, sin / s.tuning.sin.threshold);
@@ -168,22 +239,39 @@ export class HellRenderer {
             alpha: 0.9,
           });
       }
-      const t = label(String(w.yield), 10, 0x2a1200);
-      t.position.set(p.x, p.y);
+      const t = wellTex ? label(String(w.yield), 11, COLORS.gold) : label(String(w.yield), 10, 0x2a1200);
+      t.position.set(p.x, wellTex ? p.y + HEX * 0.62 : p.y);
       this.texts.addChild(t);
     }
     for (const gate of s.gates) {
       const p = px(gate.hex);
       const open = isGateOpen(gate);
       const gc = (OWNER_COLORS[gate.owner] ?? OWNER_COLORS.p1!).delver;
-      if (gate.mobile) {
+      const gateTex = this.pieceArt(gate.owner, 'gate');
+      if (gateTex) {
+        g.ellipse(p.x, p.y + HEX * 0.45, HEX * 0.75, HEX * 0.32).stroke({
+          width: 3,
+          color: open ? gc : 0x666666,
+        });
+        if (gate.mobile)
+          this.sprite(this.ground, gateTex, p.x, p.y - HEX * 0.1, HEX * 1.7, {
+            anchorY: 0.5,
+            alpha: open ? 0.95 : 0.5,
+          });
+        else
+          this.sprite(this.ground, gateTex, p.x, p.y + HEX * 0.5, HEX * 1.7, {
+            tint: open ? 0xffffff : 0x777777,
+          });
+      } else if (gate.mobile) {
         // Gate-Shade: a ghostly ring rather than a square.
         g.circle(p.x, p.y, 16).fill({ color: gc, alpha: open ? 0.15 : 0.05 });
         g.circle(p.x, p.y, 16).stroke({ width: 3, color: open ? gc : 0x666666, alpha: 0.9 });
         g.circle(p.x, p.y, 10).stroke({ width: 1.5, color: open ? gc : 0x666666, alpha: 0.6 });
       } else g.roundRect(p.x - 14, p.y - 14, 28, 28, 5).stroke({ width: 3, color: open ? gc : 0x666666 });
       for (let i = 0; i < s.tuning.gate.seal; i++) {
-        g.circle(p.x - 8 + i * 8, p.y + 20, 3).fill({ color: i < gate.seal ? gc : 0x333333 });
+        g.circle(p.x - 8 + i * 8, p.y + 20, 3)
+          .fill({ color: i < gate.seal ? gc : 0x333333 })
+          .stroke({ width: 1, color: 0x000000 });
       }
       if (!open) {
         g.moveTo(p.x - 10, p.y - 10)
@@ -250,6 +338,12 @@ export class HellRenderer {
     const g = this.bodies;
     for (const husk of Object.values(s.husks)) {
       const p = px(husk.hex);
+      const huskTex = artTexture('hell-husk');
+      if (huskTex) {
+        this.sprite(this.ground, huskTex, p.x, p.y + HEX * 0.3, HEX * 1.8);
+        this.hpText({ x: p.x, y: p.y + HEX * 0.5 }, husk.hp);
+        continue;
+      }
       g.poly([
         p.x - 12,
         p.y - 4,
@@ -270,6 +364,12 @@ export class HellRenderer {
     }
     for (const larva of Object.values(s.larvae)) {
       const p = px(larva.hex);
+      const larvaTex = artTexture('hell-larva');
+      if (larvaTex) {
+        this.sprite(this.figures, larvaTex, p.x, p.y + HEX * 0.45, HEX * 1.6);
+        this.hpText({ x: p.x, y: p.y + HEX * 0.5 }, larva.hp);
+        continue;
+      }
       g.poly([p.x, p.y - 13, p.x + 11, p.y, p.x, p.y + 13, p.x - 11, p.y])
         .fill({ color: COLORS.larva })
         .stroke({ width: 2, color: 0x3a0a55 });
@@ -284,7 +384,17 @@ export class HellRenderer {
       if (selected) g.circle(p.x, p.y, 17).stroke({ width: 3, color: 0xffffff });
       else if (!fresh && (u.movesLeft > 0 || !u.hasAttacked))
         g.circle(p.x, p.y, 16).stroke({ width: 1.5, color: 0xffffff, alpha: 0.5 });
-      if (u.kind === 'warden') {
+      const unitTex = this.pieceArt(u.owner, u.kind === 'warden' ? 'warden' : 'delver');
+      if (unitTex) {
+        // A painted piece stands on an owner-coloured base, like the Overworld's miniatures.
+        g.ellipse(p.x, p.y + HEX * 0.3, HEX * 0.5, HEX * 0.22)
+          .fill({ color: 0x000000, alpha: 0.4 })
+          .stroke({ width: 3, color, alpha: fresh ? 0.55 : 1 });
+        this.sprite(this.figures, unitTex, p.x, p.y + HEX * 0.3 + (HEX * 2.1) / 8, HEX * 2.1, {
+          alpha: fresh ? 0.55 : 1,
+          anchorY: 1,
+        });
+      } else if (u.kind === 'warden') {
         g.poly(flat(hexCorners(p, 13)))
           .fill({ color, alpha: fresh ? 0.55 : 1 })
           .stroke({ width: 2, color: 0x1b3550 });
@@ -293,10 +403,15 @@ export class HellRenderer {
           .fill({ color, alpha: fresh ? 0.55 : 1 })
           .stroke({ width: 2, color: 0x1b3550 });
       }
-      const t = label(u.kind === 'warden' ? 'W' : 'D', 11, 0x10243a);
-      t.position.set(p.x, p.y);
-      this.texts.addChild(t);
-      for (let i = 0; i < u.hp; i++) g.rect(p.x - 9 + i * 5, p.y + 14, 4, 3).fill({ color: 0x7fd58a });
+      if (!unitTex) {
+        const t = label(u.kind === 'warden' ? 'W' : 'D', 11, 0x10243a);
+        t.position.set(p.x, p.y);
+        this.texts.addChild(t);
+      }
+      for (let i = 0; i < u.hp; i++)
+        g.rect(p.x - 9 + i * 5, p.y + 14, 4, 3)
+          .fill({ color: 0x7fd58a })
+          .stroke({ width: 0.5, color: 0x000000 });
       if (u.bloodiedUntil >= s.turn) g.circle(p.x - 12, p.y - 12, 3.5).fill({ color: 0xb01010 });
       const danger = unitDanger(s, u.id, intents);
       if (danger !== 'safe') {
@@ -317,6 +432,14 @@ export class HellRenderer {
         color: stroke,
         alpha: 0.18,
       });
+      const demonTex = artTexture(d.kind === 'wanderer' ? 'hell-demon-wanderer' : 'hell-demon-resident');
+      if (demonTex) {
+        g.ellipse(p.x, p.y + HEX * 0.35, HEX * 0.7, HEX * 0.3)
+          .fill({ color: COLORS.demon, alpha: 0.6 })
+          .stroke({ width: 3, color: stroke });
+        this.sprite(this.figures, demonTex, p.x, p.y + HEX * 0.35 + (HEX * 2.4) / 8, HEX * 2.4);
+        continue;
+      }
       g.circle(p.x, p.y, HEX * 0.85)
         .fill({ color: COLORS.demon })
         .stroke({ width: 3, color: stroke });
