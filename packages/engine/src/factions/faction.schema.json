@@ -273,6 +273,18 @@
             "description": "Placed on water; spans to the nearest banks.",
             "type": "boolean"
           },
+          "nearWater": {
+            "description": "Must be built with water within this distance of its edge.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
+          "nearForest": {
+            "description": "Must be built with a forest within this distance of its edge.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 1000
+          },
           "blurb": {
             "default": "",
             "type": "string",

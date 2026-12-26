@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Granaries need good land.** A Granary must have water and a forest each within 150 of its edge, so you can't spread them anywhere. The placement ghost says what's missing ("needs a lake close by"). Building files gain `nearWater` and `nearForest`, and the computer searches for a legal site.
 - **Choose where new units stand.**
   - Hover a train button (on a building, or on an Elder or Sovereign that calls up units) to see that unit's full stats.
   - Pick the button and the unit stays selected: its card stays up, a green ring shows how far out it can go, and a ghost follows the pointer. Tap a spot to place it there.

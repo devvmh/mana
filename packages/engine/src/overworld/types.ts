@@ -109,6 +109,10 @@ export type BuildingDef = {
   onWater?: boolean;
   /** A bridge: placed on water, spans to the nearest banks. */
   bridge?: boolean;
+  /** Must have water within this distance of its edge. */
+  nearWater?: number | undefined;
+  /** Must have a forest within this distance of its edge. */
+  nearForest?: number | undefined;
   blurb: string;
 };
 

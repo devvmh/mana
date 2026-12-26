@@ -1,6 +1,6 @@
 import { DEMON_UNIT_ID } from './roster.ts';
 import { seedRng } from '../rng.ts';
-import { dist, distToSegment, roundVec } from './geometry.ts';
+import { dist, distToSegment, roundVec, signedDistToPolygon } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
   gaitOf,
@@ -618,7 +618,27 @@ export function planBuild(
     return { ok: false, error: d.onWater ? 'must be built on open water' : 'no room there' };
   if (d.coastal && !isCoastal(s.map, pos, d.radius))
     return { ok: false, error: 'must be built on the shore' };
+  const why = siteNeeds(s.map, d, pos);
+  if (why) return { ok: false, error: why };
   return { ok: true, pos, upgradeId: null };
+}
+
+/** How far this point is from the nearest terrain of a kind (0 inside it). */
+export function distToTerrain(map: OwMap, p: Vec, kind: 'water' | 'forest'): number {
+  let best = Infinity;
+  for (const t of map.terrain)
+    if (t.kind === kind) best = Math.min(best, Math.max(0, signedDistToPolygon(p, t.points)));
+  return best;
+}
+
+/** A building that needs water and/or a forest nearby (the Granary): why this site won't do, or null. */
+export function siteNeeds(map: OwMap, d: BuildingDef, pos: Vec): string | null {
+  const water = d.nearWater !== undefined && distToTerrain(map, pos, 'water') > d.radius + d.nearWater;
+  const forest = d.nearForest !== undefined && distToTerrain(map, pos, 'forest') > d.radius + d.nearForest;
+  if (water && forest) return 'needs a lake and a forest close by';
+  if (water) return 'needs a lake close by';
+  if (forest) return 'needs a forest close by';
+  return null;
 }
 
 /** Where a freshly trained unit appears: the first clear spot on a ring around the building. */

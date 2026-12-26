@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  BUILDING_DEFS,
+  OW_MAPS,
+  siteNeeds,
   UNIT_DEFS,
   BEACH_WIDTH,
   exactClearance,
@@ -329,5 +332,32 @@ describe('terrain speed', () => {
     expect(mult()).toBe(1.5);
     expect(mult(gaitOf(UNIT_DEFS['tide-reefguard']!))).toBe(1);
     expect(mult(gaitOf(UNIT_DEFS['sky-spearman']!))).toBe(1.5);
+  });
+});
+
+describe('granary siting', () => {
+  const granary = BUILDING_DEFS['sky-granary']!;
+
+  it('needs a lake and a forest close by', () => {
+    expect(granary.nearWater).toBeGreaterThan(0);
+    expect(granary.nearForest).toBeGreaterThan(0);
+    // The map corner is far from everything.
+    expect(siteNeeds(RIVER_CROSSING, granary, { x: 40, y: 40 })).toMatch(/needs/);
+  });
+
+  it('every map has granary sites on both halves, within reach of each start', () => {
+    for (const map of Object.values(OW_MAPS)) {
+      for (const start of map.starts) {
+        let found = false;
+        for (let x = 40; x < map.width && !found; x += 20)
+          for (let y = 40; y < map.height && !found; y += 20) {
+            const p = { x, y };
+            if (Math.hypot(x - start.x, y - start.y) > 900) continue;
+            if (exactClearance(map, p, 'ground') < granary.radius) continue;
+            if (siteNeeds(map, granary, p) === null) found = true;
+          }
+        expect(found, `${map.id} start ${start.x},${start.y}`).toBe(true);
+      }
+    }
   });
 });
