@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **E2E tests play without art.** Automated browsers skip loading the pictures (`?art=1` turns them on, `?art=0` turns them off anywhere). With them, the two-device online test's join dialog sat behind a few megabytes of downloads and timed out in CI.
 - **Painted terrain and projectiles.**
   - **Terrain:** grass, water, forest and cliffs are painted textures. Shores, forest fringes and rubble follow the polygon edges, but edges where two pieces of river meet get none. Burn zones show as charred, ember-lit ground. \`scripts/terrain-art.py\` builds the textures from the generated set, colour-matching each fill to its edges.
   - **Projectiles:** each shooter has its own: arrows, a harpoon on a line, a wind swirl, a fireball with a trail, a water orb, song notes, a thorn volley, a lightning bolt, and the Leviathan's arcing waterspout. Shots leave from and land on a painted figure's chest, and end in a short impact burst. Close-range magic units (Griffon Rider, Imp, Tide Queen, Stormcrow) lunge and burst on the target.
