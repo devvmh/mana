@@ -6,6 +6,14 @@ const STEP = 0.2;
 const SPAWN = 0.4;
 const STRIKE = 0.45;
 const DEATH = 0.45;
+/**
+ * The demon phases play slower than player moves, so you can follow what each demon did: slower
+ * steps, a beat after each demon, longer blows, and a pause (with a title) before each phase.
+ */
+const DEMON_STEP = 0.42;
+const DEMON_BEAT = 0.45;
+const DEMON_SLOW = 1.6;
+const PHASE_PAUSE = 0.9;
 /** How long a "look here" marker pulses before the computer acts. */
 export const CUE = 0.55;
 
@@ -51,10 +59,11 @@ export class HellAnimator {
       before.demons.find((d) => d.id === id)?.hex ??
       before.larvae[id]?.hex ??
       after.units[id]?.hex;
-    const walk = (id: string, path: Hex[]) => {
+    let demons = false;
+    const walk = (id: string, path: Hex[], step = STEP) => {
       const from = hexOf(id);
       if (!from || path.length === 0) return;
-      const dur = STEP * path.length;
+      const dur = step * path.length;
       const list = this.tracks.get(id) ?? [];
       list.push({ pts: [from, ...path].map(this.px), t0: t, dur });
       this.tracks.set(id, list);
@@ -62,16 +71,19 @@ export class HellAnimator {
       t += dur;
     };
     const deaths = new Map<string, number>();
+    const strike = () => (demons ? STRIKE * DEMON_SLOW : STRIKE);
     for (const e of events) {
       switch (e.t) {
         case 'moved':
           walk(e.unitId, e.path);
           break;
         case 'demonMoved':
-          walk(e.demonId, e.path);
+          walk(e.demonId, e.path, DEMON_STEP);
+          t += DEMON_BEAT;
           break;
         case 'larvaMoved':
-          walk(e.larvaId, e.path);
+          walk(e.larvaId, e.path, demons ? DEMON_STEP : STEP);
+          if (demons) t += DEMON_BEAT / 2;
           break;
         case 'spawned':
         case 'larvaHatched':
@@ -92,11 +104,11 @@ export class HellAnimator {
               from: this.px(a),
               at: this.px(b),
               t0: t,
-              dur: STRIKE,
+              dur: strike(),
               color: RED,
             });
-          if (e.killed) deaths.set(e.targetId, t + STRIKE * 0.6);
-          t += STRIKE;
+          if (e.killed) deaths.set(e.targetId, t + strike() * 0.6);
+          t += strike();
           break;
         }
         case 'devoured':
@@ -110,20 +122,20 @@ export class HellAnimator {
             from: this.px(from ?? e.hex),
             at: this.px(e.hex),
             t0: t,
-            dur: STRIKE,
+            dur: strike(),
             color,
           });
-          if (e.t !== 'larvaAttacked' || e.killed) deaths.set(e.unitId, t + STRIKE * 0.6);
-          t += STRIKE;
+          if (e.t !== 'larvaAttacked' || e.killed) deaths.set(e.unitId, t + strike() * 0.6);
+          t += strike();
           break;
         }
         case 'cleansed':
-          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: STRIKE, color: SPAWN_C });
-          t += STRIKE;
+          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: strike(), color: SPAWN_C });
+          t += strike();
           break;
         case 'offering':
-          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: STRIKE + 0.2, color: RED });
-          t += STRIKE;
+          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: strike() + 0.2, color: RED });
+          t += strike();
           break;
         case 'harvested':
           this.fx.push({ kind: 'text', at: this.px(e.hex), t0: t, dur: 0.9, text: `+${e.amount}` });
@@ -132,16 +144,24 @@ export class HellAnimator {
         case 'gateBattered':
         case 'gateOverrun': {
           const g = after.gates.find((x) => x.id === e.gateId);
-          if (g) this.fx.push({ kind: 'ring', at: this.px(g.hex), t0: t, dur: STRIKE, color: RED });
-          t += STRIKE;
+          if (g) this.fx.push({ kind: 'ring', at: this.px(g.hex), t0: t, dur: strike(), color: RED });
+          t += strike();
           break;
         }
         case 'demonPhase':
-          if (e.index > 1) t += 0.25;
+          demons = true;
+          this.fx.push({
+            kind: 'text',
+            at: this.px({ q: 0, r: 0 }),
+            t0: t,
+            dur: PHASE_PAUSE + 0.3,
+            text: `Demon phase ${e.index}`,
+          });
+          t += PHASE_PAUSE;
           break;
         case 'demonPulled':
-          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: STRIKE, color: RED });
-          t += STRIKE;
+          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: strike(), color: RED });
+          t += strike();
           break;
         default:
           break;
