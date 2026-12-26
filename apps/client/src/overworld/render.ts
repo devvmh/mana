@@ -15,7 +15,7 @@ import {
   unitDef,
 } from '@mana/engine';
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
-import { artTexture } from '../art.ts';
+import { artTexture, isPainted } from '../art.ts';
 import type { OwAnimator } from './anim.ts';
 
 export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
@@ -236,7 +236,7 @@ export class OwRenderer {
     y: number,
     size: number,
     alpha = 1,
-    opts: { flip?: boolean; flash?: number; bob?: number; seed?: string } = {},
+    opts: { flip?: boolean; flash?: number; bob?: number; seed?: string; anchorY?: number } = {},
   ) {
     let sp = this.sprites.children[this.spriteCount] as Sprite | undefined;
     if (!sp) {
@@ -249,6 +249,7 @@ export class OwRenderer {
     this.bob[this.spriteCount] = { y, phase: phase / 100, amp: opts.bob ?? 0 };
     this.spriteCount++;
     sp.texture = tex;
+    sp.anchor.set(0.5, opts.anchorY ?? 0.5);
     sp.visible = true;
     sp.alpha = alpha;
     sp.position.set(x, y);
@@ -552,11 +553,33 @@ export class OwRenderer {
           alpha: 0.9,
         });
       }
-    } else
+    } else if (tex && isPainted(u.defId))
+      // A painted figure stands on an oval base, like a miniature.
+      g.ellipse(x, y + d.radius * 0.45, d.radius * 1.05, d.radius * 0.55)
+        .fill({ color: body, alpha: spent ? 0.5 : 0.9 })
+        .stroke(edge);
+    else
       g.circle(x, y, d.radius)
         .fill({ color: body, alpha: spent ? 0.5 : 1 })
         .stroke(edge);
-    if (tex) {
+    if (tex && isPainted(u.defId)) {
+      // A painted figure stands on its token: feet (the 7/8 line of the frame) just below centre.
+      const frame = d.radius * (d.air ? 4.2 : 4.4);
+      this.sprite(
+        tex,
+        x + (pose?.dx ?? 0),
+        y + d.radius * 0.55 + (pose?.dy ?? 0),
+        frame * (pose?.scale ?? 1),
+        camo ? 0.5 : spent ? 0.6 : 1,
+        {
+          flip: pose?.facing === -1,
+          flash: pose?.flash ?? 0,
+          bob: d.air ? d.radius * 0.12 : d.radius * 0.03,
+          seed: u.id,
+          anchorY: d.air ? 0.5 : 7 / 8,
+        },
+      );
+    } else if (tex) {
       const size = d.domain === 'naval' ? d.radius * 2.3 : d.radius * (d.sovereign ? 1.95 : 1.9);
       this.sprite(
         tex,
@@ -578,8 +601,10 @@ export class OwRenderer {
       this.texts.addChild(t);
     }
     const w = d.radius * 2;
-    g.rect(x - w / 2, y - d.radius - 8, w, 4).fill({ color: 0x000000, alpha: 0.6 });
-    g.rect(x - w / 2, y - d.radius - 8, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
+    // Above the token, or above a painted figure's head.
+    const barY = tex && isPainted(u.defId) && !d.air ? y - d.radius * 3.2 : y - d.radius - 8;
+    g.rect(x - w / 2, barY, w, 4).fill({ color: 0x000000, alpha: 0.6 });
+    g.rect(x - w / 2, barY, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
       color: u.hp / d.hp > 0.5 ? C.good : u.hp / d.hp > 0.25 ? 0xffd76a : C.bad,
     });
     // Amphibious units carry a small wave mark.

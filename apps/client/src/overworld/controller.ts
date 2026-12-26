@@ -41,6 +41,7 @@ import { $, toast } from '../ui.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
 import { OwRenderer, PLAYER_NAMES } from './render.ts';
 import { OwAnimator } from './anim.ts';
+import { isPainted } from '../art.ts';
 
 /** In a match the Overworld is one half of the turn: the match owns state and the end-of-phase step. */
 export type OwHost = {
@@ -279,7 +280,18 @@ export class OwController {
   }
 
   unitAt(p: Vec): OwUnit | undefined {
-    const hits = Object.values(this.state.units).filter((u) => dist(u.pos, p) <= unitDef(u).radius + 4);
+    const hits = Object.values(this.state.units).filter((u) => {
+      const r = unitDef(u).radius;
+      if (dist(u.pos, p) <= r + 4) return true;
+      // A painted figure stands up out of its base: its body is clickable too.
+      return (
+        isPainted(u.defId) &&
+        !unitDef(u).air &&
+        Math.abs(p.x - u.pos.x) <= r &&
+        p.y < u.pos.y &&
+        p.y >= u.pos.y - r * 3.1
+      );
+    });
     // Prefer fliers (drawn on top), then the closest.
     return hits.sort(
       (a, b) => Number(unitDef(b).air) - Number(unitDef(a).air) || dist(a.pos, p) - dist(b.pos, p),
