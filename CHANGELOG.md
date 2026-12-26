@@ -2,6 +2,13 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Animations** (Overworld), driven by game events so the engine is unchanged:
+  - **Moving:** units walk their path with a small step hop and face the way they move.
+  - **Strikes:** melee lunges at its target; ranged, anti-air, magic and siege fire a projectile (arrow, bolt, orb, or a lobbed shot).
+  - **Hits and deaths:** a hit unit flashes red and shakes, retaliation plays back the other way, and fallen units fade out where they fell.
+  - **Spawning and idle:** trained, called-up and converted units pop in; idle units bob gently, fliers more.
+  - A unit's strike waits for its own walk, so move-and-strike reads in order. AI and online turns animate the same way. Off with the OS reduced-motion setting.
+- **`docs/sprites.md`:** the sprite specification for painted art. It covers the style guide, technical spec (frame size, baseline, sheets), animation list, image-model pipeline and prompts, and every unit, building, Hell piece, terrain, effect and UI asset needed. Its tables are generated from the faction data by `npm run sprites-doc`, and a painted Wolfkin pair sets the quality bar.
 - **Art, first pass:** every unit and building of the four factions has a picture: bold, flat-shaded SVG with a palette per faction. On the map, units stand on dark tokens ringed in the owner's colour (the Sovereign keeps its star) and buildings on dark tiles. The pictures also appear in the details card and the encyclopedia. Each faction's art lives in `factions/<id>/art/<defId>.svg`, next to its data. Hell pieces and terrain are next.
 - **Encyclopedia** (menu → Encyclopedia, or `?mode=codex`): every faction's units and buildings with stats, abilities, matchups (from the damage table), where each is trained, faction Hell traits, the full damage table, and the Hell pieces. It's generated from the faction data, so it can't drift.
 - **Unit details in game:**

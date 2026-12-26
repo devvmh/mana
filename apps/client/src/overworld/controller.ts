@@ -40,6 +40,7 @@ import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
 import { OwRenderer, PLAYER_NAMES } from './render.ts';
+import { OwAnimator } from './anim.ts';
 
 /** In a match the Overworld is one half of the turn: the match owns state and the end-of-phase step. */
 export type OwHost = {
@@ -71,6 +72,7 @@ export class OwController {
   /** Whatever unit or building is under the pointer, for the hover card. */
   private hoverInfoId: string | null = null;
   private pointer = { x: 0, y: 0 };
+  private readonly anim = new OwAnimator();
   private readonly routes = new Map<string, PathResult | null>();
   private approachCache: { key: string; at: Vec | null } | null = null;
   private pendingTouch: Vec | null = null;
@@ -84,6 +86,15 @@ export class OwController {
     this.host = host;
     this.state = host ? host.state : newSkirmish({ seed });
     this.bindHud();
+    this.renderer.anim = this.anim;
+    this.anim.initFacing(this.state);
+    const frame = () => {
+      requestAnimationFrame(frame);
+      if (document.body.dataset.mode !== 'skirmish') return;
+      if (this.anim.busy()) this.redraw();
+      this.renderer.idle(performance.now() / 1000);
+    };
+    requestAnimationFrame(frame);
     window.addEventListener('pointermove', (e) => {
       this.pointer = { x: e.clientX, y: e.clientY };
       this.placeInspect();
@@ -128,6 +139,8 @@ export class OwController {
   newGame(seed: string) {
     this.state = newSkirmish({ seed });
     this.clearSelection();
+    this.anim.clear();
+    this.anim.initFacing(this.state);
     this.lastEvents = [];
     this.log = [];
     $('ow-gameover').hidden = true;
@@ -139,6 +152,8 @@ export class OwController {
   sync(state: OwState, events: OwEvent[] = []) {
     const before = this.state;
     this.state = state;
+    this.anim.feed(events, before, state);
+    this.anim.initFacing(state);
     if (events.length) {
       this.lastEvents = events;
       this.logEvents(events, before);
@@ -164,6 +179,8 @@ export class OwController {
       return r;
     }
     this.state = r.state;
+    this.anim.feed(r.events, before, r.state);
+    this.anim.initFacing(r.state);
     this.lastEvents = r.events;
     this.movedFrom = Object.fromEntries([
       ...Object.values(before.units).map((u) => [u.id, u.pos] as const),
@@ -483,6 +500,13 @@ export class OwController {
   }
 
   update() {
+    this.redraw();
+    this.renderHud(this.selectedId ? this.state.units[this.selectedId] : undefined);
+    this.renderInspect();
+  }
+
+  /** Redraw the map only (every frame while something animates). */
+  private redraw() {
     const s = this.state;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
     const f = sel && !this.placing ? this.fieldFor(sel) : null;
@@ -506,8 +530,6 @@ export class OwController {
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,
     });
-    this.renderHud(sel);
-    this.renderInspect();
   }
 
   private renderInspect() {
