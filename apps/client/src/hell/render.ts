@@ -349,10 +349,9 @@ export class HellRenderer {
           b.y - 12 * Math.sin(ang + 0.5),
         ]).fill({ color: COLORS.red });
       }
-      if (intent.tie || intent.drifting || intent.lured) {
+      if (intent.tie || intent.drifting) {
         const p = px(demon.hex);
-        // "$": drawn from afar by a deep-well harvest.
-        const t = label(intent.lured ? '$' : intent.tie ? '?' : '~', 18, COLORS.gold);
+        const t = label(intent.tie ? '?' : '~', 18, COLORS.gold);
         t.position.set(p.x + HEX * 0.8, p.y - HEX * 0.8);
         this.texts.addChild(t);
       }

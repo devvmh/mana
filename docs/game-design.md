@@ -168,7 +168,7 @@ Koster's four needs, applied:
 
 - 2 **Resident** demons in a 1v1 (one per Lair) plus the occasional **Wanderer**.
 - **Residents are territorial:** they only chase hexes within 5 of their Lair (`huntRange`). That's what makes the deep wells dangerous and the edges safe-ish, and it stops residents from camping a gate. Wanderers are what threaten gates. (Added in M1: without it, simulated residents followed units to the gate and ate every spawn.)
-- **Greed:** a Delver harvesting a deep well (yield ≥ 4, `greed.yield`) draws the nearest resident within 12 hexes (`greed.range`) straight to it, past its territory and leash, unless Heat or Sin that demon already senses holds it. One demon answers each greedy harvest. Shown as a gold **$** on the demon's plan. (Added after playtesting: big harvests were too safe.)
+- **Scent:** a Delver harvesting a clean well is more attractive by the well's yield − 1 (deep well: +3, so attraction 4). Strong scents carry: for every point of attraction above 2, a demon notices it 3 hexes farther away and strays 3 hexes farther from its Lair to chase it (`scent` tuning). A deep-well harvest is noticed from 10 hexes, so expect a visitor, unless something more enticing, like fresh Heat, is closer to the demon. Heat and Bloodied units carry the same way. (Added after playtesting: big harvests were too safe.)
 - **Solo play (the M1 sandbox)** runs 2 demon phases after each turn, the second standing in for the opponent's turn.
 - **Demon phase, per demon** (this runs after _every_ player turn):
   1. **Sense:** look at all hexes within sense radius 4.

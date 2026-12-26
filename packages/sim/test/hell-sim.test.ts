@@ -19,7 +19,11 @@ describe('hell simulator', () => {
   });
 
   it('applies tuning overrides', () => {
-    const rich = playHellGame({ seed: 't', bot: greedyBot(), tuning: { wells: { shallow: 10 } } });
+    const rich = playHellGame({
+      seed: 't',
+      bot: greedyBot(),
+      tuning: { wells: { shallow: 10 }, scent: { harvestBelow: 99 } },
+    });
     const poor = playHellGame({ seed: 't', bot: greedyBot() });
     expect(rich.harvested).toBeGreaterThan(poor.harvested);
   });

@@ -42,7 +42,10 @@ export const isGateOpen = (g: Gate): boolean => g.reopenTurn === null;
 /** How strongly a unit draws demons: itself, plus Bloodied, plus the Heat it stands in. */
 export function unitAttraction(s: HellState, u: HellUnit): number {
   const bloodied = isBloodied(s, u);
-  const base = 1 + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
+  // A Delver harvesting a clean well smells of it: the richer the well, the stronger.
+  const well = u.kind === 'delver' && !huskAt(s, u.hex) ? wellAt(s, u.hex) : undefined;
+  const harvest = well ? Math.max(0, well.yield - s.tuning.scent.harvestBelow) : 0;
+  const base = 1 + harvest + (bloodied ? s.tuning.heat.bloodiedBonus : 0) + heatAt(s, u.hex);
   // Hellsworn (Cinder): demons barely notice them, until they're Bloodied. Then their burning
   // blood draws demons twice as hard as anyone else's.
   if (!s.players[u.owner]?.traits?.hellsworn) return base;
