@@ -14,6 +14,10 @@ import {
   type MatchState,
   type OwUnit,
 } from '@mana/engine';
+import tutorImg from './assets/tutor-demon.webp';
+
+/** The guide: a demon who knows Hell well (the tutorials and the demon tutor). */
+export const TUTOR_IMG = tutorImg;
 
 export type TutorialStep<S> = {
   title: string;
@@ -162,6 +166,8 @@ export function runTutorial<S>(t: Tutorial<S>, state: () => S): void {
     const step = t.steps[i]!;
     const last = i === t.steps.length - 1;
     panel.innerHTML = `
+      <img class="tutorial-guide" src="${TUTOR_IMG}" alt="Your guide, a horned demon with a lantern of mana crystals" />
+      <div class="tutorial-body">
       <div class="tutorial-head"><span class="tag">${t.name}</span> <span class="muted">${i + 1} / ${t.steps.length}</span>
       <button type="button" class="small-link tutorial-close" aria-label="Close the tutorial">×</button></div>
       <h3>${step.title}</h3>
@@ -175,6 +181,7 @@ export function runTutorial<S>(t: Tutorial<S>, state: () => S): void {
               ? '<a class="small-link" href="./">Back to the menu</a>'
               : '<button type="button" class="primary small tutorial-next">Next</button>'
         }
+      </div>
       </div>`;
     panel.querySelector('.tutorial-next')?.addEventListener('click', () => go(i + 1));
     panel.querySelector('.tutorial-skip')?.addEventListener('click', () => go(i + 1));
