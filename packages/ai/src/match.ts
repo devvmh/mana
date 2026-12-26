@@ -73,6 +73,22 @@ export type MatchBotOptions = {
   diversity?: number;
   /** Save up for the best unit on offer instead of spending on cheap ones every turn. */
   saveUp?: boolean;
+  /** A faction's taste: multiplies how much the bot wants each unit (def id → factor). */
+  prefer?: Record<string, number> | undefined;
+  /** Building roles in the order to raise them (default barracks, rift stone, granary, anchor, aerie, harbor). */
+  order?: readonly string[] | undefined;
+  /**
+   * Where the army waits while it gathers: in front of the Sovereign ('muster', the default), dug in
+   * round her and standing still so it fortifies ('hold'), on the water nearest the middle
+   * ('water'), or in the woods nearest the middle ('forest').
+   */
+  stance?: 'muster' | 'hold' | 'water' | 'forest' | undefined;
+  /** How far from its Sovereign the gathering army will strike on the move (default 450). */
+  reach?: number | undefined;
+  /** How much stronger (by unit cost) the army must be to march before it has `attackAt` (default 1.5). */
+  aheadBy?: number | undefined;
+  /** From this round on, march with whatever army there is (default 25). */
+  lateRound?: number | undefined;
 };
 
 // The one Rift Stone sits in the contested middle: raise an army before walking a builder there.
@@ -100,6 +116,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const wantAnchor = opts.anchor ?? true;
   const diversity = opts.diversity ?? DIVERSITY;
   const saveUp = opts.saveUp ?? true;
+  const prefer = opts.prefer ?? {};
+  const order = opts.order ?? OW_ORDER;
+  const stance = opts.stance ?? 'muster';
+  const reach = opts.reach ?? 450;
+  const aheadBy = opts.aheadBy ?? 1.5;
+  const lateRound = opts.lateRound ?? LATE_ROUND;
   const hell: HellBot = greedyBot();
   let doneKey = '';
   let done = new Set<string>();
@@ -126,7 +148,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   function nextRole(s: OwState, me: string): string | null {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
-    for (const id of OW_ORDER) {
+    for (const id of order) {
       if (!forRole(s, me, id)) continue; // this faction has no such building
       if (id === 'granary' && count('granary') >= wantGranaries) continue;
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
@@ -385,7 +407,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       // Prefer strong units (cost) that can actually hurt what the enemy fields, and a mixed army:
       // each one of a kind we already have makes the next a little less tempting.
       const have = units.filter((u) => u.defId === id).length;
-      return (d.cost * (0.25 + vsArmy)) / (1 + diversity * have);
+      return ((prefer[id] ?? 1) * d.cost * (0.25 + vsArmy)) / (1 + diversity * have);
     };
     const builders = units.filter((u) => unitDef(u).builder).length;
     // Save for the next building when an idle builder is waiting on it.
@@ -552,7 +574,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
           .filter((x): x is { o: OwUnit; p: NonNullable<ReturnType<typeof previewAttack>> } => !!x)
           .filter(
             ({ o }) =>
-              army.length >= attackAt || (mySov && dist(o.pos, mySov.pos) < 450) || o.hp < unitDef(o).hp,
+              army.length >= attackAt || (mySov && dist(o.pos, mySov.pos) < reach) || o.hp < unitDef(o).hp,
           )
           .sort((a, b) => score(b.o, b.p) - score(a.o, a.p));
         const best = options[0];
@@ -565,8 +587,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // finishes the game instead of waiting forever to reach `attackAt`.
     const value = (us: OwUnit[]) => us.reduce((t, o) => t + unitDef(o).cost * (o.hp / unitDef(o).hp), 0);
     const enemyArmy = enemies.filter((o) => !unitDef(o).sovereign && !unitDef(o).builder);
-    const ahead = army.length >= 3 && value(army) >= 1.5 * value(enemyArmy) + 6;
-    const late = s.turn >= LATE_ROUND && army.length >= 2;
+    const ahead = army.length >= 3 && value(army) >= aheadBy * value(enemyArmy) + 6;
+    const late = s.turn >= lateRound && army.length >= 2;
     // Camouflaged in a forest: lie in ambush until the army marches or the enemy comes to us.
     if (camouflaged(s, u) && threats.length === 0 && army.length < attackAt && !ahead) return null;
     let goal: Vec | undefined;
@@ -588,10 +610,20 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       );
       goal = unclaimed.filter((r) => !taken.has(r)).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
     }
+    if (!goal && mySov && (stance === 'water' || stance === 'forest')) {
+      // Hold the water (or the woods) on our side nearest the middle, spread over a few spots.
+      const spots = haunts(s, me, stance === 'water' ? 'water' : 'forest', mySov.pos, enemySov?.pos);
+      const i = army.findIndex((o) => o.id === u.id);
+      const spot = spots.length ? spots[Math.max(0, i) % Math.min(spots.length, 4)]! : undefined;
+      if (spot && dist(spot, u.pos) < 60) return null;
+      goal = spot;
+    }
     if (!goal && mySov) {
-      // Muster in front of the Sovereign.
+      // Muster in front of the Sovereign (dug in close round her, when holding).
       const dir = s.map.width / 2 > mySov.pos.x ? 1 : -1;
-      goal = { x: mySov.pos.x + 200 * dir, y: mySov.pos.y };
+      goal = { x: mySov.pos.x + (stance === 'hold' ? 110 : 200) * dir, y: mySov.pos.y };
+      // Holding: once in place, stand still so the line fortifies.
+      if (stance === 'hold' && dist(goal, u.pos) < 140) return null;
     }
     if (!goal) return null;
     const keep = d.range > 100 ? d.range * 0.8 : 0;
@@ -599,6 +631,40 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const ride = ferryFor(s, me, u, goal);
     if (ride) return ride;
     return stepToward(s, u, goal, keep);
+  }
+
+  /**
+   * Spots of water (or forest) on our half of the map, nearest the middle first, a fair way apart:
+   * where a Tidecourt (Thornwild) army waits while it gathers.
+   */
+  const hauntCache = new Map<string, Vec[]>();
+  function haunts(
+    s: OwState,
+    me: string,
+    kind: 'water' | 'forest',
+    mine: Vec,
+    theirs: Vec | undefined,
+  ): Vec[] {
+    const key = `${s.map.id}:${me}:${kind}:${Math.round(mine.x / 200)},${Math.round(mine.y / 200)}`;
+    const hit = hauntCache.get(key);
+    if (hit) return hit;
+    const mid = { x: s.map.width / 2, y: s.map.height / 2 };
+    const ours = (p: Vec) => !theirs || dist(p, mine) < dist(p, theirs) - 150;
+    const found: Vec[] = [];
+    for (let y = 20; y < s.map.height; y += 40)
+      for (let x = 20; x < s.map.width; x += 40) {
+        const p = { x, y };
+        const ok =
+          kind === 'water'
+            ? exactClearance(s.map, p, 'naval') >= 30
+            : inForest(s.map, p) && exactClearance(s.map, p, 'ground') >= 20;
+        if (ok && ours(p)) found.push(p);
+      }
+    found.sort((a, b) => dist(a, mid) - dist(b, mid) || a.x - b.x || a.y - b.y);
+    const picked: Vec[] = [];
+    for (const p of found) if (picked.every((q) => dist(p, q) >= 90)) picked.push(p);
+    hauntCache.set(key, picked);
+    return picked;
   }
 
   /** Board (or walk up to) a friendly empty carrier to cross water toward `goal`, if that's quicker. */
@@ -711,6 +777,42 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   };
 }
 
+/**
+ * Faction bots. A flavour bot plays its faction's style (and should still play well); an optimal
+ * bot is whatever settings won most often in the sims (see docs/roadmap.md, M8).
+ */
+export const FACTION_BOT_OPTIONS: Record<string, MatchBotOptions> = {
+  /** Skyhold: dig in round the Sovereign (a still line fortifies), then march with eight. */
+  'sky-flavour': { stance: 'hold', attackAt: 8, prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3 } },
+  'sky-optimal': {
+    stance: 'hold',
+    attackAt: 10,
+    granaries: 2,
+    aheadBy: 2,
+    prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3 },
+  },
+  /** Cinder Throne: a Thrall horde, at the enemy early and pressing whenever it's ahead. */
+  'cin-flavour': {
+    attackAt: 5,
+    aheadBy: 1.2,
+    lateRound: 15,
+    reach: 700,
+    prefer: { 'cin-thrall': 2, 'cin-brute': 1.2 },
+  },
+  'cin-optimal': { aheadBy: 1.2, lateRound: 15, reach: 700 },
+  /** Tidecourt: a Harbor early, Leviathans on the water, and strikes outward from it. */
+  'tide-flavour': {
+    attackAt: 8,
+    order: ['barracks', 'harbor', 'riftStone', 'granary', 'riftAnchor', 'aerie'],
+    reach: 800,
+    prefer: { 'tide-leviathan': 1.5, 'tide-siren': 1.2 },
+  },
+  'tide-optimal': { attackAt: 8, saveUp: false },
+  /** Thornwild: the woods held, hidden, and strikes outward from them. */
+  'thorn-flavour': { stance: 'forest', saveUp: false, reach: 800, prefer: { 'thorn-treewalker': 1.3 } },
+  'thorn-optimal': { saveUp: false, attackAt: 8 },
+};
+
 export const MATCH_BOTS: Record<string, () => MatchBot> = {
   greedy: () => greedyMatchBot(),
   /** Difficulty levels for play against the computer. */
@@ -718,6 +820,10 @@ export const MATCH_BOTS: Record<string, () => MatchBot> = {
   easy: () => ({ ...greedyMatchBot({ tactics: false, attackAt: 8 }), name: 'easy' }),
   rush: () => ({ ...greedyMatchBot({ attackAt: 3, granaries: 0, anchor: false }), name: 'rush' }),
   turtle: () => ({ ...greedyMatchBot({ attackAt: 10, granaries: 2 }), name: 'turtle' }),
+  /** Faction bots: flavour (the faction's style) and optimal (what won most in the sims). */
+  ...Object.fromEntries(
+    Object.entries(FACTION_BOT_OPTIONS).map(([name, o]) => [name, () => ({ ...greedyMatchBot(o), name })]),
+  ),
   /** Does nothing but pass (the tutorial's sparring partner). */
   passive: () => ({
     name: 'passive',

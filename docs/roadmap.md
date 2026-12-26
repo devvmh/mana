@@ -92,6 +92,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
   - Thornwild: flavour dominates the forests, with opportunistic strikes outward.
   - Each optimal bot maximises its chance of winning.
   - Flavour bots must not be stupid: playing them should feel idiomatic, not easy. If they reach parity with the optimal bots, collapse to just the four flavour bots.
+  - **As built:** eight bots (`sky-flavour`, `sky-optimal`, `cin-…`, `tide-…`, `thorn-…`), all settings of the one greedy bot: unit preferences, build order, where the army waits (`hold`: dug in round the Sovereign so it fortifies; `water`; `forest`), strike reach, how far ahead before marching early, and the round it stops waiting. Optimal settings came from a sweep (2,176 + 1,024 games against the normal bot). In an 8-bot round robin (336 games), every optimal bot beat its own flavour bot overall: Skyhold 43% to 30%, Cinder 39% to 33%, Tidecourt 33% to 26%, Thornwild 58% to 49%. So the flavour bots aren't at parity yet, and all eight stay. Camping the water outright (Tidecourt) and an all-in Thrall rush (Cinder) both lost badly in the sweep, so those flavours are toned down.
 - From M3's sim: fix the seat-1 advantage (seat-2 bonus or the `simultaneous` turn structure, built here and compared in the sim), weaken snowballing, and shorten matches.
 - **Demo:** a solo match against the AI with any faction, plus the published balance report.
 
