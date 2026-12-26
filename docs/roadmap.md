@@ -105,7 +105,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 ### M10 — Juice and onboarding
 
 - Sprite art pass, animations, sound, the demon "gaze" visual, Heat and Sin effects.
-- A tutorial scenario for each layer. "Demon tutor" overlay explaining targeting decisions.
+- ~~A tutorial scenario for each layer. "Demon tutor" overlay explaining targeting decisions.~~ Done: Hell and Overworld tutorials; demon gaze lines and the demon tutor.
 - Replay viewer (including sim games).
 - **Demo:** a new player learns the game without being told the rules.
 

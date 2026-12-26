@@ -16,6 +16,13 @@ import { Camera, type CameraState } from './camera.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
+import {
+  HELL_TUTORIAL,
+  HELL_TUTORIAL_SEED,
+  newOverworldTutorial,
+  overworldTutorial,
+  runTutorial,
+} from './tutorial.ts';
 import { renderCodex } from './codex.ts';
 import { loadArt, loadedArt } from './art.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
@@ -158,7 +165,9 @@ async function start(hook: ManaTestHook): Promise<void> {
   if (mode === 'hell') {
     const renderer = new HellRenderer();
     world.addChild(renderer.root);
-    const game = new HellController(seed ?? randomSeed(), renderer);
+    const lesson = url.searchParams.get('tutorial') === 'hell';
+    const game = new HellController(lesson ? HELL_TUTORIAL_SEED : (seed ?? randomSeed()), renderer);
+    if (lesson) runTutorial(HELL_TUTORIAL, () => game.state);
     const { width, height } = renderer.extent(game.state);
     camera.fit(width, height, app.screen.width, app.screen.height, 60);
     const toHex = (p: { x: number; y: number }): Hex | null => {
@@ -294,16 +303,21 @@ async function start(hook: ManaTestHook): Promise<void> {
         history.replaceState(null, '', url);
       }
       await art();
-      match = new MatchController(seed ?? randomSeed(), parts, {
-        ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
-        ...(OW_MAPS[url.searchParams.get('map') ?? '']
-          ? { map: OW_MAPS[url.searchParams.get('map')!]! }
-          : {}),
-        ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
-        ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
-        aiLevel: url.searchParams.get('level') === 'easy' ? 'easy' : 'normal',
-        saveKey: matchKey(url),
-      });
+      if (url.searchParams.get('tutorial') === 'overworld') {
+        const initial = newOverworldTutorial();
+        match = new MatchController('tutorial', parts, { initial, ai: ['p2'], aiLevel: 'passive' });
+        runTutorial(overworldTutorial(initial), () => match.state);
+      } else
+        match = new MatchController(seed ?? randomSeed(), parts, {
+          ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
+          ...(OW_MAPS[url.searchParams.get('map') ?? '']
+            ? { map: OW_MAPS[url.searchParams.get('map')!]! }
+            : {}),
+          ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
+          ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
+          aiLevel: url.searchParams.get('level') === 'easy' ? 'easy' : 'normal',
+          saveKey: matchKey(url),
+        });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {
       const l = owRenderer.root.toLocal(new Point(p.x, p.y));

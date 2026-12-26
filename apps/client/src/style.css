@@ -853,3 +853,63 @@ body.reduce-motion *::after {
   animation-duration: 0.01ms !important;
   transition-duration: 0.01ms !important;
 }
+
+/* Tutorials: one step at a time, top middle, clear of the HUD. */
+.menu-tutorials {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.menu-tutorials .menu-card {
+  margin: 0;
+}
+#tutorial {
+  position: fixed;
+  top: 12px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 24px));
+  z-index: 20;
+  padding: 10px 14px 12px;
+  border: 1px solid #e0a040;
+  box-shadow: 0 6px 24px rgb(0 0 0 / 50%);
+}
+#tutorial h3 {
+  margin: 6px 0 4px;
+  font-size: 1.05rem;
+}
+#tutorial p {
+  margin: 0 0 10px;
+  line-height: 1.4;
+}
+.tutorial-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tutorial-close {
+  margin-left: auto;
+  font-size: 1.2rem;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.tutorial-foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.tutorial-wait {
+  font-size: 0.85rem;
+}
+/* In a match the turn banner owns the top middle. */
+body[data-match='1'] #tutorial {
+  top: 76px;
+}
+@media (max-width: 640px) {
+  .menu-tutorials {
+    grid-template-columns: 1fr;
+  }
+}

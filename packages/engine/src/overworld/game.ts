@@ -82,6 +82,11 @@ function baseState(seed: string, map: OwMap, playerOrder: string[]): OwState {
   };
 }
 
+/** Put a unit on the map (scenarios: tutorials and tests). */
+export function addOwUnit(s: OwState, owner: string, defId: string, pos: Vec): OwUnit {
+  return addUnit(s, owner, defId, pos);
+}
+
 function addUnit(s: OwState, owner: string, defId: string, pos: Vec, fresh = false): OwUnit {
   const d = UNIT_DEFS[defId]!;
   const id = `o${s.nextId++}`;
