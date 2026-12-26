@@ -13,8 +13,7 @@ const faction = (id: string): Faction =>
   );
 
 /** Units still waiting on a painting (docs/sprites.md). Remove an id once its art lands. */
-// Bridges are drawn as plain decks for now; a deck texture is still wanted.
-const AWAITING_ART = new Set<string>(['sky-bridge', 'cin-bridge', 'tide-bridge']);
+const AWAITING_ART = new Set<string>([]);
 
 const SHARED = [
   'hell-delver',

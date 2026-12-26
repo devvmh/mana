@@ -40,6 +40,15 @@ const TERRAIN = Object.entries(
   import.meta.glob<string>('./overworld/terrain/*.webp', { eager: true, query: '?url', import: 'default' }),
 ).map(([path, url]) => [`terrain-${path.replace(/^.*\/(.*)\.webp$/, '$1')}`, url] as const);
 
+/** Faction textures that tile (bridge decks): <prefix>-bridge.webp, running lengthwise top to bottom. */
+const DECKS = Object.entries(
+  import.meta.glob<string>('../../../packages/engine/src/factions/*/art/*.webp', {
+    eager: true,
+    query: '?url',
+    import: 'default',
+  }),
+).map(([path, url]) => [path.replace(/^.*\/(.*)\.webp$/, '$1'), url] as const);
+
 const textures = new Map<string, Texture>();
 let loading: Promise<void> | null = null;
 
@@ -69,7 +78,7 @@ export function loadArt(): Promise<void> {
   )
     .then(() =>
       Promise.all(
-        TERRAIN.map(async ([id, src]) => {
+        [...TERRAIN, ...DECKS].map(async ([id, src]) => {
           try {
             const t = await Assets.load<Texture>(src);
             t.source.style.addressMode = 'repeat';

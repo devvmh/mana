@@ -401,7 +401,9 @@ export class OwRenderer {
       // Bridges: a plank deck from bank to bank, owner-coloured rails.
       if (b.id === ui.selectedBuildingId) this.deck(g, b.span, 0xffffff, 0, 6);
       if (ui.attackable.includes(b.id)) this.deck(g, b.span, C.bad, 0, 6);
-      this.deck(g, b.span, building ? 0x6b5a45 : 0x8a6a45, building ? 0.45 : 1, 0, color);
+      const deckTex = artTexture(b.defId);
+      if (deckTex) this.paintedDeck(g, b.span, deckTex, building ? 0.5 : 1, color);
+      else this.deck(g, b.span, building ? 0x6b5a45 : 0x8a6a45, building ? 0.45 : 1, 0, color);
       const w = 30;
       g.rect(x - w / 2, y - 6, w, 4).fill({ color: 0x000000, alpha: 0.6 });
       g.rect(x - w / 2, y - 6, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
@@ -463,6 +465,36 @@ export class OwRenderer {
     g.rect(x - r, y - r - 9, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
       color: b.hp / d.hp > 0.5 ? C.good : C.bad,
     });
+  }
+
+  /**
+   * A painted bridge deck: the faction's texture laid across the deck's width (rails on both
+   * edges) and repeated along its length, with a thin owner-coloured edge.
+   */
+  private paintedDeck(g: Graphics, span: { a: Vec; b: Vec }, tex: Texture, alpha: number, rail: number) {
+    const dx = span.b.x - span.a.x;
+    const dy = span.b.y - span.a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const t = { x: dx / len, y: dy / len };
+    const n = { x: -t.y, y: t.x };
+    const hw = BRIDGE_HALF_WIDTH;
+    const k = (hw * 2) / tex.width;
+    const corner = { x: span.a.x - n.x * hw, y: span.a.y - n.y * hw };
+    // Texture space -> world: u (texture x) runs across the deck, v (texture y) along it.
+    const m = new Matrix(n.x * k, n.y * k, t.x * k, t.y * k, corner.x, corner.y);
+    const pts = [
+      span.a.x + n.x * hw,
+      span.a.y + n.y * hw,
+      span.b.x + n.x * hw,
+      span.b.y + n.y * hw,
+      span.b.x - n.x * hw,
+      span.b.y - n.y * hw,
+      span.a.x - n.x * hw,
+      span.a.y - n.y * hw,
+    ];
+    g.poly(pts)
+      .fill({ texture: tex, textureSpace: 'global', matrix: m, alpha })
+      .stroke({ width: 2, color: rail, alpha: 0.8 });
   }
 
   /** A bridge deck as a rotated rectangle. `grow` widens it for selection outlines. */
