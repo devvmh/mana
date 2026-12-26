@@ -16,6 +16,7 @@ import {
 } from '@mana/engine';
 import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture } from '../art.ts';
+import type { OwAnimator } from './anim.ts';
 
 export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
 export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red' };
@@ -87,6 +88,10 @@ export class OwRenderer {
   /** Unit and building art, pooled: one sprite per drawn piece, reused every frame. */
   private readonly sprites = new Container({ label: 'sprites' });
   private spriteCount = 0;
+  /** Idle bob per pooled sprite: its resting y, a phase so pieces don't bob in step, and an amplitude. */
+  private bob: { y: number; phase: number; amp: number }[] = [];
+  /** Event-driven animation (walks, strikes, hits, deaths). Optional: without it pieces just jump. */
+  anim: OwAnimator | null = null;
   private drawnMap = '';
 
   constructor() {
@@ -202,6 +207,7 @@ export class OwRenderer {
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
       this.drawUnit(s, u, ui);
     }
+    if (this.anim) this.drawAnimFx();
     for (let i = this.spriteCount; i < this.sprites.children.length; i++)
       this.sprites.children[i]!.visible = false;
     const approach = ui.hoverApproach;
@@ -224,13 +230,23 @@ export class OwRenderer {
   }
 
   /** Place the next pooled sprite (centred, square). */
-  private sprite(tex: Texture, x: number, y: number, size: number, alpha = 1) {
+  private sprite(
+    tex: Texture,
+    x: number,
+    y: number,
+    size: number,
+    alpha = 1,
+    opts: { flip?: boolean; flash?: number; bob?: number; seed?: string } = {},
+  ) {
     let sp = this.sprites.children[this.spriteCount] as Sprite | undefined;
     if (!sp) {
       sp = new Sprite();
       sp.anchor.set(0.5);
       this.sprites.addChild(sp);
     }
+    let phase = 0;
+    for (const c of opts.seed ?? '') phase = (phase * 31 + c.charCodeAt(0)) % 628;
+    this.bob[this.spriteCount] = { y, phase: phase / 100, amp: opts.bob ?? 0 };
     this.spriteCount++;
     sp.texture = tex;
     sp.visible = true;
@@ -238,6 +254,64 @@ export class OwRenderer {
     sp.position.set(x, y);
     sp.width = size;
     sp.height = size;
+    if (opts.flip) sp.scale.x = -Math.abs(sp.scale.x);
+    const f = Math.max(0, Math.min(1, opts.flash ?? 0));
+    const gb = Math.round(255 - 165 * f);
+    sp.tint = (255 << 16) | (gb << 8) | gb;
+  }
+
+  /** Per-frame idle bob: only moves sprites, no redraw. */
+  idle(t: number) {
+    for (let i = 0; i < this.spriteCount; i++) {
+      const b = this.bob[i];
+      const sp = this.sprites.children[i];
+      if (!b || !sp || b.amp === 0) continue;
+      sp.y = b.y + Math.sin(t * 2.2 + b.phase) * b.amp;
+    }
+  }
+
+  /** Fallen units fading out, and projectiles in flight. */
+  private drawAnimFx() {
+    const anim = this.anim!;
+    const t = performance.now() / 1000;
+    for (const g of anim.ghosts) {
+      const a = anim.ghostAlpha(g, t);
+      if (a === null) continue;
+      const d = unitDef(g.unit);
+      const { x, y } = g.unit.pos;
+      const color = PLAYER_COLORS[g.unit.owner] ?? 0xffffff;
+      this.bodies
+        .circle(x, y, d.radius)
+        .fill({ color: 0x231c19, alpha: 0.6 * a })
+        .stroke({ width: 2, color, alpha: a });
+      const tex = artTexture(g.unit.defId);
+      if (tex)
+        this.sprite(tex, x, y + (1 - a) * d.radius * 0.5, d.radius * 1.9 * (0.7 + 0.3 * a), a, {
+          flip: g.facing === -1,
+          flash: a * 0.8,
+        });
+    }
+    for (const sh of anim.shots) {
+      const k = (t - sh.t0) / sh.dur;
+      if (k < 0 || k > 1) continue;
+      const x = sh.from.x + (sh.to.x - sh.from.x) * k;
+      const lift = sh.kind === 'siege' ? Math.sin(Math.PI * k) * 40 : 0;
+      const y = sh.from.y + (sh.to.y - sh.from.y) * k - lift;
+      if (sh.kind === 'ranged' || sh.kind === 'antiair') {
+        const len = Math.hypot(sh.to.x - sh.from.x, sh.to.y - sh.from.y) || 1;
+        const ux = (sh.to.x - sh.from.x) / len;
+        const uy = (sh.to.y - sh.from.y) / len;
+        this.overlay
+          .moveTo(x - ux * 12, y - uy * 12)
+          .lineTo(x, y)
+          .stroke({ width: 2.5, color: sh.color });
+      } else if (sh.kind === 'magic') {
+        this.overlay.circle(x, y, 7).fill({ color: sh.color, alpha: 0.35 });
+        this.overlay.circle(x, y, 3.5).fill({ color: 0xffffff });
+      } else {
+        this.overlay.circle(x, y, 5).fill({ color: sh.color }).stroke({ width: 1.5, color: 0x000000 });
+      }
+    }
   }
 
   /** A dashed polyline (Pixi has no native dashes). */
@@ -418,7 +492,8 @@ export class OwRenderer {
     const color = PLAYER_COLORS[u.owner] ?? 0xffffff;
     const mine = u.owner === s.activePlayer;
     const spent = mine && u.movesLeft <= 0 && u.hasAttacked;
-    const { x, y } = u.pos;
+    const pose = this.anim?.pose(u);
+    const { x, y } = pose?.pos ?? u.pos;
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
     const tex = artTexture(u.defId);
     const camo = camouflaged(s, u);
@@ -483,7 +558,19 @@ export class OwRenderer {
         .stroke(edge);
     if (tex) {
       const size = d.domain === 'naval' ? d.radius * 2.3 : d.radius * (d.sovereign ? 1.95 : 1.9);
-      this.sprite(tex, x, y, size, camo ? 0.5 : spent ? 0.55 : 1);
+      this.sprite(
+        tex,
+        x + (pose?.dx ?? 0),
+        y + (pose?.dy ?? 0),
+        size * (pose?.scale ?? 1),
+        camo ? 0.5 : spent ? 0.55 : 1,
+        {
+          flip: pose?.facing === -1,
+          flash: pose?.flash ?? 0,
+          bob: d.air ? d.radius * 0.12 : d.radius * 0.05,
+          seed: u.id,
+        },
+      );
     } else {
       const t = label(d.glyph, Math.max(10, d.radius - 2), 0x10141a);
       t.style.stroke = { color: color, width: 0 };
