@@ -289,6 +289,11 @@
       "minimum": 0,
       "maximum": 5
     },
+    "pact": {
+      "default": false,
+      "description": "Pact of Embers: with a finished Rift Anchor, drag a Hell demon near one of your gates up to the Anchor and command it for a few turns.",
+      "type": "boolean"
+    },
     "start": {
       "type": "object",
       "properties": {

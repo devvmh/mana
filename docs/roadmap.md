@@ -88,7 +88,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - From M3's sim: fix the seat-1 advantage (seat-2 bonus or the `simultaneous` turn structure, built here and compared in the sim), weaken snowballing, and shorten matches.
 - **Demo:** a solo match against the AI with any faction, plus the published balance report.
 
-### M9 — Demons rise (Overworld demons)
+### M9 — Demons rise (Overworld demons) ✅
 
 - Overworld demon units: huge, hostile to everyone, killable, return to their Lair when killed.
 - Gate overrun now also summons a demon into the Overworld.

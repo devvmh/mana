@@ -39,6 +39,8 @@ export function describeEvent(e: HellEvent, before: HellState, after: HellState)
       return `<b class="red">Gate battered</b>: ${e.seal} seal left.`;
     case 'gateOverrun':
       return `<b class="red">Gate overrun!</b> <b class="gold">+${e.burst}</b> mana from the breach. It reopens in ${after.tuning.gate.reopenTurns} turns.`;
+    case 'demonPulled':
+      return `<b class="red">Pact of Embers:</b> a demon is dragged up out of Hell.`;
     case 'gateReopened':
       return 'Your gate has reformed.';
     case 'riftCrack':

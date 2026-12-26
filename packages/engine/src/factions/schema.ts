@@ -110,6 +110,12 @@ export const FactionSchema = z.object({
     .describe(
       'Flat damage taken off each hit on this faction’s ground units while they stand in a forest (never below 1).',
     ),
+  pact: z
+    .boolean()
+    .default(false)
+    .describe(
+      'Pact of Embers: with a finished Rift Anchor, drag a Hell demon near one of your gates up to the Anchor and command it for a few turns.',
+    ),
   start: z.object({
     mana: z.number().int().min(0).max(500),
     hall: Offset.extend({ defId: Id })
@@ -159,6 +165,8 @@ export type FactionDef = {
   claimsRifts: boolean;
   /** Flat damage off each hit on its ground units in a forest. */
   forestGuard: number;
+  /** Can perform the Pact of Embers (Cinder Throne). */
+  pact: boolean;
   start: {
     mana: number;
     hall?: { defId: string; dx: number; dy: number } | undefined;
@@ -202,6 +210,7 @@ export function loadFaction(data: unknown): FactionDef {
     buildings,
     claimsRifts: f.claimsRifts,
     forestGuard: f.forestGuard,
+    pact: f.pact,
     start: f.start,
     hell: f.hell,
   };
