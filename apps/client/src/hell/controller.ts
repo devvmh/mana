@@ -25,6 +25,7 @@ import {
   wellIncome,
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
+import { playHellEvents } from '../sounds.ts';
 import { HellAnimator } from './anim.ts';
 import { describeEvent } from './describe.ts';
 import { HEX, HellRenderer, type RenderUi } from './render.ts';
@@ -125,6 +126,7 @@ export class HellController {
     const before = this.state;
     this.state = state;
     if (events.length) {
+      playHellEvents(events);
       this.anim.play(events, before, state);
       this.lastEvents = events;
       this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
@@ -149,6 +151,7 @@ export class HellController {
       return r;
     }
     this.state = r.state;
+    playHellEvents(r.events);
     this.anim.play(r.events, before, r.state);
     this.trailFrom = Object.fromEntries(before.demons.map((d) => [d.id, d.hex]));
     this.lastEvents = r.events;

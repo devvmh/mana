@@ -23,6 +23,8 @@ import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
 import { toast } from './ui.ts';
 import { MatchController, type MatchParts } from './match/controller.ts';
+import { initAudio, setMood } from './audio.ts';
+import { initSettingsUi } from './settings-ui.ts';
 import { forgetMatch, matchKey } from './match/save.ts';
 import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
@@ -62,7 +64,7 @@ declare global {
 }
 
 const MODE_TAGS: Record<Mode, string> = {
-  menu: 'M7',
+  menu: 'Menu',
   hell: 'Hell sandbox',
   skirmish: 'Skirmish',
   match: 'Match',
@@ -96,6 +98,9 @@ async function start(hook: ManaTestHook): Promise<void> {
   const tag = document.getElementById('mode-tag');
   if (tag) tag.textContent = MODE_TAGS[mode];
 
+  initSettingsUi();
+  initAudio();
+  setMood(mode === 'hell' ? 'hell' : mode === 'skirmish' ? 'overworld' : mode === 'codex' ? 'off' : 'menu');
   if (mode === 'codex') {
     renderCodex(document.getElementById('codex')!);
     return;

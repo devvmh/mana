@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Sound and music, with settings.** Everything is synthesised live with WebAudio, so there are no sound files.
+  - Effects for moves, melee, arrows, magic, siege, splashes, deaths, building, training, healing, Hell spawns, harvests, gate hits, overruns, demons, the start of each turn and victory. A burst of events is spaced out, and repeats of the same sound are capped.
+  - Generative music: a warm modal loop in the Overworld, a low drone with a heartbeat in Hell, and a gentler one on the menu. It crossfades as you switch worlds.
+  - A **Settings** dialog (button in the corner, in the menu, or the <kbd>,</kbd> key): mute, plus master, music and effects volume. Settings are saved in the browser.
+  - Sound starts on your first tap or key press (browsers require that). Automated test browsers stay silent unless the URL has `?sound=1`.
 - **M9: Demons rise.** Demons now break into the Overworld.
   - **Gate overruns raise a demon** near the gate's owner: by their Rift Anchor for a second gate, or a little way out from their start for a main gate. The overrun still pays its mana burst: letting a gate fall is a real gamble now.
   - **Risen Demon:** big (radius 28), 40 HP, hits for 10 with Splash, slow. Hostile to everyone, drawn with a ring of violet spikes. After each turn of the player who let it out, it smashes the nearest unit or building within 450, or lumbers toward the biggest army. It can be killed, and it can kill a Sovereign.

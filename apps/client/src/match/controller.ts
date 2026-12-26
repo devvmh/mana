@@ -27,6 +27,7 @@ import type { HellRenderer } from '../hell/render.ts';
 import { OwController } from '../overworld/controller.ts';
 import { type OwRenderer, PLAYER_NAMES } from '../overworld/render.ts';
 import { $, toast } from '../ui.ts';
+import { setMood } from '../audio.ts';
 import { forgetMatch, loadMatch, storeMatch } from './save.ts';
 
 type Screen = { width: number; height: number };
@@ -545,6 +546,7 @@ export class MatchController {
     const { world, camera, screen, owRenderer, hellRenderer } = this.parts;
     if (!first) this.cameras[this.view] = camera.state;
     this.view = view;
+    setMood(view === 'overworld' ? 'overworld' : 'hell');
     world.removeChildren();
     world.addChild(view === 'overworld' ? owRenderer.root : hellRenderer.root);
     document.body.dataset.mode = view === 'overworld' ? 'skirmish' : 'hell';
