@@ -127,7 +127,7 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
   const carry = (a: number) => noticeRange(s, a) - sense;
   const sensed = hexesInRange(demon.hex, s.tuning.mapRadius * 2)
     .filter((h) => inMap(s, h))
-    .map((h) => ({ h, a: hexAttraction(s, h), d: hexDistance(h, demon.hex) }))
+    .map((h) => ({ h, a: homeWeighted(s, demon, h, hexAttraction(s, h)), d: hexDistance(h, demon.hex) }))
     .filter((c) => c.a > 0 && c.d <= sense + carry(c.a))
     // Heat or Sin with nothing to eat: once it has sniffed the hex up close, it loses interest.
     .filter((c) => c.d > 1 || !!unitAt(s, c.h) || !!larvaAt(s, c.h));
@@ -149,7 +149,24 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
   const options: Hex[][] = byGate(demon.hex) ? [] : [[]];
   for (const n of hexNeighbors(demon.hex)) if (isDemonWalkable(s, n) && !byGate(n)) options.push([n]);
   if (options.length === 0) options.push([]);
+  // A gentle pull home: far from where it started, an idle demon usually drifts back that way.
+  const start = demon.lair;
+  const { homeFrom, homePull } = s.tuning.demon;
+  if (start && hexDistance(demon.hex, start) > homeFrom && nextFloat(rng) < homePull) {
+    const closer = options.filter((o) => o[0] && hexDistance(o[0], start) < hexDistance(demon.hex, start));
+    if (closer.length > 0) return finish(null, closer[nextInt(rng, closer.length)] ?? [], false, true);
+  }
   return finish(null, options[nextInt(rng, options.length)] ?? [], false, true);
+}
+
+/**
+ * The gentle pull home: a target's pull, less `homeFade` for each hex it lies beyond `homeFrom`
+ * of where the demon started (never below zero). A strong scent still draws it anywhere.
+ */
+export function homeWeighted(s: HellState, demon: Demon, h: Hex, pull: number): number {
+  if (!demon.lair || demon.kind === 'wanderer' || pull <= 0) return pull;
+  const { homeFrom, homeFade } = s.tuning.demon;
+  return Math.max(0, pull - homeFade * Math.max(0, hexDistance(h, demon.lair) - homeFrom));
 }
 
 /** How far a demon notices an attraction of this strength (sense plus the carry of strong scents). */
@@ -163,7 +180,16 @@ export function noticeRange(s: HellState, attraction: number): number {
 export type DemonWhy =
   | { kind: 'wander' }
   | { kind: 'strike'; target: Hex; scent: AttractionParts }
-  | { kind: 'hunt'; target: Hex; scent: AttractionParts; distance: number; reach: number; tie: boolean }
+  | {
+      kind: 'hunt';
+      target: Hex;
+      scent: AttractionParts;
+      /** How much the pull fades because the target is far from where the demon started. */
+      homeFade: number;
+      distance: number;
+      reach: number;
+      tie: boolean;
+    }
   | { kind: 'drift' };
 
 export function explainDemon(
@@ -176,12 +202,14 @@ export function explainDemon(
   if (demon.kind === 'wanderer' && demon.exit) return { kind: 'wander' };
   if (intent.drifting || !intent.target) return { kind: 'drift' };
   const scent = attractionParts(s, intent.target);
+  const felt = homeWeighted(s, demon, intent.target, scent.total);
   return {
     kind: 'hunt',
     target: intent.target,
     scent,
+    homeFade: Math.round((scent.total - felt) * 100) / 100,
     distance: hexDistance(demon.hex, intent.target),
-    reach: noticeRange(s, scent.total),
+    reach: noticeRange(s, felt),
     tie: intent.tie,
   };
 }

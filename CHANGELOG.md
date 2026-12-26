@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Hell demons feel a gentle pull home.** A target's pull fades the farther it lies from where the demon started, and an idle demon drifts back toward its start. A deep-well harvest still draws one from anywhere, and the demon tutor shows how much a pull has faded. In the solo Hell sim, harvest recovers from 16 to about 23 and gate overruns drop from 0.6 to 0.13 a game.
 - **Hell demons, reworked.**
   - **Move or strike:** each phase a demon moves or strikes, never both, and it can't strike in the same turn it walks up. A demon that approaches a unit always gives it a turn to get away, so a Warden or Delver can slip past one.
   - **Stillness:** a unit that stays still and isn't harvesting has no scent of its own.

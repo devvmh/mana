@@ -72,7 +72,7 @@ export function demonTutor(s: HellState, d: Demon): string {
     case 'hunt': {
       const sum = why.scent.parts.map((p) => `${p.label} ${p.value > 0 ? '+' : ''}${p.value}`).join(', ');
       const what = why.scent.what === 'Heat' ? 'the Heat' : why.scent.what;
-      return `${who}: going for ${what} ${why.distance === 1 ? 'next door' : `${why.distance} hexes away`}${why.tie ? ' (tied with another; chance decides)' : ''}. Its pull is <b>${why.scent.total}</b> (${sum}), noticed from up to ${why.reach} hexes. It chases the strongest pull it notices; nearer wins a tie. Moving takes its whole phase: anything it walks up to gets a turn to slip away.`;
+      return `${who}: going for ${what} ${why.distance === 1 ? 'next door' : `${why.distance} hexes away`}${why.tie ? ' (tied with another; chance decides)' : ''}. Its pull is <b>${why.scent.total}</b> (${sum})${why.homeFade > 0 ? `, fading by ${why.homeFade} because it's far from where this demon started` : ''}, noticed from up to ${why.reach} hexes. It chases the strongest pull it notices; nearer wins a tie. Moving takes its whole phase: anything it walks up to gets a turn to slip away.`;
     }
   }
 }

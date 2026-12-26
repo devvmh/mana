@@ -4,10 +4,12 @@ import {
   type HellCommand,
   type HellEvent,
   type HellState,
+  type Demon,
   type HellUnit,
   hex,
   hexDistance,
   hexAttraction,
+  homeWeighted,
   hexKey,
   legalCommands,
   newHellGame,
@@ -390,6 +392,20 @@ describe('demon rules (move or strike, stillness, Sin and Larvae)', () => {
   });
 });
 
+describe('the gentle pull home', () => {
+  it('prey far from where a demon started pulls it more weakly', () => {
+    const s = blank();
+    const u = addUnit(s, 'warden', { q: 0, r: 0 });
+    addDemon(s, { q: 3, r: 0 }, hex(1, 0));
+    addDemon(s, { q: -3, r: 0 }, hex(-6, 0));
+    const [near, far] = s.demons as [Demon, Demon];
+    expect(homeWeighted(s, near, u.hex, 1)).toBe(1);
+    expect(homeWeighted(s, far, u.hex, 1)).toBeLessThan(1);
+    const why = explainDemon(s, far);
+    if (why.kind === 'hunt') expect(why.homeFade).toBeGreaterThan(0);
+  });
+});
+
 const structuredCloneish = <T>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
 
 describe('wanderers', () => {
@@ -431,12 +447,13 @@ describe('scent: rich harvests carry far', () => {
     (s.map.wells[`${q},${r}`] = { hex: hex(q, r), yield: y });
   const planOf = (s: HellState, id: string) => planAllDemons(s).find((p) => p.demonId === id)!;
 
-  it('a Delver on a deep well is noticed from 7 hexes away, past the lair, and gets eaten', () => {
+  it('a Delver on a deep well is noticed from 7 hexes away and gets eaten', () => {
     const s = blank();
     well(s, 0, 0, 4);
     const u = addUnit(s, 'delver', { q: 0, r: 0 });
     expect(unitAttraction(s, u)).toBe(4);
-    const d = addDemon(s, { q: 7, r: 0 });
+    // Deep wells lie by the demons' starts, so the pull home doesn't fade this one.
+    const d = addDemon(s, { q: 7, r: 0 }, hex(1, 0));
     expect(planOf(s, d).target).toEqual(hex(0, 0));
     let caught = false;
     for (let i = 0; i < 10 && !caught; i++) {
@@ -471,7 +488,7 @@ describe('the demon tutor', () => {
     const s = blank();
     s.map.wells['0,0'] = { hex: hex(0, 0), yield: 4 };
     addUnit(s, 'delver', { q: 0, r: 0 });
-    const id = addDemon(s, { q: 5, r: 0 });
+    const id = addDemon(s, { q: 5, r: 0 }, hex(1, 0));
     const d = s.demons.find((x) => x.id === id)!;
     const why = explainDemon(s, d);
     expect(why.kind).toBe('hunt');
