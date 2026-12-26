@@ -4,6 +4,7 @@ import {
   type OwState,
   type OwUnit,
   type PathResult,
+  type TerrainPoly,
   type Vec,
   buildingDef,
   BRIDGE_HALF_WIDTH,
@@ -14,9 +15,10 @@ import {
   threatZones,
   unitDef,
 } from '@mana/engine';
-import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
 import type { OwAnimator } from './anim.ts';
+import { drawShot } from './shots.ts';
 
 export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
 export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red' };
@@ -78,6 +80,11 @@ const label = (text: string, size: number, fill: number) => {
   return t;
 };
 
+/** World units per texel for the terrain fills (a 1024 px texture spans about 330 world units). */
+const TERRAIN_SCALE = 0.32;
+/** World units per texel for the edge bands. */
+const EDGE_SCALE = 0.16;
+
 /** A painted building's frame size, in multiples of its footprint radius. */
 export const PAINTED_BUILDING = 3.2;
 
@@ -85,6 +92,7 @@ export const PAINTED_BUILDING = 3.2;
 export class OwRenderer {
   readonly root = new Container({ label: 'overworld' });
   private readonly terrain = new Graphics({ label: 'terrain' });
+  private readonly terrainMask = new Graphics({ label: 'terrain-mask' });
   private readonly overlay = new Graphics({ label: 'overlay' });
   private readonly bodies = new Graphics({ label: 'bodies' });
   private readonly texts = new Container({ label: 'texts' });
@@ -98,7 +106,7 @@ export class OwRenderer {
   private drawnMap = '';
 
   constructor() {
-    this.root.addChild(this.terrain, this.overlay, this.bodies, this.sprites, this.texts);
+    this.root.addChild(this.terrainMask, this.terrain, this.overlay, this.bodies, this.sprites, this.texts);
   }
 
   render(s: OwState, ui: OwRenderUi): void {
@@ -175,11 +183,23 @@ export class OwRenderer {
     }
 
     this.drawFx(s, ui);
+    const scorch = artTexture('terrain-scorch');
     for (const f of s.burns ?? []) {
-      this.overlay
-        .circle(f.pos.x, f.pos.y, f.r)
-        .fill({ color: 0xff6a1a, alpha: 0.12 + 0.06 * f.turnsLeft })
-        .stroke({ width: 2, color: 0xffa040, alpha: 0.7 });
+      if (scorch) {
+        // The decal's opaque disc is ~0.65 of its frame; size it so that matches the zone.
+        const k = (f.r * 2) / (scorch.width * 0.82);
+        this.overlay.circle(f.pos.x, f.pos.y, f.r * 1.15).fill({
+          texture: scorch,
+          textureSpace: 'global',
+          matrix: new Matrix(k, 0, 0, k, f.pos.x - (scorch.width * k) / 2, f.pos.y - (scorch.height * k) / 2),
+          alpha: Math.min(1, 0.55 + 0.15 * f.turnsLeft),
+        });
+        this.overlay.circle(f.pos.x, f.pos.y, f.r).stroke({ width: 2, color: 0xffa040, alpha: 0.5 });
+      } else
+        this.overlay
+          .circle(f.pos.x, f.pos.y, f.r)
+          .fill({ color: 0xff6a1a, alpha: 0.12 + 0.06 * f.turnsLeft })
+          .stroke({ width: 2, color: 0xffa040, alpha: 0.7 });
     }
     for (const r of s.map.rifts) this.drawRift(r);
     // Thornwild: claimed rift sites (owner ring) and Rites (a brighter, double ring).
@@ -295,27 +315,7 @@ export class OwRenderer {
           flash: a * 0.8,
         });
     }
-    for (const sh of anim.shots) {
-      const k = (t - sh.t0) / sh.dur;
-      if (k < 0 || k > 1) continue;
-      const x = sh.from.x + (sh.to.x - sh.from.x) * k;
-      const lift = sh.kind === 'siege' ? Math.sin(Math.PI * k) * 40 : 0;
-      const y = sh.from.y + (sh.to.y - sh.from.y) * k - lift;
-      if (sh.kind === 'ranged' || sh.kind === 'antiair') {
-        const len = Math.hypot(sh.to.x - sh.from.x, sh.to.y - sh.from.y) || 1;
-        const ux = (sh.to.x - sh.from.x) / len;
-        const uy = (sh.to.y - sh.from.y) / len;
-        this.overlay
-          .moveTo(x - ux * 12, y - uy * 12)
-          .lineTo(x, y)
-          .stroke({ width: 2.5, color: sh.color });
-      } else if (sh.kind === 'magic') {
-        this.overlay.circle(x, y, 7).fill({ color: sh.color, alpha: 0.35 });
-        this.overlay.circle(x, y, 3.5).fill({ color: 0xffffff });
-      } else {
-        this.overlay.circle(x, y, 5).fill({ color: sh.color }).stroke({ width: 1.5, color: 0x000000 });
-      }
-    }
+    for (const sh of anim.shots) drawShot(this.overlay, sh, t);
   }
 
   /** A dashed polyline (Pixi has no native dashes). */
@@ -487,6 +487,10 @@ export class OwRenderer {
   private drawTerrain(s: OwState) {
     const g = this.terrain;
     g.clear();
+    if (this.drawPaintedTerrain(s)) {
+      this.drawnMap = s.map.id;
+      return;
+    }
     g.rect(0, 0, s.map.width, s.map.height)
       .fill({ color: C.ground })
       .stroke({ width: 6, color: C.groundEdge });
@@ -509,6 +513,84 @@ export class OwRenderer {
       }
     }
     this.drawnMap = s.map.id;
+  }
+
+  /**
+   * Painted terrain: seamless fills for ground, water, forest and cliff, then a soft edge band
+   * laid along every polygon edge (shore, forest fringe, rubble). Edges shared by two polygons
+   * of the same kind, or on the map border, get no band. False when the textures are missing.
+   */
+  private drawPaintedTerrain(s: OwState): boolean {
+    const tex = (n: string) => artTexture(`terrain-${n}`);
+    const ground = tex('ground');
+    if (!ground) return false;
+    const g = this.terrain;
+    const fill = (t: Texture, scale: number) => ({
+      texture: t,
+      textureSpace: 'global' as const,
+      matrix: new Matrix().scale(scale, scale),
+    });
+    const flat = (pts: Vec[]) => pts.flatMap((p) => [p.x, p.y]);
+    g.rect(0, 0, s.map.width, s.map.height).fill(fill(ground, TERRAIN_SCALE));
+    const order: TerrainPoly['kind'][] = ['water', 'cliff', 'forest'];
+    const polys = [...s.map.terrain].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+    for (const t of polys) {
+      const body = tex(t.kind);
+      if (body) g.poly(flat(t.points)).fill(fill(body, TERRAIN_SCALE));
+      else
+        g.poly(flat(t.points)).fill({
+          color: t.kind === 'water' ? C.water : t.kind === 'cliff' ? C.cliff : C.forest,
+        });
+    }
+    const inMap = (p: Vec) => p.x > 1 && p.y > 1 && p.x < s.map.width - 1 && p.y < s.map.height - 1;
+    for (const t of polys) {
+      const band = tex(`edge-${t.kind}`);
+      if (!band) continue;
+      const k = EDGE_SCALE;
+      const half = (band.height * k) / 2;
+      const n = t.points.length;
+      for (let i = 0; i < n; i++) {
+        const a = t.points[i]!;
+        const b = t.points[(i + 1) % n]!;
+        const len = Math.hypot(b.x - a.x, b.y - a.y);
+        if (len < 1) continue;
+        const dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
+        const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+        let inward = { x: -dir.y, y: dir.x };
+        if (!pointIn({ x: mid.x + inward.x * 2, y: mid.y + inward.y * 2 }, t.points))
+          inward = { x: dir.y, y: -dir.x };
+        const out = { x: mid.x - inward.x * 4, y: mid.y - inward.y * 4 };
+        if (!inMap(out)) continue;
+        if (s.map.terrain.some((o) => o !== t && o.kind === t.kind && pointIn(out, o.points))) continue;
+        // Extend each quad a little past its ends so neighbouring bands overlap at the corners.
+        const ext = Math.min(half * 0.6, len * 0.25);
+        const a2 = { x: a.x - dir.x * ext, y: a.y - dir.y * ext };
+        const b2 = { x: b.x + dir.x * ext, y: b.y + dir.y * ext };
+        // Texture space -> world: u runs along the edge, v across it, the band's midline on the edge.
+        const m = new Matrix(
+          dir.x * k,
+          dir.y * k,
+          inward.x * k,
+          inward.y * k,
+          a.x - inward.x * half,
+          a.y - inward.y * half,
+        );
+        g.poly([
+          a2.x - inward.x * half,
+          a2.y - inward.y * half,
+          b2.x - inward.x * half,
+          b2.y - inward.y * half,
+          b2.x + inward.x * half,
+          b2.y + inward.y * half,
+          a2.x + inward.x * half,
+          a2.y + inward.y * half,
+        ]).fill({ texture: band, textureSpace: 'global', matrix: m });
+      }
+    }
+    // Bands near the border would spill past it: clip the whole layer to the map.
+    this.terrainMask.clear().rect(0, 0, s.map.width, s.map.height).fill({ color: 0xffffff });
+    this.terrain.mask = this.terrainMask;
+    return true;
   }
 
   private drawUnit(s: OwState, u: OwUnit, ui: OwRenderUi) {

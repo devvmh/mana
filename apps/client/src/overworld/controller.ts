@@ -88,6 +88,13 @@ export class OwController {
     this.state = host ? host.state : newSkirmish({ seed });
     this.bindHud();
     this.renderer.anim = this.anim;
+    // Shots leave from, and land on, a painted figure's chest rather than its feet.
+    this.anim.chest = (u) => {
+      const d = unitDef(u);
+      if (!isPainted(u.defId) || d.air) return 0;
+      const figure = d.radius >= 18 ? 0.97 : d.radius >= 14 ? 0.88 : d.radius >= 12 ? 0.8 : 0.7;
+      return d.radius * (2.6 * figure - 0.55);
+    };
     this.anim.initFacing(this.state);
     const frame = () => {
       requestAnimationFrame(frame);

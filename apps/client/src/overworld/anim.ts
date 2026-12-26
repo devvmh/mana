@@ -26,7 +26,65 @@ export type Pose = {
 };
 
 export type Ghost = { unit: OwUnit; t0: number; facing: 1 | -1 };
-export type Shot = { from: Vec; to: Vec; t0: number; dur: number; kind: string; color: number };
+/**
+ * A projectile in flight (then its impact burst). `style` picks the picture (shots.ts);
+ * `from`/`to` are already lifted to the shooter's and target's chest height.
+ */
+export type Shot = {
+  from: Vec;
+  to: Vec;
+  t0: number;
+  dur: number;
+  kind: string;
+  style: ShotStyle;
+  color: number;
+};
+
+export type ShotStyle =
+  | 'arrow'
+  | 'harpoon'
+  | 'wind'
+  | 'fireball'
+  | 'water'
+  | 'song'
+  | 'waterspout'
+  | 'boulder'
+  | 'thorns'
+  | 'lightning'
+  | 'holy'
+  | 'ember'
+  | 'splash';
+
+/** How long an impact burst lasts after a shot lands. */
+export const IMPACT = 0.32;
+
+/** Each shooter's projectile; anything unlisted falls back on its attack type. */
+const SHOT_STYLES: Record<string, ShotStyle> = {
+  'sky-longbow': 'arrow',
+  archer: 'arrow',
+  'sky-windcaller': 'wind',
+  'tide-harpooner': 'harpoon',
+  'cin-pyromancer': 'fireball',
+  'tide-priest': 'water',
+  'tide-siren': 'song',
+  'tide-leviathan': 'waterspout',
+  catapult: 'boulder',
+  'thorn-spitter': 'thorns',
+  // Close-range magic: a lunge, plus this burst on the target.
+  'thorn-stormcrow': 'lightning',
+  'sky-griffon': 'holy',
+  gryphon: 'holy',
+  'cin-imp': 'ember',
+  'tide-sovereign': 'splash',
+};
+const TYPE_STYLES: Record<string, ShotStyle> = {
+  ranged: 'arrow',
+  antiair: 'harpoon',
+  magic: 'fireball',
+  siege: 'boulder',
+};
+/** Attacks this short are struck in person: a lunge and a burst, no projectile. */
+const CLOSE = 20;
 
 type Walk = { path: Vec[]; lens: number[]; total: number; t0: number; dur: number };
 type Lunge = { dir: Vec; t0: number; reach: number };
@@ -58,12 +116,15 @@ export class OwAnimator {
   private facing = new Map<string, 1 | -1>();
   ghosts: Ghost[] = [];
   shots: Shot[] = [];
+  /** Height of a piece's chest above its position (painted figures stand tall); set by the view. */
+  chest: (u: OwUnit) => number = () => 0;
   /** Off for prefers-reduced-motion. */
   enabled = !globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   /** Queue the animations for one batch of events (before → after). */
   feed(events: OwEvent[], before: OwState, after: OwState) {
     if (!this.enabled) return;
+    this.lastUnits = [...Object.values(before.units), ...Object.values(after.units)];
     const t = now();
     const ready = new Map<string, number>(); // when each unit is free for its next action
     const at = (id: string) => Math.max(t, ready.get(id) ?? t);
@@ -143,22 +204,41 @@ export class OwAnimator {
     const len = Math.hypot(dx, dy) || 1;
     if (Math.abs(dx) > 1) this.facing.set(id, dx > 0 ? 1 : -1);
     const dir = { x: dx / len, y: dy / len };
-    if (d.attackType === 'melee') {
+    const style = SHOT_STYLES[u.defId] ?? TYPE_STYLES[d.attackType];
+    const color = SHOT_COLORS[d.attackType] ?? 0xffffff;
+    const chestA = { x: a.x, y: a.y - this.chest(u) };
+    const target = this.targetChest(b);
+    if (d.attackType === 'melee' || !style || (d.range ?? 0) <= CLOSE) {
       this.lunges.set(id, { dir, t0, reach: Math.min(len * 0.5, d.radius * 0.9) });
-      return t0 + LUNGE * 0.5;
+      const hit = t0 + LUNGE * 0.5;
+      if (style && d.attackType !== 'melee') {
+        // Lightning crackles across the gap; the others burst on the target.
+        const dur = style === 'lightning' ? 0.18 : 0.01;
+        this.shots.push({
+          from: style === 'lightning' ? chestA : target,
+          to: target,
+          t0: hit - dur,
+          dur,
+          kind: d.attackType,
+          style,
+          color,
+        });
+      }
+      return hit;
     }
     this.lunges.set(id, { dir, t0, reach: -d.radius * 0.25 }); // a small recoil
-    const dur = Math.min(0.45, 0.12 + len / 1400);
-    this.shots.push({
-      from: a,
-      to: b,
-      t0: t0 + 0.06,
-      dur,
-      kind: d.attackType,
-      color: SHOT_COLORS[d.attackType] ?? 0xffffff,
-    });
+    const slow = style === 'boulder' || style === 'waterspout' ? 1.6 : style === 'song' ? 1.3 : 1;
+    const dur = Math.min(0.6, (0.12 + len / 1400) * slow);
+    this.shots.push({ from: chestA, to: target, t0: t0 + 0.06, dur, kind: d.attackType, style, color });
     return t0 + 0.06 + dur;
   }
+
+  /** Where a shot should land: the chest of whatever stands at `p`, else the point itself. */
+  private targetChest(p: Vec): Vec {
+    const u = this.lastUnits.find((v) => Math.hypot(v.pos.x - p.x, v.pos.y - p.y) < 1);
+    return u ? { x: p.x, y: p.y - this.chest(u) * 0.8 } : p;
+  }
+  private lastUnits: OwUnit[] = [];
 
   /** Where and how to draw a unit right now. */
   pose(u: OwUnit, t = now()): Pose {
@@ -229,7 +309,7 @@ export class OwAnimator {
   /** Is anything mid-animation (so the scene must be redrawn every frame)? */
   busy(t = now()): boolean {
     this.ghosts = this.ghosts.filter((g) => t - g.t0 < DEATH);
-    this.shots = this.shots.filter((s) => t - s.t0 < s.dur);
+    this.shots = this.shots.filter((s) => t - s.t0 < s.dur + IMPACT);
     return (
       this.walks.size +
         this.lunges.size +

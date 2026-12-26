@@ -2,6 +2,9 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Painted terrain and projectiles.**
+  - **Terrain:** grass, water, forest and cliffs are painted textures. Shores, forest fringes and rubble follow the polygon edges, but edges where two pieces of river meet get none. Burn zones show as charred, ember-lit ground. \`scripts/terrain-art.py\` builds the textures from the generated set, colour-matching each fill to its edges.
+  - **Projectiles:** each shooter has its own: arrows, a harpoon on a line, a wind swirl, a fireball with a trail, a water orb, song notes, a thorn volley, a lightning bolt, and the Leviathan's arcing waterspout. Shots leave from and land on a painted figure's chest, and end in a short impact burst. Close-range magic units (Griffon Rider, Imp, Tide Queen, Stormcrow) lunge and burst on the target.
 - **Painted Hell.** Hell's pieces are painted:
   - **Per faction:** each faction has its own Delver, Warden and Gate. Thornwild's Gate-Shade is a drifting antlered portal.
   - **Shared:** Resident and Wanderer demons, the Larva, the Husk, and three sizes of mana well.
