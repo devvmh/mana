@@ -92,6 +92,10 @@ export class HellRenderer {
   private readonly teamMarks = new Graphics({ label: 'team-marks' });
   private readonly bodies = new Graphics({ label: 'bodies' });
   private readonly intents = new Graphics({ label: 'intents' });
+  /** Living Heat and Sin: rising embers and shimmer on hot hexes, a pulsing glow on sinful wells. */
+  private readonly ambience = new Graphics({ label: 'ambience' });
+  private ambientAt = -1;
+  private ambientDrawn = false;
   private readonly texts = new Container({ label: 'texts' });
   /** Painted pieces: ground (wells, gates, husks) under the bodies layer, figures above it. */
   private readonly ground = new Container({ label: 'ground-sprites' });
@@ -122,9 +126,74 @@ export class HellRenderer {
       this.intents,
       this.bodies,
       this.figures,
+      this.ambience,
       this.texts,
       this.teamMarks,
     );
+  }
+
+  /**
+   * Heat and Sin, alive: called every frame (t in seconds; a fixed t with Reduce motion on).
+   * Heat shimmers and sheds embers, more for hotter hexes. Sin glows round its well, pulsing
+   * faster as it nears a hatching, with motes circling once it's close.
+   */
+  ambient(s: HellState, t: number) {
+    const g = this.ambience;
+    const live = Object.values(s.heat).some((v) => v > 0) || Object.values(s.sin).some((v) => v > 0);
+    if (!live && !this.ambientDrawn) return;
+    // About 30 frames a second is plenty for embers.
+    if (live && Math.abs(t - this.ambientAt) < 1 / 30 && t !== 0) return;
+    this.ambientAt = t;
+    this.ambientDrawn = live;
+    g.clear();
+    const hash = (k: string) => {
+      let h = 0;
+      for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) | 0;
+      return ((h >>> 0) % 1000) / 1000;
+    };
+    for (const [k, v] of Object.entries(s.heat)) {
+      if (v <= 0) continue;
+      const [q, r] = k.split(',').map(Number) as [number, number];
+      const c = px(hex(q, r));
+      const seed = hash(k);
+      const flicker = 0.5 + 0.5 * Math.sin(t * 5 + seed * 20);
+      g.poly(flat(hexCorners(c, HEX - 6))).fill({
+        color: COLORS.heat,
+        alpha: 0.05 + 0.05 * flicker * Math.min(v, 4),
+      });
+      const embers = Math.min(2 + v, 7);
+      for (let i = 0; i < embers; i++) {
+        const ph = (t * (0.35 + 0.1 * (i % 3)) + seed + i / embers) % 1;
+        const x = c.x + Math.sin((seed + i) * 9.1 + t * 1.3) * HEX * 0.45;
+        const y = c.y + HEX * 0.4 - ph * HEX * 1.1;
+        g.circle(x, y, 2.2 + (i % 2) * 1.2).fill({
+          color: i % 2 ? 0xffd27a : 0xff7a2a,
+          alpha: (1 - ph) * 0.95,
+        });
+      }
+    }
+    for (const w of Object.values(s.map.wells)) {
+      const sin = s.sin[hexKey(w.hex)] ?? 0;
+      if (sin <= 0) continue;
+      const frac = Math.min(1, sin / s.tuning.sin.threshold);
+      const c = px(w.hex);
+      const seed = hash(hexKey(w.hex));
+      const pulse = 0.5 + 0.5 * Math.sin(t * (1.5 + frac * 5) + seed * 10);
+      g.circle(c.x, c.y, HEX * (0.45 + 0.12 * pulse)).fill({
+        color: COLORS.sin,
+        alpha: 0.08 + 0.22 * frac * pulse,
+      });
+      if (frac >= 0.6) {
+        const motes = frac >= 0.85 ? 5 : 3;
+        for (let i = 0; i < motes; i++) {
+          const a = t * (1 + frac) + (i / motes) * Math.PI * 2 + seed * 6;
+          g.circle(c.x + Math.cos(a) * HEX * 0.8, c.y + Math.sin(a) * HEX * 0.55, 3).fill({
+            color: COLORS.sin,
+            alpha: 0.9,
+          });
+        }
+      }
+    }
   }
 
   /** Tell the renderer which faction each owner plays, so their pieces wear that faction's art. */
