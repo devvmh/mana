@@ -30,6 +30,7 @@ import {
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
 import { onSettings, settings } from '../settings.ts';
+import { TUTOR_IMG } from '../tutorial.ts';
 import { playHellEvents } from '../sounds.ts';
 import { HellAnimator } from './anim.ts';
 import { describeEvent } from './describe.ts';
@@ -402,7 +403,7 @@ export class HellController {
     const hoverDemon = this.hover ? s.demons.find((d) => hexKey(d.hex) === hexKey(this.hover!)) : undefined;
     const tutorDemon = hoverDemon ?? s.demons.find((d) => d.id === this.inspectDemonId);
     if (tutorDemon && !this.spawnKind && !this.offering) {
-      info.innerHTML = demonTutor(s, tutorDemon);
+      info.innerHTML = `<img class="tutor-guide-inline" src="${TUTOR_IMG}" alt="" />${demonTutor(s, tutorDemon)}`;
     } else if (shade) {
       info.textContent =
         gateMoves(s, shade).length > 0

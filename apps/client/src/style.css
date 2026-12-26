@@ -863,12 +863,47 @@ body.reduce-motion *::after {
 .menu-tutorials .menu-card {
   margin: 0;
 }
+#tutorial:not([hidden]) {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+@media (max-width: 640px) {
+  .tutorial-guide {
+    width: 80px;
+    height: 56px;
+  }
+}
+.tutorial-guide {
+  width: 130px;
+  height: 90px;
+  flex: none;
+  object-fit: contain;
+  object-position: top;
+  margin: 0 0 0 -4px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  mask-image: linear-gradient(to bottom, #000 70%, transparent);
+  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 60%));
+}
+.tutorial-body {
+  flex: 1;
+  min-width: 0;
+}
+.tutor-guide-inline {
+  width: 52px;
+  height: 36px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  mask-image: linear-gradient(to bottom, #000 65%, transparent);
+  object-fit: contain;
+  float: left;
+  margin: -4px 6px 0 0;
+}
 #tutorial {
   position: fixed;
   top: 12px;
   left: 50%;
   transform: translateX(-50%);
-  width: min(440px, calc(100vw - 24px));
+  width: min(520px, calc(100vw - 24px));
   z-index: 20;
   padding: 10px 14px 12px;
   border: 1px solid #e0a040;
