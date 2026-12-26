@@ -48,7 +48,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `attackType`                                      | `melee`, `ranged`, `siege`, `magic` or `antiair`. Each has a multiplier against each armor type (see `DAMAGE_TABLE` in `overworld/roster.ts`). |
 | `armor`                                           | `light`, `heavy`, `air` or `structure`.                                                                                                        |
 | `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                           |
-| `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Only cliffs block amphibious units.                                         |
+| `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Nothing blocks amphibious units.                                            |
 | `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                |
 | `builder`                                         | Can raise buildings.                                                                                                                           |
 | `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at a 25% mana premium. Thornwild's Elders work this way.               |

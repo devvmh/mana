@@ -85,7 +85,7 @@ function applyCommand(s: GameState, playerId: PlayerId, cmd: Command): Result<{ 
 
 ### 4.2 Overworld geometry (continuous space)
 
-- World units are floats. Units are circles `{x, y, r}`. Terrain is polygons tagged `water | forest | cliff | lava`.
+- World units are floats. Units are circles `{x, y, r}`. Terrain is polygons tagged `water | forest`.
 - **Pathfinding (as built in M2):** a hidden nav grid (20 world units per cell) with exact clearance precomputed per map, so one field serves every unit radius. Dijkstra from the unit out to its budget gives the cost field; a path is traced back, string-pulled into a few straight segments with line-of-sight checks, then priced exactly along the polyline (forest ×2). The same cost field yields the reach outline via marching squares. Costs must be float64: float32 storage made the stale-entry check skip nodes. Naval units (M6) will invert the walkable set (water only). The original plan (a visibility graph over inflated polygons) stays an option if grid paths look too boxy.
 - **Bodies:** enemies block passage on the same layer (ground or air); friends may be passed through but not stopped on. Fliers only avoid other fliers at rest.
 - **Legality:** path length ≤ move. The swept circle doesn't intersect blocking terrain or enemy units, and the endpoint doesn't overlap any unit.

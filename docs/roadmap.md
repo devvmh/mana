@@ -29,7 +29,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### M2 — Overworld toy (hot-seat skirmish)
 
-- Continuous-space map with terrain polygons (open, forest, cliff, water). Units as circles.
+- Continuous-space map with terrain polygons (open, forest, water; cliffs later dropped). Units as circles.
 - Selection, move ring, attack ring, path preview with legality, damage and retaliation preview, and the enemy threat overlay.
 - Move-then-act, deterministic combat table with Polytopia-style retaliation, air units ignore terrain.
 - The first unit keywords: Dash, Escape, Fortify, Stiff, Splash.

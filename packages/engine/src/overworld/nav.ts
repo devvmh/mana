@@ -21,8 +21,8 @@ export type NavField = {
 const cache = new Map<string, NavField>();
 
 /**
- * How a unit moves on the surface. Ground: land only (water and cliffs block).
- * Naval: water only. Amphibious: land and water (only cliffs block). Air is separate (`air: true`).
+ * How a unit moves on the surface. Ground: land only (water blocks).
+ * Naval: water only. Amphibious: land and water. Air is separate (`air: true`): it crosses anything.
  */
 export type Domain = 'ground' | 'naval' | 'amphibious';
 
@@ -60,8 +60,7 @@ export function exactClearance(map: OwMap, p: Vec, domain: Domain = 'ground'): n
   let d = edge;
   let depth = -Infinity;
   for (const t of map.terrain) {
-    if (t.kind === 'cliff' || (t.kind === 'water' && domain === 'ground'))
-      d = Math.min(d, signedDistToPolygon(p, t.points));
+    if (t.kind === 'water' && domain === 'ground') d = Math.min(d, signedDistToPolygon(p, t.points));
     else if (t.kind === 'water' && domain === 'naval')
       depth = Math.max(depth, -signedDistToPolygon(p, t.points));
   }

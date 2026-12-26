@@ -2,7 +2,7 @@ import type { RngState } from '../rng.ts';
 
 export type Vec = { x: number; y: number };
 
-export type TerrainKind = 'water' | 'forest' | 'cliff';
+export type TerrainKind = 'water' | 'forest';
 export type TerrainPoly = { kind: TerrainKind; points: Vec[] };
 
 export type OwMap = {
