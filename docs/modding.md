@@ -42,17 +42,17 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 
 ### Units
 
-| Field                                             | Meaning                                                                                                                                        |
-| ------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `radius`, `hp`, `move`, `range`, `attack`, `cost` | Body size, health, movement per turn, edge-to-edge reach, base damage, and mana to train. A footman is about 12 / 15 / 180 / 6 / 5 / 5.        |
-| `attackType`                                      | `melee`, `ranged`, `siege`, `magic` or `antiair`. Each has a multiplier against each armor type (see `DAMAGE_TABLE` in `overworld/roster.ts`). |
-| `armor`                                           | `light`, `heavy`, `air` or `structure`.                                                                                                        |
-| `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                           |
-| `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Nothing blocks amphibious units.                                            |
-| `bulky`                                           | `true` keeps the unit out of forests entirely.                                                                                                 |
-| `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                |
-| `builder`                                         | Can raise buildings.                                                                                                                           |
-| `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at a 25% mana premium. Thornwild's Elders work this way.               |
+| Field                                             | Meaning                                                                                                                                                     |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `radius`, `hp`, `move`, `range`, `attack`, `cost` | Body size, health, movement per turn, edge-to-edge reach, base damage, and mana to train. A footman is about 12 / 15 / 180 / 6 / 5 / 5.                     |
+| `attackType`                                      | `melee`, `ranged`, `siege`, `magic` or `antiair`. Each has a multiplier against each armor type (see `DAMAGE_TABLE` in `overworld/roster.ts`).              |
+| `armor`                                           | `light`, `heavy`, `air` or `structure`.                                                                                                                     |
+| `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                                        |
+| `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Nothing blocks amphibious units.                                                         |
+| `bulky`                                           | `true` keeps the unit out of forests entirely.                                                                                                              |
+| `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                             |
+| `builder`                                         | Can raise buildings.                                                                                                                                        |
+| `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at their plain cost. Thornwild's Elders and Tidecourt's Coral-shaper work this way. |
 
 ### Keywords (`keywords: [...]`)
 

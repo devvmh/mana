@@ -68,7 +68,7 @@ export type UnitDef = {
   attackType: AttackType;
   armor: ArmorType;
   air: boolean;
-  /** Mobile trainers (Thornwild Elders): unit defs this unit can call up beside itself, at a premium. */
+  /** Mobile trainers (Thornwild Elders): unit defs this unit can call up beside itself, at their plain cost. */
   trains?: string[];
   /** Surface movement: ground (default), naval (water only) or amphibious (both). */
   domain?: 'ground' | 'naval' | 'amphibious';

@@ -56,7 +56,7 @@ const UnitSchema = z.object({
   trains: z
     .array(Id)
     .default([])
-    .describe('Mobile trainer: unit ids it can call up beside itself (its action), at a 25% mana premium.'),
+    .describe('Mobile trainer: unit ids it can call up beside itself (its action), at their plain cost.'),
   cost: z.number().int().min(0).max(500).describe('Mana to train.'),
   foodBonus: z
     .number()

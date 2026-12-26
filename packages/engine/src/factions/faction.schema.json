@@ -134,7 +134,7 @@
           },
           "trains": {
             "default": [],
-            "description": "Mobile trainer: unit ids it can call up beside itself (its action), at a 25% mana premium.",
+            "description": "Mobile trainer: unit ids it can call up beside itself (its action), at their plain cost.",
             "type": "array",
             "items": {
               "type": "string",

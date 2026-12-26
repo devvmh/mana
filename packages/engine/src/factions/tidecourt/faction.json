@@ -36,7 +36,8 @@
       "domain": "amphibious",
       "builder": true,
       "cost": 4,
-      "blurb": "Grows buildings out of coral. Can cross water."
+      "blurb": "Grows buildings out of coral, and launches fishing boats onto any water beside it. Can cross water.",
+      "trains": ["tide-fishingBoat"]
     },
     {
       "id": "tide-reefguard",
@@ -131,7 +132,7 @@
       "cost": 6,
       "foodBonus": 1,
       "foodCap": 2,
-      "blurb": "Unarmed. While it sails: +1 Food per turn and +2 Food cap in Hell. Water only; keep it safe, it's a juicy target."
+      "blurb": "Unarmed. Launched by a coral-shaper onto any water beside it. While it sails: +1 Food per turn and +2 Food cap in Hell. Keep it safe: it's a juicy target."
     }
   ],
   "buildings": [
@@ -144,8 +145,8 @@
       "hp": 40,
       "cost": 0,
       "buildTurns": 0,
-      "trains": ["tide-builder", "tide-reefguard", "tide-harpooner", "tide-fishingBoat"],
-      "blurb": "Your seat of power. Trains coral-shapers, reef guards, harpooners and fishing boats (on the water beside it)."
+      "trains": ["tide-builder", "tide-reefguard", "tide-harpooner"],
+      "blurb": "Your seat of power. Trains coral-shapers, reef guards and harpooners."
     },
     {
       "id": "tide-temple",
