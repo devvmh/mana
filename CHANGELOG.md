@@ -2,6 +2,8 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Treewalkers really hide.** A camouflaged unit in a forest is now invisible to its enemy: it isn't drawn, can't be hovered or clicked, doesn't show in threat zones, and the computer's moves with it get no camera cue ("moves in the woods"). Online, the server doesn't even send it. It shows up when an enemy unit comes within 80, when it strikes (an ambush gives it away until it next moves), or when it leaves the trees.
+  - Fix: the animation clock (from Reduce motion) started at zero, which broke two animation unit tests. It now matches the wall clock at normal speed.
 - **Easier to follow, and a stuck-turn fix.**
   - Hell's demon phases play slower: each opens with a "Demon phase 1/2" title and a pause, demons walk at about half speed with a beat after each one, and their blows last longer. Player moves are unchanged.
   - Pressing To Hell with standing orders now stays in the Overworld while those units march, then goes down to Hell.

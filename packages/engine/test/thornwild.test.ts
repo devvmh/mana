@@ -6,6 +6,9 @@ import {
   attackableTargets,
   calledCost,
   camouflaged,
+  hiddenFrom,
+  seenBy,
+  viewForMatch,
   inForest,
   OW_MAPS,
   previewAttack,
@@ -218,5 +221,37 @@ describe('Treewalker: camouflage and forest ambush', () => {
     t.pos = { x: 300, y: 300 };
     foe.pos = { x: 332, y: 300 };
     expect(previewAttack(s, t, foe.id)!.retaliation).toBeGreaterThan(0);
+  });
+
+  it('is hidden from the enemy until one comes close, it strikes, or it leaves the trees', () => {
+    const { s, t } = setup();
+    const far = put(s, 'sky-longbow', 'p2', t.pos.x, t.pos.y + 150 + 16 + 12);
+    expect(hiddenFrom(s, t, 'p2')).toBe(true);
+    expect(hiddenFrom(s, t, 'p1')).toBe(false);
+    expect(seenBy(s, 'p2').units[t.id]).toBeUndefined();
+    expect(seenBy(s, 'p2').units[far.id]).toBeDefined();
+    // An enemy within 80 spots it.
+    const near = put(s, 'sky-spearman', 'p2', t.pos.x + 16 + 12 + 4, t.pos.y);
+    expect(hiddenFrom(s, t, 'p2')).toBe(false);
+    // Ambushing gives it away, until it moves again.
+    s.activePlayer = 'p1';
+    const r = applyOwCommand(s, { type: 'attack', unitId: t.id, targetId: near.id });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const after = r.state;
+    const t2 = after.units[t.id]!;
+    expect(t2.revealed).toBe(true);
+    delete after.units[near.id];
+    expect(hiddenFrom(after, t2, 'p2')).toBe(false);
+    // Out in the open, it's always seen.
+    t.pos = { x: 300, y: 300 };
+    expect(hiddenFrom(s, t, 'p2')).toBe(false);
+  });
+
+  it('online, the other player is never sent a hidden Treewalker', () => {
+    const m = match();
+    const t = Object.values(m.ow.units).find((u) => u.defId === 'thorn-treewalker' && u.owner === 'p1')!;
+    expect(viewForMatch(m, 'p2').ow.units[t.id]).toBeUndefined();
+    expect(viewForMatch(m, 'p1').ow.units[t.id]).toBeDefined();
   });
 });

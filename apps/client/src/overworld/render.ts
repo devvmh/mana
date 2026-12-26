@@ -2,6 +2,8 @@ import { animNow } from '../motion.ts';
 import { settings } from '../settings.ts';
 import {
   camouflaged,
+  hiddenFrom,
+  seenBy,
   type OwEvent,
   type OwState,
   type OwUnit,
@@ -65,6 +67,8 @@ export type OwRenderUi = {
   /** Hovering an enemy out of range: where the unit would step to strike it. */
   hoverApproach?: Vec | null;
   showThreats: boolean;
+  /** Whose eyes the board is seen through: camouflaged enemies in the woods aren't drawn. */
+  viewer?: string | null;
   /** A loaded carrier choosing where to land its rider: the legal spots. */
   unloadSpots?: Vec[];
   lastEvents: OwEvent[];
@@ -152,7 +156,7 @@ export class OwRenderer {
       this.flag(o.path[o.path.length - 1]!, color);
     }
     if (ui.showThreats) {
-      for (const z of threatZones(s, s.activePlayer))
+      for (const z of threatZones(seenBy(s, ui.viewer ?? null), s.activePlayer))
         this.overlay.circle(z.pos.x, z.pos.y, z.r).fill({ color: C.threat, alpha: 0.05 });
     }
     const sel = ui.selectedId ? s.units[ui.selectedId] : undefined;
@@ -276,6 +280,7 @@ export class OwRenderer {
       }
     }
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
+      if (hiddenFrom(s, u, ui.viewer ?? null)) continue;
       this.drawUnit(s, u, ui);
     }
     if (this.anim) this.drawAnimFx();
@@ -849,7 +854,8 @@ export class OwRenderer {
   private drawFx(s: OwState, ui: OwRenderUi) {
     const g = this.overlay;
     for (const e of ui.lastEvents) {
-      if (e.t === 'moved') {
+      const mover = e.t === 'moved' ? s.units[e.unitId] : undefined;
+      if (e.t === 'moved' && !(mover && hiddenFrom(s, mover, ui.viewer ?? null))) {
         for (let i = 1; i < e.path.length; i++) {
           const a = e.path[i - 1]!;
           const b = e.path[i]!;

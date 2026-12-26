@@ -1,4 +1,5 @@
 import {
+  hiddenFrom,
   activePlayer,
   canPact,
   applyMatchCommand,
@@ -142,6 +143,7 @@ export class MatchController {
       },
       onChanged: () => this.afterChange(),
       acting: () => this.acting,
+      viewer: () => this.viewer,
       pact: {
         why: () => {
           const r = canPact(this.state, activePlayer(this.state));
@@ -204,6 +206,14 @@ export class MatchController {
   /** Slow, watchable AI turns. A tiny aiDelay (the e2e tests) skips waits and cues. */
   private get watch(): boolean {
     return this.aiDelay >= 100;
+  }
+
+  /** Whose eyes the board is seen through: your seat online, the human vs the computer, else whoever is up. */
+  get viewer(): string | null {
+    if (this.remote) return this.remote.seat;
+    const s = this.state;
+    if (this.aiSeats.size > 0) return ['p1', 'p2'].find((p) => !this.aiSeats.has(p)) ?? activePlayer(s);
+    return activePlayer(s);
   }
 
   private aiStep() {
@@ -289,6 +299,8 @@ export class MatchController {
       const actor =
         'unitId' in c ? s.units[c.unitId] : 'buildingId' in c ? s.buildings[c.buildingId] : undefined;
       if (!actor) return null;
+      // Don't point the camera at an enemy hiding in the trees.
+      if ('unitId' in c && this.hiddenMove(c.unitId)) return null;
       const pts = [actor.pos];
       if ('to' in c) pts.push(c.to);
       if ('pos' in c) pts.push(c.pos);
@@ -346,8 +358,16 @@ export class MatchController {
   }
 
   /** The banner's line for what the computer is doing. */
+  /** Is this unit hidden from the viewer, now or once its command lands? (Its moves are secret.) */
+  private hiddenMove(unitId: string): boolean {
+    const u = this.state.ow.units[unitId];
+    return !!u && hiddenFrom(this.state.ow, u, this.viewer);
+  }
+
   private captionOf(cmd: MatchCommand): string | null {
     if (cmd.type === 'enterHell') return 'goes down to Hell';
+    if (cmd.type === 'ow' && 'unitId' in cmd.cmd && this.hiddenMove(cmd.cmd.unitId))
+      return 'moves in the woods';
     if (cmd.type === 'endTurn') return 'ends its turn';
     if (cmd.type === 'pact') return 'makes the Pact of Embers: a demon is dragged out of Hell';
     if (cmd.type === 'ow') {
