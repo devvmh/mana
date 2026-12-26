@@ -208,6 +208,7 @@
       "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile: if it falls, anyone on it drowns."
     }
   ],
+  "stride": ["beach"],
   "start": {
     "mana": 10,
     "hall": {

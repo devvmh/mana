@@ -124,6 +124,7 @@
   ],
   "buildings": [],
   "claimsRifts": true,
+  "stride": ["forest"],
   "forestGuard": 1,
   "start": {
     "mana": 12,

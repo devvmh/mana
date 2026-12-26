@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { HellTraits } from '../hell/types.ts';
-import type { BuildingDef, UnitDef } from '../overworld/types.ts';
+import type { BuildingDef, Stride, UnitDef } from '../overworld/types.ts';
 
 /**
  * Faction data, version 1. Built-in factions are plain data run through `loadFaction`, exactly
@@ -48,6 +48,7 @@ const UnitSchema = z.object({
     .default('ground')
     .describe('Surface movement: land only, water only, or both.'),
   keywords: z.array(Keyword).default([]).describe('Abilities from the shared vocabulary (docs/modding.md).'),
+  bulky: z.boolean().default(false).describe('Too big to enter forests.'),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
   trains: z
@@ -100,6 +101,12 @@ export const FactionSchema = z.object({
     .default(false)
     .describe(
       'Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).',
+    ),
+  stride: z
+    .array(z.enum(['forest', 'beach']))
+    .default([])
+    .describe(
+      'Terrain this faction’s units cross at full speed. Everyone else pays double in forests and half again on beaches.',
     ),
   forestGuard: z
     .number()
@@ -163,6 +170,8 @@ export type FactionDef = {
   units: Record<string, UnitDef>;
   buildings: Record<string, BuildingDef>;
   claimsRifts: boolean;
+  /** Terrain its units cross at full speed. */
+  stride: Stride[];
   /** Flat damage off each hit on its ground units in a forest. */
   forestGuard: number;
   /** Can perform the Pact of Embers (Cinder Throne). */
@@ -179,7 +188,9 @@ export type FactionDef = {
 export function loadFaction(data: unknown): FactionDef {
   const f = FactionSchema.parse(data);
   const problems: string[] = [];
-  const units = Object.fromEntries(f.units.map((u) => [u.id, { ...u, faction: f.id } as UnitDef]));
+  const units = Object.fromEntries(
+    f.units.map((u) => [u.id, { ...u, faction: f.id, stride: f.stride } as UnitDef]),
+  );
   const buildings = Object.fromEntries(
     f.buildings.map((b) => [b.id, { ...b, faction: f.id } as BuildingDef]),
   );
@@ -209,6 +220,7 @@ export function loadFaction(data: unknown): FactionDef {
     units,
     buildings,
     claimsRifts: f.claimsRifts,
+    stride: f.stride,
     forestGuard: f.forestGuard,
     pact: f.pact,
     start: f.start,

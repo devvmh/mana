@@ -1,5 +1,5 @@
 import { dist, distToSegment, pointInPolygon, signedDistToPolygon } from './geometry.ts';
-import type { Bridge, OwMap, Vec } from './types.ts';
+import type { Bridge, OwMap, Stride, UnitDef, Vec } from './types.ts';
 
 /**
  * Pathfinding for continuous space. Players never see a grid: internally we run Dijkstra on a
@@ -8,13 +8,48 @@ import type { Bridge, OwMap, Vec } from './types.ts';
  */
 export const CELL = 20;
 const FOREST_COST = 2;
+/** Beaches: land within this distance of water. */
+export const BEACH_WIDTH = 40;
+const BEACH_COST = 1.5;
+
+/**
+ * How terrain treats a unit's feet: what slows it and what stops it. Most land units pay double in
+ * forests and half again on beaches; a faction's stride crosses that terrain at full speed, and a
+ * bulky unit can't enter forests at all.
+ */
+export type Gait = { stride: readonly Stride[]; bulky: boolean };
+export const FREE_GAIT: Gait = { stride: [], bulky: false };
+export const gaitOf = (d: Pick<UnitDef, 'stride' | 'bulky'>): Gait => ({
+  stride: d.stride ?? [],
+  bulky: !!d.bulky,
+});
+const gaitKey = (g: Gait) => `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}`;
+
+/** Is this point a beach: dry land close to water (bridge decks don't count)? */
+export function onBeach(map: OwMap, p: Vec): boolean {
+  let near = false;
+  for (const t of map.terrain) {
+    if (t.kind !== 'water') continue;
+    const d = signedDistToPolygon(p, t.points);
+    if (d < 0) return false;
+    if (d < BEACH_WIDTH) near = true;
+  }
+  return near;
+}
+
+/** The movement cost multiplier at a point for this gait. */
+export function terrainMult(map: OwMap, p: Vec, g: Gait): number {
+  if (inForest(map, p)) return g.stride.includes('forest') ? 1 : FOREST_COST;
+  if (!g.stride.includes('beach') && onBeach(map, p)) return BEACH_COST;
+  return 1;
+}
 
 export type NavField = {
   cols: number;
   rows: number;
   /** Distance from each cell centre to the nearest ground-blocking terrain or map edge (negative inside). */
   clearance: Float32Array;
-  /** Movement cost multiplier per cell (forest = 2). */
+  /** Movement cost multiplier per cell (forest 2, beach 1.5, unless the gait strides it). */
   mult: Float32Array;
 };
 
@@ -26,11 +61,11 @@ const cache = new Map<string, NavField>();
  */
 export type Domain = 'ground' | 'naval' | 'amphibious';
 
-export function navField(map: OwMap, domain: Domain = 'ground'): NavField {
+export function navField(map: OwMap, domain: Domain = 'ground', gait: Gait = FREE_GAIT): NavField {
   const bridges = (map.bridges ?? [])
     .map((b) => `${b.a.x},${b.a.y},${b.b.x},${b.b.y},${b.halfWidth}`)
     .join(';');
-  const key = `${map.id}:${map.width}x${map.height}:${map.terrain.length}:${domain}:${bridges}`;
+  const key = `${map.id}:${map.width}x${map.height}:${map.terrain.length}:${domain}:${gaitKey(gait)}:${bridges}`;
   const hit = cache.get(key);
   if (hit) return hit;
   const cols = Math.ceil(map.width / CELL);
@@ -40,8 +75,8 @@ export function navField(map: OwMap, domain: Domain = 'ground'): NavField {
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       const p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
-      clearance[r * cols + c] = exactClearance(map, p, domain);
-      mult[r * cols + c] = inForest(map, p) ? FOREST_COST : 1;
+      clearance[r * cols + c] = exactClearance(map, p, domain, gait);
+      mult[r * cols + c] = domain === 'naval' ? 1 : terrainMult(map, p, gait);
     }
   }
   const field = { cols, rows, clearance, mult };
@@ -55,7 +90,12 @@ export function navField(map: OwMap, domain: Domain = 'ground'): NavField {
  * (negative when inside it). For naval units that's the depth inside water: overlapping water
  * polygons count as one body as long as they overlap by more than a hull's width.
  */
-export function exactClearance(map: OwMap, p: Vec, domain: Domain = 'ground'): number {
+export function exactClearance(
+  map: OwMap,
+  p: Vec,
+  domain: Domain = 'ground',
+  gait: Gait = FREE_GAIT,
+): number {
   const edge = Math.min(p.x, p.y, map.width - p.x, map.height - p.y);
   let d = edge;
   let depth = -Infinity;
@@ -63,6 +103,9 @@ export function exactClearance(map: OwMap, p: Vec, domain: Domain = 'ground'): n
     if (t.kind === 'water' && domain === 'ground') d = Math.min(d, signedDistToPolygon(p, t.points));
     else if (t.kind === 'water' && domain === 'naval')
       depth = Math.max(depth, -signedDistToPolygon(p, t.points));
+    // A bulky unit can't push into the trees.
+    else if (t.kind === 'forest' && gait.bulky && domain !== 'naval')
+      d = Math.min(d, signedDistToPolygon(p, t.points));
   }
   if (domain === 'naval') {
     // Ships can't pass under bridges.
@@ -102,13 +145,15 @@ export type MoveQuery = {
   occupants: Blocker[];
   /** Surface movement domain (default ground). Ignored for air. */
   domain?: Domain;
+  /** What terrain slows or stops it (default: slowed by forests and beaches). */
+  gait?: Gait;
 };
 
 /** Can a unit of this radius stand exactly here? */
 export function canStand(map: OwMap, q: MoveQuery, p: Vec): boolean {
   if (p.x < q.radius || p.y < q.radius || p.x > map.width - q.radius || p.y > map.height - q.radius)
     return false;
-  if (!q.air && exactClearance(map, p, q.domain) < q.radius) return false;
+  if (!q.air && exactClearance(map, p, q.domain, q.gait) < q.radius) return false;
   return [...q.blockers, ...q.occupants].every((b) => dist(b.pos, p) >= b.r + q.radius - 0.01);
 }
 
@@ -119,14 +164,20 @@ function segmentClear(map: OwMap, q: MoveQuery, a: Vec, b: Vec): boolean {
   for (let i = 0; i <= steps; i++) {
     const t = i / steps;
     const p = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
-    if (exactClearance(map, p, q.domain) < q.radius - 0.5) return false;
+    if (exactClearance(map, p, q.domain, q.gait) < q.radius - 0.5) return false;
     if (q.blockers.some((bl) => dist(bl.pos, p) < bl.r + q.radius - 0.5)) return false;
   }
   return true;
 }
 
-/** Exact movement cost of a polyline: length, doubled inside forests. Air ignores terrain. */
-export function pathCost(map: OwMap, path: Vec[], air: boolean): number {
+/** Exact movement cost of a polyline: length times the terrain multiplier. Air ignores terrain. */
+export function pathCost(
+  map: OwMap,
+  path: Vec[],
+  air: boolean,
+  gait: Gait = FREE_GAIT,
+  domain: Domain = 'ground',
+): number {
   let cost = 0;
   for (let i = 1; i < path.length; i++) {
     const a = path[i - 1]!;
@@ -139,7 +190,10 @@ export function pathCost(map: OwMap, path: Vec[], air: boolean): number {
     const steps = Math.max(1, Math.ceil(len / 5));
     for (let k = 0; k < steps; k++) {
       const t = (k + 0.5) / steps;
-      const m = inForest(map, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }) ? FOREST_COST : 1;
+      const m =
+        domain === 'naval'
+          ? 1
+          : terrainMult(map, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, gait);
       cost += (len / steps) * m;
     }
   }
@@ -215,7 +269,7 @@ const NEIGHBOURS: [number, number, number][] = [
 
 /** Dijkstra from the unit over the nav grid, out to its budget (plus a margin). */
 export function costField(map: OwMap, q: MoveQuery): CostField {
-  const nav = navField(map, q.domain);
+  const nav = navField(map, q.domain, q.gait);
   const { cols, rows } = nav;
   const n = cols * rows;
   const cost = new Float64Array(n).fill(Infinity);
@@ -285,7 +339,7 @@ export function findPath(
   if (!canStand(map, q, to)) return null;
   if (segmentClear(map, q, q.from, to)) {
     const direct = [q.from, to];
-    const cost = pathCost(map, direct, q.air);
+    const cost = pathCost(map, direct, q.air, q.gait, q.domain);
     if (cost <= q.budget + 0.5) return { path: direct, cost };
     if (q.air) return null;
   }
@@ -331,9 +385,9 @@ export function findPath(
     smooth.push(raw[b]!);
     a = b;
   }
-  const smoothCost = pathCost(map, smooth, q.air);
+  const smoothCost = pathCost(map, smooth, q.air, q.gait, q.domain);
   if (smoothCost <= q.budget + 0.5) return { path: smooth, cost: smoothCost };
-  const rawCost = pathCost(map, raw, q.air);
+  const rawCost = pathCost(map, raw, q.air, q.gait, q.domain);
   return rawCost <= q.budget + 0.5 ? { path: raw, cost: rawCost } : null;
 }
 
