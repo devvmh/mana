@@ -8,6 +8,7 @@ import {
   buildingDef,
   cloneOwState,
   economyOf,
+  seenBy,
   newMatchOverworld,
   runOrders,
   summonDemon,
@@ -305,13 +306,15 @@ export const REDACTED_RNG: [number, number, number, number] = [0, 0, 0, 0];
 
 /**
  * What one player may see of a match. Seeds and RNG state are stripped so nobody can predict
- * demon tie-breaks or wanderers. Fog of war would filter here too. Perfect information otherwise.
+ * demon tie-breaks or wanderers, and camouflaged enemies in the woods are left out. Perfect
+ * information otherwise.
  */
-export function viewForMatch(s: MatchState, _playerId: string | null): MatchState {
+export function viewForMatch(s: MatchState, playerId: string | null): MatchState {
+  // Camouflaged enemies in the woods aren't sent at all, so a client can't peek at them.
   return {
     ...s,
     seed: '',
-    ow: { ...s.ow, seed: '', rng: [...REDACTED_RNG] },
+    ow: { ...seenBy(s.ow, playerId), seed: '', rng: [...REDACTED_RNG] },
     hell: { ...s.hell, seed: '', rng: [...REDACTED_RNG] },
   };
 }
