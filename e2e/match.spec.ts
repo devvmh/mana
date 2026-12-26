@@ -212,6 +212,8 @@ test('queue a build far from the builder: it walks there and builds on arrival',
   const b = await toScreen(page, builder.pos);
   await page.mouse.click(b.x, b.y);
   await page.locator('[data-build="barracks"]').click();
+  // The opening view is close in: zoom out so the far site is on screen.
+  for (let i = 0; i < 4; i++) await page.locator('body').press('-');
   const far = await toScreen(page, { x: builder.pos.x + 20, y: builder.pos.y - 450 });
   await page.mouse.click(far.x, far.y);
   const after = await page.evaluate(
