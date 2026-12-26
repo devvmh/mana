@@ -1,3 +1,5 @@
+import { animNow } from '../motion.ts';
+import { settings } from '../settings.ts';
 import {
   camouflaged,
   type OwEvent,
@@ -109,6 +111,8 @@ export class OwRenderer {
   private readonly terrainMask = new Graphics({ label: 'terrain-mask' });
   private readonly overlay = new Graphics({ label: 'overlay' });
   private readonly bodies = new Graphics({ label: 'bodies' });
+  /** Team marks, drawn over everything (accessibility). */
+  private readonly marks = new Graphics({ label: 'marks' });
   private readonly texts = new Container({ label: 'texts' });
   /** Unit and building art, pooled: one sprite per drawn piece, reused every frame. */
   private readonly sprites = new Container({ label: 'sprites' });
@@ -120,7 +124,15 @@ export class OwRenderer {
   private drawnMap = '';
 
   constructor() {
-    this.root.addChild(this.terrainMask, this.terrain, this.overlay, this.bodies, this.sprites, this.texts);
+    this.root.addChild(
+      this.terrainMask,
+      this.terrain,
+      this.overlay,
+      this.bodies,
+      this.sprites,
+      this.texts,
+      this.marks,
+    );
   }
 
   render(s: OwState, ui: OwRenderUi): void {
@@ -128,6 +140,7 @@ export class OwRenderer {
     this.root.position.set(-s.map.width / 2, -s.map.height / 2);
     this.overlay.clear();
     this.bodies.clear();
+    this.marks.clear();
     for (const c of this.texts.removeChildren()) c.destroy();
     this.spriteCount = 0;
 
@@ -332,7 +345,7 @@ export class OwRenderer {
   /** Fallen units fading out, and projectiles in flight. */
   private drawAnimFx() {
     const anim = this.anim!;
-    const t = performance.now() / 1000;
+    const t = animNow();
     for (const g of anim.ghosts) {
       const a = anim.ghostAlpha(g, t);
       if (a === null) continue;
@@ -408,6 +421,21 @@ export class OwRenderer {
     }
   }
 
+  /**
+   * "Team marks" (Settings): a badge whose shape, not just colour, says whose piece it is.
+   * Blue: a circle. Red: a square. Demons: a triangle.
+   */
+  private teamMark(x: number, y: number, owner: string) {
+    if (!settings().teamMarks) return;
+    const g = this.marks;
+    const color = PLAYER_COLORS[owner] ?? 0xffffff;
+    const r = 6;
+    if (owner === 'p1') g.circle(x, y, r);
+    else if (owner === 'p2') g.rect(x - r, y - r, r * 2, r * 2);
+    else g.poly([x, y - r - 1, x + r + 1, y + r, x - r - 1, y + r]);
+    g.fill({ color }).stroke({ width: 2, color: 0x000000 });
+  }
+
   private drawBuilding(s: OwState, b: OwBuilding, ui: OwRenderUi) {
     const g = this.bodies;
     const d = buildingDef(b);
@@ -415,6 +443,7 @@ export class OwRenderer {
     const r = d.radius;
     const { x, y } = b.pos;
     const building = b.remaining > 0;
+    if (!b.span) this.teamMark(x + r * 0.8, y - r * 0.8, b.owner);
     if (b.span) {
       // Bridges: a plank deck from bank to bank, owner-coloured rails.
       if (b.id === ui.selectedBuildingId) this.deck(g, b.span, 0xffffff, 0, 6);
@@ -690,6 +719,7 @@ export class OwRenderer {
     else if (mine && !spent)
       g.circle(x, y, d.radius + 3).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
     if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
+    this.teamMark(x + d.radius * 0.85, y - d.radius * 0.85, u.owner);
     if (u.demon) {
       // A demon: a ring of violet spikes (ember gold while a Pact still binds it).
       g.star(x, y, 14, d.radius + 12, d.radius + 2)

@@ -103,7 +103,7 @@
 
     <aside id="log-panel" class="panel" data-mode="hell">
       <h2>Log</h2>
-      <ol id="log" reversed></ol>
+      <ol id="log" reversed role="log" aria-label="Hell log"></ol>
     </aside>
 
     <footer id="bar" class="panel" data-mode="hell">
@@ -231,7 +231,7 @@
 
     <aside id="ow-log-panel" class="panel" data-mode="skirmish">
       <h2>Log</h2>
-      <ol id="ow-log" reversed></ol>
+      <ol id="ow-log" reversed role="log" aria-label="Overworld log"></ol>
     </aside>
 
     <footer id="ow-bar" class="panel" data-mode="skirmish">
@@ -302,6 +302,7 @@
     </div>
 
     <div id="toast" class="panel" role="status" hidden></div>
+    <div id="announce" class="sr-only" aria-live="polite" aria-atomic="true"></div>
 
     <div id="settings" class="overlay" hidden>
       <div class="panel dialog settings" role="dialog" aria-modal="true" aria-labelledby="settings-title">
@@ -314,6 +315,31 @@
           <label class="range">Effects <input id="set-sfx" type="range" min="0" max="100" /></label>
           <p class="muted small">
             Music and effects are made live in your browser. Sound starts after your first tap or key press.
+          </p>
+        </fieldset>
+        <fieldset>
+          <legend>Accessibility</legend>
+          <label class="check"
+            ><input id="set-motion" type="checkbox" /> Reduce motion (faster animations, no camera
+            glides)</label
+          >
+          <label class="check"
+            ><input id="set-marks" type="checkbox" /> Team marks: Blue ● / Red ■ badges, not just
+            colour</label
+          >
+          <label class="check"><input id="set-contrast" type="checkbox" /> High contrast panels</label>
+          <label class="select"
+            >Text size
+            <select id="set-text">
+              <option value="1">Normal</option>
+              <option value="1.25">Large</option>
+              <option value="1.5">Larger</option>
+            </select></label
+          >
+          <p class="muted small">
+            Keys: arrows pan, <kbd>+</kbd>/<kbd>-</kbd> zoom, <kbd>Tab</kbd> next unit, <kbd>Enter</kbd> end
+            the phase, <kbd>Esc</kbd> cancel, <kbd>P</kbd> peek at the other world, <kbd>,</kbd> settings.
+            Everything that happens is written in the log and read out by screen readers.
           </p>
         </fieldset>
         <div class="actions"><button id="settings-close" type="button" class="primary">Done</button></div>

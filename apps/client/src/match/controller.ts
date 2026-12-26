@@ -26,8 +26,9 @@ import { type DispatchResult, HellController } from '../hell/controller.ts';
 import type { HellRenderer } from '../hell/render.ts';
 import { OwController } from '../overworld/controller.ts';
 import { type OwRenderer, PLAYER_NAMES } from '../overworld/render.ts';
-import { $, toast } from '../ui.ts';
+import { $, announce, toast } from '../ui.ts';
 import { setMood } from '../audio.ts';
+import { glideMs } from '../motion.ts';
 import { forgetMatch, loadMatch, storeMatch } from './save.ts';
 
 type Screen = { width: number; height: number };
@@ -406,8 +407,9 @@ export class MatchController {
     const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
     const to = { x: sc.width / 2 - cx * scale, y: sc.height / 2 - cy * scale, scale };
     const t0 = performance.now();
+    const dur = glideMs(PAN_MS);
     const tick = () => {
-      const k = Math.min(1, (performance.now() - t0) / PAN_MS);
+      const k = dur <= 0 ? 1 : Math.min(1, (performance.now() - t0) / dur);
       const e = k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2;
       // Zoom about the moving centre so the action slides smoothly into the middle.
       const s = from.scale + (to.scale - from.scale) * e;
@@ -579,9 +581,17 @@ export class MatchController {
     $('ow-handoff').hidden = false;
   }
 
+  private announced = '';
+
   private renderBanner() {
     const s = this.state;
     const p = activePlayer(s);
+    // Screen readers hear each new turn and phase.
+    const said = `Turn ${s.ow.turn}. ${this.nameOf(p)}. ${s.phase === 'hell' ? 'Hell' : 'Overworld'}.`;
+    if (said !== this.announced) {
+      this.announced = said;
+      announce(s.status === 'ended' ? `${s.winner ? this.nameOf(s.winner) : 'Nobody'} wins.` : said);
+    }
     const name = $('phase-player');
     const faction = s.ow.factions?.[p];
     name.textContent = `${this.nameOf(p)}${faction && faction !== 'generic' ? ` · ${FACTIONS[faction]?.name ?? faction}` : ''}`;

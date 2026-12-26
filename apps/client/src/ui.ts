@@ -13,3 +13,12 @@ export function toast(msg: string): void {
   clearTimeout(Number(el.dataset.timer));
   el.dataset.timer = String(setTimeout(() => (el.hidden = true), 2500));
 }
+
+/** Say something to screen readers (a polite live region), e.g. whose turn it now is. */
+export function announce(msg: string): void {
+  const el = document.getElementById('announce');
+  if (!el) return;
+  el.textContent = '';
+  // A fresh write in the next frame so a repeat of the same words is read again.
+  requestAnimationFrame(() => (el.textContent = msg));
+}

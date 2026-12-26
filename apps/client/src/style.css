@@ -816,3 +816,40 @@ body[data-match] .solo-only {
 .settings label.range input {
   max-width: 220px;
 }
+
+/* ── Accessibility ── */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+/* Text size: panels scale, the board doesn't. */
+.panel,
+#menu .dialog {
+  zoom: var(--ui-scale, 1);
+}
+:focus-visible {
+  outline: 3px solid #ffd76a;
+  outline-offset: 2px;
+}
+body.high-contrast .panel {
+  background: #000;
+  border: 2px solid #fff;
+  color: #fff;
+}
+body.high-contrast .muted,
+body.high-contrast .small-link {
+  color: #e6e6e6;
+}
+body.high-contrast button {
+  border: 2px solid #fff;
+}
+body.reduce-motion *,
+body.reduce-motion *::before,
+body.reduce-motion *::after {
+  animation-duration: 0.01ms !important;
+  transition-duration: 0.01ms !important;
+}

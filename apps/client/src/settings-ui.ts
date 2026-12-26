@@ -20,7 +20,23 @@ export function initSettingsUi(): void {
     range('set-master', 'master'),
     range('set-music', 'music'),
     range('set-sfx', 'sfx'),
+    check('set-motion', 'reduceMotion'),
+    check('set-marks', 'teamMarks'),
+    check('set-contrast', 'highContrast'),
+    (() => {
+      const el = $<HTMLSelectElement>('set-text');
+      el.addEventListener('change', () => setSettings({ textScale: Number(el.value) }));
+      return (s: Settings) => (el.value = String(s.textScale));
+    })(),
   ];
+  // Page-wide effects of the accessibility settings.
+  const apply = (s: Settings) => {
+    document.body.classList.toggle('high-contrast', s.highContrast);
+    document.body.classList.toggle('reduce-motion', s.reduceMotion);
+    document.documentElement.style.setProperty('--ui-scale', String(s.textScale));
+  };
+  apply(settings());
+  onSettings(apply);
   const fill = (s: Settings) => fills.forEach((f) => f(s));
   fill(settings());
   onSettings(fill);

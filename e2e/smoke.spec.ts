@@ -89,3 +89,31 @@ test('settings: sound sliders persist; sound plays without errors when on', asyn
   await expect(page.locator('#set-muted')).not.toBeChecked();
   expect(errors).toEqual([]);
 });
+
+test('accessibility: settings apply page-wide, keys pan and zoom, turns are announced', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('./?mode=match&seed=e2e-a11y');
+  await page.evaluate(() => window.__mana!.ready);
+  await expect(page.locator('#announce')).toContainText('Turn 1');
+  await page.locator('#settings-open').click();
+  await page.locator('#set-contrast').check();
+  await page.locator('#set-marks').check();
+  await page.locator('#set-motion').check();
+  await page.locator('#set-text').selectOption('1.25');
+  await page.locator('#settings-close').click();
+  expect(await page.evaluate(() => document.body.classList.contains('high-contrast'))).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.style.getPropertyValue('--ui-scale'))).toBe(
+    '1.25',
+  );
+
+  const before = await camera(page);
+  await page.locator('body').press('ArrowRight');
+  expect((await camera(page)).x).toBeLessThan(before.x);
+  await page.locator('body').press('+');
+  expect((await camera(page)).scale).toBeGreaterThan(before.scale);
+
+  // Still playable with everything on: end the phase, and the new one is announced.
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'enterHell' }));
+  await expect(page.locator('#announce')).toContainText('Hell');
+  expect(errors).toEqual([]);
+});
