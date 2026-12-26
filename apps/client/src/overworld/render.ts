@@ -79,6 +79,9 @@ export type OwRenderUi = {
   movedFrom: Record<string, Vec>;
 };
 
+/** Hell's demon ring colour (hell/render.ts COLORS.demonStroke). */
+const DEMON_STROKE = 0xff3b2f;
+
 const label = (text: string, size: number, fill: number) => {
   const t = new Text({
     text,
@@ -329,6 +332,42 @@ export class OwRenderer {
   }
 
   /** Place the next pooled sprite (centred, square). */
+  /** A risen demon, drawn like Hell's residents: the painted figure on a dark base, or a dark disc with burning eyes. */
+  private drawDemon(
+    u: OwUnit,
+    x: number,
+    y: number,
+    r: number,
+    pose: ReturnType<OwAnimator['pose']> | undefined,
+  ) {
+    const g = this.bodies;
+    const stroke = u.pact ? 0xffb347 : DEMON_STROKE;
+    const tex = artTexture('hell-demon-resident');
+    if (tex) {
+      g.ellipse(x, y + r * 0.35, r * 0.85, r * 0.36)
+        .fill({ color: 0x000000, alpha: 0.6 })
+        .stroke({ width: 3, color: stroke });
+      this.sprite(
+        tex,
+        x + (pose?.dx ?? 0),
+        y + r * 0.35 + r * 0.36 + (pose?.dy ?? 0),
+        r * 2.9 * (pose?.scale ?? 1),
+        1,
+        {
+          flip: pose?.facing === -1,
+          flash: pose?.flash ?? 0,
+          bob: r * 0.03,
+          seed: u.id,
+          anchorY: 7 / 8,
+        },
+      );
+      return;
+    }
+    g.circle(x, y, r).fill({ color: 0x000000 }).stroke({ width: 3, color: stroke });
+    g.circle(x - r * 0.3, y - r * 0.16, r * 0.12).fill({ color: stroke });
+    g.circle(x + r * 0.3, y - r * 0.16, r * 0.12).fill({ color: stroke });
+  }
+
   private sprite(
     tex: Texture,
     x: number,
@@ -747,12 +786,9 @@ export class OwRenderer {
     if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
     this.teamMark(x + d.radius * 0.85, y - d.radius * 0.85, u.owner);
     if (u.demon) {
-      // A demon: a ring of violet spikes (ember gold while a Pact still binds it).
-      g.star(x, y, 14, d.radius + 12, d.radius + 2)
-        .fill({ color: u.pact ? 0xffb347 : 0xb455ff, alpha: 0.55 })
-        .stroke({ width: 2, color: 0x1a0612 });
-    }
-    if (d.sovereign) {
+      // A risen demon looks just as it did in Hell (ringed ember gold while a Pact binds it).
+      this.drawDemon(u, x, y, d.radius, pose);
+    } else if (d.sovereign) {
       g.star(x, y, 8, d.radius + 6, d.radius)
         .fill({ color, alpha: spent ? 0.5 : 1 })
         .stroke({ width: 2, color: 0x000000 });
@@ -809,7 +845,9 @@ export class OwRenderer {
       g.circle(x, y, d.radius)
         .fill({ color: body, alpha: spent ? 0.5 : 1 })
         .stroke(edge);
-    if (tex && isPainted(u.defId)) {
+    if (u.demon) {
+      // Drawn above.
+    } else if (tex && isPainted(u.defId)) {
       // A painted figure stands on its token: feet (the 7/8 line of the frame) just below centre.
       const frame = d.radius * (d.air ? PAINTED_AIR : PAINTED_FRAME);
       this.sprite(
