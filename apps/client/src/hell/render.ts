@@ -11,6 +11,7 @@ import {
   hexDistance,
   hexKey,
   hexToPixel,
+  hexAttraction,
   hexesInRange,
   huskAt,
   inMap,
@@ -348,6 +349,29 @@ export class HellRenderer {
           b.x - 12 * Math.cos(ang + 0.5),
           b.y - 12 * Math.sin(ang + 0.5),
         ]).fill({ color: COLORS.red });
+      }
+      // The gaze: a dotted line from where it ends up to what it's after, with the pull's strength.
+      if (intent.target && !intent.drifting && demon.kind !== 'wanderer') {
+        const pull = hexAttraction(s, intent.target);
+        if (pull > 0) {
+          const a = px(intent.end);
+          const b = px(intent.target);
+          const len = Math.hypot(b.x - a.x, b.y - a.y);
+          const n = Math.floor(len / 10);
+          for (let i = 1; i < n; i += 2) {
+            const t0 = i / n;
+            const t1 = Math.min(1, (i + 1) / n);
+            g.moveTo(a.x + (b.x - a.x) * t0, a.y + (b.y - a.y) * t0).lineTo(
+              a.x + (b.x - a.x) * t1,
+              a.y + (b.y - a.y) * t1,
+            );
+          }
+          g.stroke({ width: 2, color: COLORS.demonStroke, alpha: 0.55 });
+          g.circle(b.x, b.y, HEX * 0.55).stroke({ width: 2, color: COLORS.demonStroke, alpha: 0.7 });
+          const t = label(String(pull), 12, COLORS.demonStroke);
+          t.position.set(b.x + HEX * 0.55, b.y - HEX * 0.55);
+          this.texts.addChild(t);
+        }
       }
       if (intent.tie || intent.drifting) {
         const p = px(demon.hex);

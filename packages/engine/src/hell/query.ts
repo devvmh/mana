@@ -78,6 +78,32 @@ export function gateMoves(s: HellState, g: Gate): Hex[] {
 }
 
 /** Attraction of a hex = Heat + (unit there ? 1 + Bloodied : 0). docs/game-design.md §6.2 */
+/** What makes a hex attractive to demons, piece by piece (the demon tutor reads this). */
+export type AttractionParts = { what: string; total: number; parts: { label: string; value: number }[] };
+
+export function attractionParts(s: HellState, h: Hex): AttractionParts {
+  const u = unitAt(s, h);
+  if (!u) {
+    const heat = heatAt(s, h);
+    return { what: 'Heat', total: heat, parts: heat > 0 ? [{ label: 'Heat', value: heat }] : [] };
+  }
+  const parts: { label: string; value: number }[] = [{ label: 'a unit', value: 1 }];
+  const well = u.kind === 'delver' && !huskAt(s, u.hex) ? wellAt(s, u.hex) : undefined;
+  const harvest = well ? Math.max(0, well.yield - s.tuning.scent.harvestBelow) : 0;
+  if (harvest > 0) parts.push({ label: `harvesting a ${well!.yield}-mana well`, value: harvest });
+  if (isBloodied(s, u)) parts.push({ label: 'Bloodied', value: s.tuning.heat.bloodiedBonus });
+  const heat = heatAt(s, u.hex);
+  if (heat > 0) parts.push({ label: 'standing in Heat', value: heat });
+  const total = unitAttraction(s, u);
+  const sum = parts.reduce((t, p) => t + p.value, 0);
+  if (total !== sum)
+    parts.push({
+      label: total > sum ? 'Hellsworn blood (doubled)' : 'Hellsworn (halved)',
+      value: total - sum,
+    });
+  return { what: u.kind === 'warden' ? 'a Warden' : 'a Delver', total, parts };
+}
+
 export function hexAttraction(s: HellState, h: Hex): number {
   const u = unitAt(s, h);
   return u ? unitAttraction(s, u) : heatAt(s, h);

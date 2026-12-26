@@ -3,6 +3,8 @@ import { nextFloat, nextInt, type RngState } from '../rng.ts';
 import { reflect } from './map.ts';
 import {
   edgeHexes,
+  attractionParts,
+  type AttractionParts,
   hexAttraction,
   inMap,
   isDemonWalkable,
@@ -75,8 +77,7 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
 
   // Strong scents carry: each point of attraction above carryFrom reaches carryPerPoint further.
   const { sense, huntRange } = s.tuning.demon;
-  const { carryFrom, carryPerPoint } = s.tuning.scent;
-  const carry = (a: number) => Math.max(0, a - carryFrom) * carryPerPoint;
+  const carry = (a: number) => noticeRange(s, a) - sense;
   const sensed = hexesInRange(demon.hex, s.tuning.mapRadius * 2)
     .filter((h) => inMap(s, h))
     .map((h) => ({ h, a: hexAttraction(s, h), d: hexDistance(h, demon.hex) }))
@@ -104,6 +105,40 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
     if (isDemonWalkable(s, n) && (!lair || hexDistance(n, lair) <= s.tuning.demon.leash)) options.push([n]);
   }
   return finish(null, options[nextInt(rng, options.length)] ?? [], false, true);
+}
+
+/** How far a demon notices an attraction of this strength (sense plus the carry of strong scents). */
+export function noticeRange(s: HellState, attraction: number): number {
+  return (
+    s.tuning.demon.sense + Math.max(0, attraction - s.tuning.scent.carryFrom) * s.tuning.scent.carryPerPoint
+  );
+}
+
+/** Why a demon does what it's about to do, in pieces the client can phrase (the demon tutor). */
+export type DemonWhy =
+  | { kind: 'wander' }
+  | { kind: 'hunt'; target: Hex; scent: AttractionParts; distance: number; reach: number; tie: boolean }
+  | { kind: 'return'; lair: Hex }
+  | { kind: 'drift' };
+
+export function explainDemon(
+  s: HellState,
+  demon: Demon,
+  intent: DemonIntent = planDemon(s, demon),
+): DemonWhy {
+  if (demon.kind === 'wanderer' && demon.exit) return { kind: 'wander' };
+  if (intent.drifting || !intent.target) return { kind: 'drift' };
+  if (demon.lair && hexEquals(intent.target, demon.lair) && hexAttraction(s, intent.target) <= 0)
+    return { kind: 'return', lair: demon.lair };
+  const scent = attractionParts(s, intent.target);
+  return {
+    kind: 'hunt',
+    target: intent.target,
+    scent,
+    distance: hexDistance(demon.hex, intent.target),
+    reach: noticeRange(s, scent.total),
+    tie: intent.tie,
+  };
 }
 
 export function planAllDemons(s: HellState): DemonIntent[] {

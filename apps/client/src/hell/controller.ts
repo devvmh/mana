@@ -11,6 +11,9 @@ import {
   type HellCommand,
   type HellEvent,
   type HellState,
+  type Demon,
+  explainDemon,
+  hexDistance,
   hexKey,
   newHellGame,
   offeringHexes,
@@ -50,6 +53,29 @@ const writeBest = (n: number) => {
 };
 
 /** In a match, Hell is the second half of a player's turn: the match owns state and ending the turn. */
+/** The demon tutor: what this demon will do next phase and why, in plain words. */
+export function demonTutor(s: HellState, d: Demon): string {
+  const why = explainDemon(s, d);
+  const lair = d.lair ? hexDistance(d.hex, d.lair) : null;
+  const who =
+    d.kind === 'wanderer'
+      ? '<b>Wanderer</b>'
+      : `<b>Resident demon</b>${lair !== null ? ` (${lair === 0 ? 'at' : `${lair} from`} its lair)` : ''}`;
+  switch (why.kind) {
+    case 'wander':
+      return `${who}: passing through to the edge of Hell. It ignores everything, but eats whatever it bumps into.`;
+    case 'drift':
+      return `${who}: senses nothing worth chasing, so it drifts near its lair. It notices things within ${s.tuning.demon.sense} hexes; strong scents (a deep-well harvest, fresh Heat) carry much farther.`;
+    case 'return':
+      return `${who}: too far from home with nothing to chase, so it heads back to its lair.`;
+    case 'hunt': {
+      const sum = why.scent.parts.map((p) => `${p.label} ${p.value > 0 ? '+' : ''}${p.value}`).join(', ');
+      const what = why.scent.what === 'Heat' ? 'the Heat' : why.scent.what;
+      return `${who}: going for ${what} ${why.distance === 1 ? 'next door' : `${why.distance} hexes away`}${why.tie ? ' (tied with another; chance decides)' : ''}. Its pull is <b>${why.scent.total}</b> (${sum}), noticed from up to ${why.reach} hexes. It chases the strongest pull it notices; nearer wins a tie.`;
+    }
+  }
+}
+
 export type HellHost = {
   state: HellState;
   apply: (cmd: HellCommand) => ApplyResult;
@@ -70,6 +96,8 @@ export class HellController {
   /** Choosing where a Warden's Offering lands. */
   private offering = false;
   private hover: Hex | null = null;
+  /** A demon tapped for its explanation (touch has no hover). */
+  private inspectDemonId: string | null = null;
   /** Touch has no hover: the first tap on a reachable hex previews, the second commits. */
   private pendingTouch: Hex | null = null;
   private lastEvents: HellEvent[] = [];
@@ -232,6 +260,8 @@ export class HellController {
       return;
     }
     const u = unitAt(s, h);
+    const dm = s.demons.find((d) => hexKey(d.hex) === hexKey(h));
+    this.inspectDemonId = dm && dm.id !== this.inspectDemonId ? dm.id : null;
     this.selectedId = u && u.owner === s.activePlayer ? u.id : null;
     const g = u ? undefined : gateAt(s, h);
     this.selectedGateId = g && g.mobile && g.owner === s.activePlayer ? g.id : null;
@@ -365,7 +395,11 @@ export class HellController {
     const info = $('selection');
     const u = selectedId ? s.units[selectedId] : undefined;
     const shade = this.selectedGateId ? s.gates.find((g) => g.id === this.selectedGateId) : undefined;
-    if (shade) {
+    const hoverDemon = this.hover ? s.demons.find((d) => hexKey(d.hex) === hexKey(this.hover!)) : undefined;
+    const tutorDemon = hoverDemon ?? s.demons.find((d) => d.id === this.inspectDemonId);
+    if (tutorDemon && !this.spawnKind && !this.offering) {
+      info.innerHTML = demonTutor(s, tutorDemon);
+    } else if (shade) {
       info.textContent =
         gateMoves(s, shade).length > 0
           ? 'Gate-Shade: tap a highlighted hex to move it one step (once a turn). Follow the good wells.'
