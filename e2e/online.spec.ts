@@ -7,8 +7,6 @@ const state = (page: Page) => page.evaluate(() => window.__mana!.state() as Matc
 const game = (page: Page) => page.evaluate(() => window.__mana!.game());
 
 test('two players on two devices: create, invite, play, reconnect', async ({ browser }) => {
-  // Four page loads across two devices, each fetching the full art set: give it room under load.
-  test.setTimeout(60_000);
   const ana = await (await browser.newContext()).newPage();
   const bo = await (await browser.newContext()).newPage();
 

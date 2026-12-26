@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Art tests.** Two new art tests, Concord vs Cinder Throne and Tidecourt vs Thornwild, load everything and check that every unit, building and Hell piece of all four factions, plus the shared Hell pieces and terrain, has its picture. The online test is back to the default timeout.
 - **Camera returns home:** after the computer's turn, the Overworld camera glides back to your army. If the army is too spread out to fit at a readable zoom, it frames your Sovereign instead.
 - **Hell income:** a new HUD stat shows next turn's harvest (Delvers on clean wells). It previews a hovered move and flashes green or red when a move changes it.
 - **Online loading:** for online games, the art waits until after the join step, so the game lookup isn't queued behind the image requests.
