@@ -47,19 +47,14 @@ export const RIVER_CROSSING: OwMap = {
     { x: 570, y: 950 },
     { x: W - 570, y: H - 950 },
   ],
-  // Two safe-ish rifts per side, and one contested at the middle ford.
-  rifts: [
-    { x: 560, y: 1300 },
-    { x: 820, y: 700 },
-    { x: W / 2, y: H / 2 },
-    { x: W - 820, y: H - 700 },
-    { x: W - 560, y: H - 1300 },
-  ],
+  // One rift, at the middle ford: king of the hill.
+  rifts: [{ x: W / 2, y: H / 2 }],
 };
 
 // Point-symmetric (like the whole map): each corner has its twin at (W - x, H - y).
-const lagoon = poly(1010, 590, 1390, 570, 1480, 800, 1390, 1010, 1010, 1030, 920, 800);
-const northChannel = poly(1125, 360, 1285, 360, 1290, 780, 1110, 780);
+// The lagoon is split by a causeway (y 760–840) that carries the one rift at the centre.
+const northLagoon = poly(1010, 590, 1390, 570, 1468, 760, 932, 760);
+const northChannel = poly(1125, 360, 1285, 360, 1290, 740, 1110, 740);
 const northMouth = poly(1135, 0, 1275, 0, 1265, 170, 1145, 170);
 const westChannel = poly(640, 1060, 1000, 860, 1060, 980, 700, 1190);
 const westInlet = poly(470, 1060, 650, 1020, 730, 1180, 600, 1290, 460, 1200);
@@ -68,9 +63,10 @@ const deltaForest2 = poly(1500, 1120, 1680, 1080, 1720, 1240, 1560, 1290);
 const deltaCliff = poly(820, 620, 930, 560, 960, 700, 860, 740);
 
 /**
- * River Delta: a lagoon in the middle, with channels to the north and south edges and an inlet
- * reaching towards each base. The channels have fords: armies cross there, ships can't.
- * Point-symmetric. Water polygons overlap generously so ships sail across the seams.
+ * River Delta: a lagoon in the middle, cut in two by a causeway that carries the map's one rift,
+ * with channels to the north and south edges and an inlet reaching towards each base. Each half
+ * of the lagoon joins one player's inlet. The channels have fords: armies cross there, ships
+ * can't. Point-symmetric. Water polygons overlap generously so ships sail across the seams.
  */
 export const RIVER_DELTA: OwMap = {
   id: 'river-delta',
@@ -78,7 +74,8 @@ export const RIVER_DELTA: OwMap = {
   width: W,
   height: H,
   terrain: [
-    { kind: 'water', points: lagoon },
+    { kind: 'water', points: northLagoon },
+    { kind: 'water', points: mirror(W, H, northLagoon) },
     { kind: 'water', points: northChannel },
     { kind: 'water', points: mirror(W, H, northChannel) },
     { kind: 'water', points: northMouth },
@@ -101,15 +98,8 @@ export const RIVER_DELTA: OwMap = {
     { x: 550, y: 790 },
     { x: W - 550, y: H - 790 },
   ],
-  // Two rifts per side, and one on the bank beside each ford (never on it: buildings block).
-  rifts: [
-    { x: 420, y: 1420 },
-    { x: 760, y: 820 },
-    { x: 1020, y: 265 },
-    { x: W - 1020, y: H - 265 },
-    { x: W - 760, y: H - 820 },
-    { x: W - 420, y: H - 1420 },
-  ],
+  // One rift, on the causeway between the two lagoons: king of the hill.
+  rifts: [{ x: W / 2, y: H / 2 }],
 };
 
 export const OW_MAPS: Record<string, OwMap> = {

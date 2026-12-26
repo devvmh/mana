@@ -60,7 +60,8 @@ export type MatchBotOptions = {
   anchor?: boolean;
 };
 
-const OW_ORDER = ['riftStone', 'barracks', 'granary', 'riftAnchor', 'aerie'] as const;
+// The one Rift Stone sits in the contested middle: raise an army before walking a builder there.
+const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie'] as const;
 
 /**
  * Greedy heuristics, one command at a time:
@@ -94,6 +95,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return role ? forRole(s, me, role) : null;
   }
 
+  const freeRift = (s: OwState) =>
+    s.map.rifts.some((r) => Object.values(s.buildings).every((b) => dist(b.pos, r) > 1));
+
   function nextRole(s: OwState, me: string): string | null {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
@@ -102,9 +106,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       if (id === 'granary' && count('granary') >= wantGranaries) continue;
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
-      if (id === 'riftStone' && count('riftStone') + count('riftAnchor') >= 2) continue;
-      if (id === 'riftStone' && count('riftStone') + count('riftAnchor') >= 1 && count('barracks') === 0)
-        continue;
+      if (id === 'riftStone' && (count('riftStone') + count('riftAnchor') >= 1 || !freeRift(s))) continue;
       if ((id === 'barracks' || id === 'aerie') && count(id) > 0) continue;
       return id;
     }
@@ -145,7 +147,18 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     };
   }
 
-  function stepToward(s: OwState, u: OwUnit, goal: Vec, keepAway = 0): OwAction | null {
+  /**
+   * A goal on a nav-cell edge (like the map centre) belongs to the cell on the unit's side of it.
+   * Otherwise both seats aim at the same cell, and a mirrored map stops playing as a mirror.
+   */
+  function snapGoal(goal: Vec, from: Vec): Vec {
+    const axis = (g: number, f: number) =>
+      g % CELL === 0 ? g + (f < g ? -CELL / 2 : CELL / 2) : (Math.floor(g / CELL) + 0.5) * CELL;
+    return { x: axis(goal.x, from.x), y: axis(goal.y, from.y) };
+  }
+
+  function stepToward(s: OwState, u: OwUnit, target: Vec, keepAway = 0): OwAction | null {
+    const goal = snapGoal(target, u.pos);
     const field = unitCostField(s, u);
     const far = goalDistance(s, u, goal);
     // Ranged units keep at range, measured along the path, so they don't park across a lake from the enemy.
@@ -257,7 +270,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // Thornwild: save for the Rite once there's a claimed rift to perform it on.
     // ...but not while an enemy army is bearing down: units first.
     const mySov = units.find((u) => unitDef(u).sovereign);
-    const underThreat = !!mySov && enemies.filter((o) => dist(o.pos, mySov.pos) < 600).length >= 2;
+    // (Once she's standing on the rift, keep saving: the one rift is never far from the enemy.)
+    const onRift = !!mySov && heldRifts(s, me).some((r) => dist(r, mySov.pos) <= 100);
+    const underThreat = !onRift && !!mySov && enemies.filter((o) => dist(o.pos, mySov.pos) < 600).length >= 2;
     const riteReserve =
       factionOf(s.factions?.[me]).claimsRifts &&
       !(s.rites ?? []).some((r) => r.owner === me) &&
@@ -322,8 +337,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // The Elder Mother walks to a safe claimed rift to perform the Rite (Thornwild's second gate).
     if (d.keywords.includes('rite') && u.movesLeft > 0 && !(s.rites ?? []).some((r) => r.owner === me)) {
       const foes = Object.values(s.units).filter((o) => o.owner !== me);
+      // Safe enough: our army outnumbers theirs around it (the one rift is always contested).
+      const around = (list: OwUnit[], r: Vec) => list.filter((o) => dist(o.pos, r) < 400).length;
       const safe = heldRifts(s, me)
-        .filter((r) => !foes.some((o) => dist(o.pos, r) < 400))
+        .filter((r) => around(foes, r) === 0 || around(army, r) > around(foes, r) + 1)
         .sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
       // Enemies closing in before the Rite is done: fall back to the army.
       const close = foes.filter((o) => !unitDef(o).builder && dist(o.pos, u.pos) < 350);

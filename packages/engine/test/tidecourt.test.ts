@@ -46,11 +46,13 @@ const cellCost = (f: ReturnType<typeof costField>, p: { x: number; y: number }) 
 describe('water and movement domains', () => {
   it('ships stay in water, ground stays on land, amphibious goes anywhere but cliffs', () => {
     const m = RIVER_DELTA;
-    const lagoon = { x: 1200, y: 800 };
+    const lagoon = { x: 1200, y: 670 };
     const land = { x: 300, y: 300 };
-    expect(exactClearance(m, lagoon, 'naval')).toBeGreaterThan(100);
+    expect(exactClearance(m, lagoon, 'naval')).toBeGreaterThan(60);
     expect(exactClearance(m, lagoon, 'ground')).toBeLessThan(0);
-    expect(exactClearance(m, lagoon, 'amphibious')).toBeGreaterThan(100);
+    expect(exactClearance(m, lagoon, 'amphibious')).toBeGreaterThan(60);
+    // The causeway between the two lagoons, where the rift is, is dry land.
+    expect(exactClearance(m, m.rifts[0]!, 'ground')).toBeGreaterThan(30);
     expect(exactClearance(m, land, 'naval')).toBeLessThan(0);
   });
 
@@ -67,21 +69,24 @@ describe('water and movement domains', () => {
       });
     // Ground: from one base to the other.
     expect(cellCost(q('ground', RIVER_DELTA.starts[0]!), RIVER_DELTA.starts[1]!)).toBeLessThan(Infinity);
-    // Ships: from the west inlet across the lagoon to the east inlet, but not out to the north edge.
+    // Ships: from the west inlet into the south lagoon and down its channel, but not over the
+    // causeway into the north lagoon (the east inlet's), nor out to the north edge.
     const ships = q('naval', { x: 560, y: 1150 });
-    expect(cellCost(ships, { x: 1840, y: 450 })).toBeLessThan(Infinity);
+    expect(cellCost(ships, { x: 1200, y: 930 })).toBeLessThan(Infinity);
+    expect(cellCost(ships, { x: 1200, y: 1100 })).toBeLessThan(Infinity);
+    expect(cellCost(ships, { x: 1840, y: 450 })).toBe(Infinity);
     expect(cellCost(ships, { x: 1200, y: 60 })).toBe(Infinity);
   });
 
   it('a Tide Queen wades across the lagoon; a Cinder Thrall cannot', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const queen = put(s, 'tide-sovereign', 'p1', 900, 800, { movesLeft: 600 });
-    const r = applyOwCommand(s, { type: 'move', unitId: queen.id, to: { x: 1200, y: 800 } });
+    const queen = put(s, 'tide-sovereign', 'p1', 1520, 670, { movesLeft: 600 });
+    const r = applyOwCommand(s, { type: 'move', unitId: queen.id, to: { x: 1200, y: 670 } });
     expect(r.ok).toBe(true);
     s.activePlayer = 'p2';
-    const thrall = put(s, 'cin-thrall', 'p2', 900, 800, { movesLeft: 600 });
-    expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: { x: 1200, y: 800 } }).ok).toBe(false);
+    const thrall = put(s, 'cin-thrall', 'p2', 1520, 670, { movesLeft: 600 });
+    expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: { x: 1200, y: 670 } }).ok).toBe(false);
   });
 
   it('the Harbor must be built afloat, and launches leviathans onto the water', () => {

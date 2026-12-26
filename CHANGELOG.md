@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **One Rift Stone per map: king of the hill.** Both maps now have a single rift, in the middle. Whoever builds a Rift Stone there (or claims it, for Thornwild) can raise the second Hellgate.
+  - River Crossing keeps the one at the middle ford.
+  - River Delta's lagoon is now split by a land causeway that carries the rift. Each half of the lagoon joins one player's inlet, so fleets no longer sail from base to base; they meet on either side of the causeway.
+  - The bots build a Barracks before sending a builder to the middle. The Thornwild bot's Elder Mother performs the Rite there once her army outnumbers the enemy's around it, and keeps saving for it while she stands on the rift.
+  - Bots aiming at a point on a nav-cell edge (like the map centre) now aim at the cell on their own side, so mirrored maps still play as mirrors.
 - **Matches survive a reload.** An offline match (hot-seat or against the computer) is saved in the browser after every change and picked back up when the same URL is opened again, so restarting the dev server (which makes the page reload) no longer ends your game. A "Resumed your game" note says so. The five most recent matches are kept; a finished match is forgotten. Add `&fresh=1` to the URL to start that match over. Online games already lived on the server.
 - **Thornwild: the woods shield them.** Each hit on a Thornwild ground unit standing in a forest does 1 less damage, never below 1. Attack previews show it, the unit panel says "woods −1 dmg", and the faction blurb mentions it. It's a new faction setting, `forestGuard`, so mods can use it too. The bots rarely fight in forests (3 of 95 hits on Thornwild in a sample of bot games), so the balance sims barely register it; 1 is a cautious start.
 - **Painted bridges.** Concord, Cinder Throne and Tidecourt bridges now use their own painted deck textures. Each is laid across the deck and repeated along it, with a thin owner-coloured edge. Textures live in each faction's art folder as `<prefix>-bridge.webp`. The art tests now expect them.
