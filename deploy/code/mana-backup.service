@@ -1,0 +1,10 @@
+# Nightly online backup of the games database (sqlite3 .backup is safe while the server runs).
+# Keeps 14 days in /srv/mana/backups.
+[Unit]
+Description=Back up the Mana database
+
+[Service]
+Type=oneshot
+User=mana
+Group=mana
+ExecStart=/usr/bin/bash -c 'sqlite3 /srv/mana/data/mana.sqlite ".backup /srv/mana/backups/mana-$(date +%%Y%%m%%d).sqlite" && find /srv/mana/backups -name "mana-*.sqlite" -mtime +14 -delete'
