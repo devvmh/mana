@@ -12,6 +12,11 @@ import {
   roundVec,
   calledCost,
   camouflaged,
+  unloadSpots,
+  canBoard,
+  applyOwCommand,
+  canScorch,
+  seenBy,
   siteNeeds,
   gaitOf,
   canForage,
@@ -371,6 +376,29 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       .filter(({ p }) => !p.attackerDies || p.kills)
       .sort((a, b) => score(b.t, b.p) - score(a.t, a.p));
     if (targets[0]) return { type: 'attack', unitId: u.id, targetId: targets[0].t.id };
+    if (d.keywords.includes('carry')) return carrierCommand(s, me, u);
+    // Pyromancers: nothing to hit, but enemies are closing in (or it has already moved)? Set the
+    // ground between them alight, so several fires make a wall.
+    if (d.keywords.includes('burn') && !u.hasAttacked) {
+      const sov = Object.values(s.units).find((o) => o.owner === me && unitDef(o).sovereign);
+      const foe = Object.values(s.units)
+        .filter((o) => o.owner !== me && !unitDef(o).air)
+        .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0];
+      if (foe) {
+        const dd = dist(foe.pos, u.pos);
+        const reach = d.range + d.radius - 5;
+        const defending = !!sov && dist(foe.pos, sov.pos) < 500;
+        const burning = (s.burns ?? []).some((f) => f.owner === me && dist(f.pos, foe.pos) < f.r);
+        if (dd > reach && dd <= reach + 220 && (u.movesLeft <= 0 || defending) && !burning) {
+          const k = reach / dd;
+          const pos = roundVec({
+            x: u.pos.x + (foe.pos.x - u.pos.x) * k,
+            y: u.pos.y + (foe.pos.y - u.pos.y) * k,
+          });
+          if (canScorch(s, u, pos) === null) return { type: 'scorch', unitId: u.id, pos };
+        }
+      }
+    }
     if (planRite(s, u).ok) return { type: 'rite', unitId: u.id };
     // The Elder Mother walks to a safe claimed rift to perform the Rite (Thornwild's second gate).
     if (d.keywords.includes('rite') && u.movesLeft > 0 && !(s.rites ?? []).some((r) => r.owner === me)) {
@@ -469,12 +497,70 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     if (!goal) return null;
     const keep = d.range > 100 ? d.range * 0.8 : 0;
+    // The long way round the water? Climb aboard a friendly carrier close by (a Thresher).
+    const ride = ferryFor(s, me, u, goal);
+    if (ride) return ride;
     return stepToward(s, u, goal, keep);
   }
 
+  /** Board (or walk up to) a friendly empty carrier to cross water toward `goal`, if that's quicker. */
+  function ferryFor(s: OwState, me: string, u: OwUnit, goal: Vec): OwAction | null {
+    const d = unitDef(u);
+    if (d.air || (d.domain !== undefined && d.domain !== 'ground')) return null;
+    // Worth it when walking round costs much more than the crossing (and a good deal of ground).
+    const straight = dist(u.pos, goal);
+    const walk = goalDistance(s, u, goal)(u.pos);
+    if (!(walk > straight * 1.6 && walk - straight > 250)) return null;
+    const carriers = Object.values(s.units)
+      .filter((c) => c.owner === me && unitDef(c).keywords.includes('carry') && !c.cargo)
+      .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos));
+    const ready = carriers.find((c) => canBoard(s, u.id, c.id) === null);
+    if (ready) return { type: 'board', unitId: u.id, carrierId: ready.id };
+    const near = carriers.find((c) => dist(c.pos, u.pos) < u.movesLeft + 60);
+    if (!near) return null;
+    const step = stepToward(s, u, near.pos, unitDef(near).radius + d.radius + 8);
+    return step;
+  }
+
+  /**
+   * A carrier (the Thresher): with a rider aboard, swim toward the enemy and land it on the far
+   * shore; empty, keep close to a land unit that has a long walk ahead.
+   */
+  function carrierCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
+    const enemySov = Object.values(s.units).find((o) => o.owner !== me && unitDef(o).sovereign);
+    if (u.cargo) {
+      // Carry the rider to the nearest enemy on land (or their Sovereign).
+      const foe = Object.values(s.units)
+        .filter((o) => o.owner !== me && !unitDef(o).air && (unitDef(o).domain ?? 'ground') !== 'naval')
+        .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0];
+      const goal = foe?.pos ?? enemySov?.pos;
+      if (!goal) return null;
+      const best = unloadSpots(s, u.id).sort((a, b) => dist(a, goal) - dist(b, goal))[0];
+      // Land close to it, or wherever is nearest once the carrier can swim no further this turn.
+      if (best && (dist(best, goal) < 450 || (u.movesLeft <= 0 && dist(best, goal) < dist(u.pos, goal))))
+        return { type: 'unload', carrierId: u.id, to: best };
+      return u.movesLeft > 0 ? stepToward(s, u, goal, 0) : null;
+    }
+    if (u.movesLeft <= 0) return null;
+    // Wait by the nearest friend facing a long walk round the water.
+    const goal = enemySov?.pos;
+    if (!goal) return null;
+    const walker = Object.values(s.units)
+      .filter((o) => o.owner === me && !unitDef(o).air && (unitDef(o).domain ?? 'ground') === 'ground')
+      .filter((o) => !unitDef(o).builder && !unitDef(o).sovereign)
+      .filter((o) => {
+        const walk = goalDistance(s, o, goal)(o.pos);
+        return walk > dist(o.pos, goal) * 1.6 && walk - dist(o.pos, goal) > 250;
+      })
+      .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0];
+    if (!walker || dist(walker.pos, u.pos) < unitDef(u).radius + unitDef(walker).radius + 20) return null;
+    return stepToward(s, u, walker.pos, unitDef(u).radius + unitDef(walker).radius + 10);
+  }
+
   function overworldCommand(s: MatchState): MatchCommand {
-    const ow = s.ow;
     const me = activePlayer(s);
+    // Decide on what this seat can see: hidden Treewalkers in the woods aren't there for it.
+    const ow = seenBy(s.ow, me);
     const key = `${ow.turn}:${me}`;
     if (key !== doneKey) {
       doneKey = key;
@@ -494,6 +580,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         unitDef(u).builder && !u.hasAttacked ? builderCommand(ow, me, u) : armyCommand(ow, me, u, army);
       // One move per unit per turn (then it may still attack), so a stuck plan can't loop forever.
       const moving = cmd?.type === 'move' || cmd?.type === 'moveAttack';
+      // A plan made blind can bump into an unseen Treewalker: drop it and move on.
+      if (cmd && ow !== s.ow && !applyOwCommand(s.ow, cmd).ok) {
+        done.add(u.id);
+        continue;
+      }
       if (cmd && !(moving && done.has(`${u.id}:m`))) {
         if (moving) done.add(`${u.id}:m`);
         return { type: 'ow', cmd };
