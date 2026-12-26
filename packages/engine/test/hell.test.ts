@@ -346,24 +346,18 @@ describe('wanderers', () => {
   });
 });
 
-describe('greed: deep harvests draw demons from afar', () => {
-  const deep = (s: HellState, q: number, r: number) =>
-    (s.map.wells[`${q},${r}`] = { hex: hex(q, r), yield: s.tuning.greed.yield });
+describe('scent: rich harvests carry far', () => {
+  const well = (s: HellState, q: number, r: number, y: number) =>
+    (s.map.wells[`${q},${r}`] = { hex: hex(q, r), yield: y });
+  const planOf = (s: HellState, id: string) => planAllDemons(s).find((p) => p.demonId === id)!;
 
-  it('a Delver on a deep well draws the nearest demon past its territory, which catches it', () => {
+  it('a Delver on a deep well is noticed from 7 hexes away, past the lair, and gets eaten', () => {
     const s = blank();
-    deep(s, 0, 0);
-    addUnit(s, 'delver', { q: 0, r: 0 });
-    const near = addDemon(s, { q: 7, r: 0 });
-    const far = addDemon(s, { q: -7, r: 7 });
-    // 7 hexes away: well outside sense (4) and the lair's hunt range (5).
-    const plan = planAllDemons(s).find((p) => p.demonId === near)!;
-    expect(plan.lured).toBe(true);
-    expect(plan.target).toEqual(hex(0, 0));
-    expect(plan.path.length).toBe(1);
-    // Only one demon answers.
-    expect(planAllDemons(s).find((p) => p.demonId === far)!.lured).toBeFalsy();
-    // It keeps coming until it eats the Delver.
+    well(s, 0, 0, 4);
+    const u = addUnit(s, 'delver', { q: 0, r: 0 });
+    expect(unitAttraction(s, u)).toBe(4);
+    const d = addDemon(s, { q: 7, r: 0 });
+    expect(planOf(s, d).target).toEqual(hex(0, 0));
     let caught = false;
     for (let i = 0; i < 10 && !caught; i++) {
       const events: HellEvent[] = [];
@@ -373,15 +367,20 @@ describe('greed: deep harvests draw demons from afar', () => {
     expect(caught).toBe(true);
   });
 
-  it('a shallow well draws nothing, and Heat near a demon holds it', () => {
+  it('a shallow or middling well is only noticed close up', () => {
     const s = blank();
-    s.map.wells['0,0'] = { hex: hex(0, 0), yield: 2 };
+    well(s, 0, 0, 2);
     addUnit(s, 'delver', { q: 0, r: 0 });
     const d = addDemon(s, { q: 7, r: 0 });
-    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBeFalsy();
-    deep(s, 0, 0);
-    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBe(true);
-    s.heat['6,0'] = 2;
-    expect(planAllDemons(s).find((p) => p.demonId === d)!.lured).toBeFalsy();
+    expect(planOf(s, d).target).not.toEqual(hex(0, 0));
+  });
+
+  it('fresh Heat closer to the demon wins over a far deep harvest', () => {
+    const s = blank();
+    well(s, 0, 0, 4);
+    addUnit(s, 'delver', { q: 0, r: 0 });
+    const d = addDemon(s, { q: 7, r: 0 });
+    s.heat['6,0'] = 4;
+    expect(planOf(s, d).target).toEqual(hex(6, 0));
   });
 });

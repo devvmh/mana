@@ -31,11 +31,12 @@ export const DEFAULT_HELL_TUNING = {
   /** huntRange: residents only chase hexes within this distance of their lair (territorial). */
   demon: { sense: 4, move: 1, catchesPerPhase: 1, leash: 3, huntRange: 5 },
   /**
-   * Greed: a Delver harvesting a well that pays at least `yield` (the deep wells) draws the
-   * nearest resident demon within `range`, beyond its usual sense and territory, unless that demon
-   * is distracted by Heat or Sin it already senses. One demon answers each greedy harvest.
+   * Scent. A Delver harvesting a clean well is `yield - harvestBelow` more attractive (a deep
+   * well: +3). Strong scents carry: for every point of attraction above `carryFrom`, a demon
+   * notices it `carryPerPoint` hexes farther away, and strays that much farther from its lair to
+   * chase it. So a deep-well harvest (attraction 4) is noticed from 10 hexes, nearly anywhere.
    */
-  greed: { yield: 4, range: 12 },
+  scent: { harvestBelow: 1, carryFrom: 2, carryPerPoint: 3 },
   larva: { hp: 3, move: 2, attack: 2, sense: 3 },
   husk: { hp: 3 },
   sin: { threshold: 12, drainPerTurn: 1 },

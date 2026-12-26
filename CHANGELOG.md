@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Scent replaces the greed lure.** No more special "lured" demons. Harvesting simply makes a Delver more attractive (a deep well: +3), and strong attractions carry farther: each point above 2 is noticed 3 hexes farther away and draws a demon 3 hexes past its territory. So a deep-well harvest usually brings a demon, unless something juicier like fresh Heat is closer to it. The gold $ is gone.
 - **Tidecourt swims fast.** Tidecourt units (ships included) move at double speed in water, through a new `water` stride. Bridge decks don't count as water.
 - **Home ground.** Tidecourt now starts afloat in the nearest lake on its half, with its Hall on the shore, and Thornwild starts in the nearest forest. Skyhold and Cinder start as before. Faction files gain `start.home` (`land`, `water` or `forest`). The mirror test now has each seat play against a passing opponent, because forward starts let the first moves meet.
 - **Pyromancers set fires.**
