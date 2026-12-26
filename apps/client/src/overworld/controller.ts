@@ -2,6 +2,7 @@ import {
   applyOwCommand,
   approachSpot,
   orderRoute,
+  canQueue,
   CAMO_REVEAL,
   camouflaged,
   attackableTargets,
@@ -288,6 +289,12 @@ export class OwController {
         return `${name(e.unitId)} has its orders: it will march at the end of each turn.`;
       case 'orderDone':
         return `${name(e.unitId)} reaches its flag.`;
+      case 'queued':
+        return BUILDING_DEFS[e.defId]
+          ? `${name(e.unitId)} sets off to build a ${BUILDING_DEFS[e.defId]!.name}; it starts the turn it arrives.`
+          : `${name(e.unitId)} sets off; it will call up a ${UNIT_DEFS[e.defId]?.name ?? e.defId} when it gets there.`;
+      case 'queueDropped':
+        return `${name(e.unitId)} gives up on the ${BUILDING_DEFS[e.defId]?.name ?? UNIT_DEFS[e.defId]?.name ?? e.defId}: ${e.reason}.`;
       case 'orderBlocked':
         return `${name(e.unitId)} can't get any further toward its flag this turn.`;
       case 'riftClaimed':
@@ -357,7 +364,13 @@ export class OwController {
     if (sel && this.placing) {
       const plan = planBuild(s, sel.id, this.placing, p);
       if (plan.ok) this.dispatch({ type: 'build', unitId: sel.id, defId: this.placing, pos: p });
-      else toast(plan.error);
+      else if (typeof canQueue(s, sel, this.placing, p) !== 'string')
+        // Out of reach (or short of mana) this turn: walk there and build on arrival.
+        this.dispatch({ type: 'queue', unitId: sel.id, defId: this.placing, pos: p });
+      else
+        toast(
+          plan.error === 'too far from the builder' ? String(canQueue(s, sel, this.placing, p)) : plan.error,
+        );
       return;
     }
     if (sel && this.unloading) {
@@ -578,11 +591,14 @@ export class OwController {
   private ghost(sel: OwUnit | undefined) {
     if (!sel || !this.placing || !this.hoverPoint) return null;
     const plan = planBuild(this.state, sel.id, this.placing, this.hoverPoint);
+    const queued = plan.ok ? null : canQueue(this.state, sel, this.placing, this.hoverPoint);
     const span = plan.ok ? plan.span : planBridge(this.state.map, this.hoverPoint);
+    const snapped = plan.ok ? plan.pos : queued && typeof queued !== 'string' ? queued.pos : this.hoverPoint;
     return {
       defId: this.placing,
-      pos: plan.ok ? plan.pos : this.hoverPoint,
+      pos: snapped,
       ok: plan.ok,
+      queue: !!queued && typeof queued !== 'string',
       ...(span && BUILDING_DEFS[this.placing]?.bridge ? { span } : {}),
     };
   }
@@ -611,6 +627,13 @@ export class OwController {
       inspectOutline: this.inspectOutline(),
       hoverApproach: this.hoverApproach,
       hoverOrder: this.hoverOrder,
+      queuedSites: Object.values(this.state.units)
+        .filter((u) => u.owner === this.state.activePlayer && u.queued)
+        .map((u) => ({
+          defId: u.queued!.defId,
+          pos: u.queued!.pos,
+          building: !!BUILDING_DEFS[u.queued!.defId],
+        })),
       orders: Object.values(this.state.units)
         .filter((u) => u.owner === this.state.activePlayer && u.order)
         .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
@@ -674,11 +697,14 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
             const ud = UNIT_DEFS[id]!;
+            // Walking somewhere? Then the button queues the call-up for when it arrives.
+            if (sel.order && !sel.queued)
+              return `<button type="button" data-call-at="${id}" title="Call up a ${ud.name} when it reaches its flag">${ud.name} at flag <span class="cost">${calledCost(id)}</span></button>`;
             const why = canTrainFrom(s, sel.id, id);
             return `<button type="button" data-call="${id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
           })
@@ -694,8 +720,15 @@ export class OwController {
         buttons += `<button type="button" data-board="${c.id}" title="Climb aboard; it carries you across the water">Board ${unitDef(c).name}</button>`;
         break;
       }
-      if (sel.order) {
-        buttons += `<button type="button" data-act="cancel-order" title="Stop walking to the flag">Cancel order</button>`;
+      if (sel.queued) {
+        const q = sel.queued;
+        const bd = BUILDING_DEFS[q.defId];
+        const cost = bd ? bd.cost : calledCost(q.defId);
+        const what = bd ? `build a ${bd.name}` : `call up a ${UNIT_DEFS[q.defId]?.name ?? q.defId}`;
+        info.innerHTML += `<br><span class="gold">Queued: ${what}${mana < cost ? ` · waiting for ${cost} mana` : sel.order ? ' · on the way' : ''}</span>`;
+      }
+      if (sel.order || sel.queued) {
+        buttons += `<button type="button" data-act="cancel-order" title="Stop walking to the flag and drop any queued job">${sel.queued ? 'Cancel job' : 'Cancel order'}</button>`;
       }
       if (d.keywords.includes('forage')) {
         buttons += `<button type="button" data-act="forage" ${canForage(s, sel) ? 'title="+1 Hell Food this turn"' : 'disabled title="Stand in a forest, before acting"'}>Forage</button>`;
@@ -774,6 +807,8 @@ export class OwController {
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
       if (btn.dataset.call && sel)
         this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });
+      if (btn.dataset.callAt && sel?.order)
+        this.dispatch({ type: 'queue', unitId: sel.id, defId: btn.dataset.callAt, pos: sel.order });
       if (btn.dataset.board && sel)
         this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
       if (btn.dataset.act === 'unload' && sel) {

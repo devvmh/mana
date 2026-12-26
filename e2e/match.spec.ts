@@ -204,3 +204,24 @@ test('a reload (or a dev server restart) resumes the match; ?fresh=1 starts over
   expect((await state(page)).ow.activePlayer).toBe('p1');
   expect(page.url()).not.toContain('fresh');
 });
+
+test('queue a build far from the builder: it walks there and builds on arrival', async ({ page }) => {
+  await open(page, 'e2e-queue');
+  const s = await state(page);
+  const builder = Object.values(s.ow.units).find((u) => u.owner === 'p1' && u.defId === 'builder')!;
+  const b = await toScreen(page, builder.pos);
+  await page.mouse.click(b.x, b.y);
+  await page.locator('[data-build="barracks"]').click();
+  const far = await toScreen(page, { x: builder.pos.x + 20, y: builder.pos.y - 450 });
+  await page.mouse.click(far.x, far.y);
+  const after = await page.evaluate(
+    (id) =>
+      (window.__mana!.state() as { ow: { units: Record<string, { queued?: { defId: string } }> } }).ow.units[
+        id
+      ],
+    builder.id,
+  );
+  expect(after?.queued?.defId).toBe('barracks');
+  await expect(page.locator('#ow-selection')).toContainText('Queued: build a Barracks');
+  await expect(page.locator('[data-act="cancel-order"]')).toHaveText('Cancel job');
+});

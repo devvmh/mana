@@ -2,6 +2,9 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Queued builds.** While placing a building, tap anywhere you could build, even far from the builder (the spot shows gold instead of green). The builder walks there at the end of each turn and starts building the turn it arrives. If you're short of mana when it gets there, it waits; if the site becomes impossible (someone builds on the rift first), it gives up and the log says why. A dashed gold ring marks the site, the panel shows "Queued: build a Barracks · on the way" (or "waiting for 8 mana"), and Cancel job drops it. Moving the builder by hand also cancels it.
+  - Elders (and the Thornwild Sovereign): give one a far-off flag, then its call-up buttons read "… at flag" and call the unit up when it arrives.
+  - New engine command `queue`.
 - **One Rift Stone per map: king of the hill.** Both maps now have a single rift, in the middle. Whoever builds a Rift Stone there (or claims it, for Thornwild) can raise the second Hellgate.
   - River Crossing keeps the one at the middle ford.
   - River Delta's lagoon is now split by a land causeway that carries the rift. Each half of the lagoon joins one player's inlet, so fleets no longer sail from base to base; they meet on either side of the causeway.
