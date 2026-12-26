@@ -2,6 +2,15 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Treewalker camouflage** (new `camouflage` keyword):
+  - **Start:** Thornwild's Treewalker starts in the forest on its own half nearest the enemy (new `"forest": true` start-slot option).
+  - **Camouflage:** in a forest, only enemies within 80 can attack it, so archers can't pick it off from range. It's drawn faded and ringed with leaves; full hiding waits for fog of war.
+  - **Forest ambush:** its attacks from a forest draw no retaliation.
+  - **Bot:** a camouflaged Treewalker lies in ambush until the army marches or an enemy comes close.
+- **Balance pass, part 2:**
+  - **Thornwild bot:** claims rifts only on its own half (lone claimers deep in enemy land were picked off). It saves for the Rite only when no enemy army is near. The Elder Mother falls back to the army if enemies close in before the Rite.
+  - **Stormcrow:** tougher, 11 HP and 4 attack (was 8 and 3).
+  - **Results** (win %, all pairings, 8 games a seat): Thornwild **42%** on River Crossing (was 19%) and **31%** on the Delta (was 27%). Concord 47/50, Cinder 42/23, Tidecourt 28/39. The weak spots are now Tidecourt on River Crossing and Cinder on the Delta.
 - **Bot plays Thornwild properly (balance pass, part 1):**
   - **The Rite:** the Elder Mother now walks to a safe claimed rift and performs it, after saving 15 mana. The bot never did before: it never moved the Sovereign, and its call-ups spent every mana. Without the Rite's second gate, Thornwild was stuck at Hell's 5-unit cap while the others reached 9.
   - **Starting army:** Thornwild now also starts with a Treewalker. Cinder starts with four fighters and a hall that trains at normal price; Thornwild had three, and pays 25% extra per call-up.

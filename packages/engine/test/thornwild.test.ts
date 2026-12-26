@@ -3,7 +3,12 @@ import {
   applyHellCommand,
   applyMatchCommand,
   applyOwCommand,
+  attackableTargets,
   calledCost,
+  camouflaged,
+  inForest,
+  OW_MAPS,
+  previewAttack,
   gateMoves,
   heldRifts,
   newMatch,
@@ -157,5 +162,61 @@ describe('the Wandering Gate', () => {
     expect(back.hex).toEqual(g.home);
     // Concord's gate doesn't wander.
     expect(s.gates.find((x) => x.owner === 'p2')!.mobile).toBeFalsy();
+  });
+});
+
+describe('Treewalker: camouflage and forest ambush', () => {
+  // A clear forest spot on River Crossing, with open ground 150 to its left.
+  const setup = () => {
+    const s = match().ow;
+    s.units = {};
+    s.buildings = {};
+    const tree = Object.values(match().ow.units).find(
+      (u) => u.defId === 'thorn-treewalker' && u.owner === 'p1',
+    )!;
+    const t = put(s, 'thorn-treewalker', 'p1', tree.pos.x, tree.pos.y);
+    return { s, t };
+  };
+
+  it('starts in a forest on its own half, nearest the enemy, on every map', () => {
+    for (const map of Object.values(OW_MAPS)) {
+      const m = newMatch({ seed: 'f', factions: { p1: 'thornwild', p2: 'thornwild' }, map });
+      for (const p of ['p1', 'p2']) {
+        const t = Object.values(m.ow.units).find((u) => u.owner === p && u.defId === 'thorn-treewalker')!;
+        const own = m.ow.map.starts[p === 'p1' ? 0 : 1]!;
+        const other = m.ow.map.starts[p === 'p1' ? 1 : 0]!;
+        expect(inForest(map, t.pos), `${map.id} ${p}`).toBe(true);
+        expect(Math.hypot(t.pos.x - own.x, t.pos.y - own.y)).toBeLessThan(
+          Math.hypot(t.pos.x - other.x, t.pos.y - other.y),
+        );
+      }
+    }
+  });
+
+  it('in a forest, it can only be attacked from within 80', () => {
+    const { s, t } = setup();
+    expect(camouflaged(s, t)).toBe(true);
+    s.activePlayer = 'p2';
+    // A Longbow (range 240) in range but 150 away can't see it...
+    const far = put(s, 'sky-longbow', 'p2', t.pos.x, t.pos.y + 150 + 16 + 12);
+    expect(attackableTargets(s, far).map((x) => x.id)).not.toContain(t.id);
+    // ...one within 80 can.
+    const near = put(s, 'sky-longbow', 'p2', t.pos.x, t.pos.y - (60 + 16 + 12));
+    expect(attackableTargets(s, near).map((x) => x.id)).toContain(t.id);
+    // Out of the forest, it's an ordinary target.
+    t.pos = { x: 300, y: 300 };
+    far.pos = { x: 300, y: 300 + 150 + 28 };
+    expect(inForest(s.map, t.pos)).toBe(false);
+    expect(attackableTargets(s, far).map((x) => x.id)).toContain(t.id);
+  });
+
+  it('attacking from a forest draws no retaliation; from open ground it does', () => {
+    const { s, t } = setup();
+    s.activePlayer = 'p1';
+    const foe = put(s, 'sky-spearman', 'p2', t.pos.x + 16 + 12 + 4, t.pos.y);
+    expect(previewAttack(s, t, foe.id)!.retaliation).toBe(0);
+    t.pos = { x: 300, y: 300 };
+    foe.pos = { x: 332, y: 300 };
+    expect(previewAttack(s, t, foe.id)!.retaliation).toBeGreaterThan(0);
   });
 });

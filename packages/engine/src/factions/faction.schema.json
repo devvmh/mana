@@ -105,6 +105,7 @@
                 "splash",
                 "persist",
                 "ambush",
+                "camouflage",
                 "burn",
                 "heal",
                 "convert",
@@ -320,6 +321,10 @@
               "defId": {
                 "type": "string",
                 "pattern": "^[a-z][a-zA-Z0-9-]*$"
+              },
+              "forest": {
+                "description": "Start in the forest on your half nearest the enemy, instead of at dx/dy.",
+                "type": "boolean"
               }
             },
             "required": ["dx", "dy", "defId"]

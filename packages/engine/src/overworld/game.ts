@@ -2,6 +2,7 @@ import { seedRng } from '../rng.ts';
 import { dist, distToSegment, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
+  CELL,
   type CostField,
   costField,
   exactClearance,
@@ -137,10 +138,36 @@ export function newMatchOverworld(opts: {
     const at = (dx: number, dy: number) => ({ x: start.x + dx * f, y: start.y + dy * f });
     const hall = faction.start.hall;
     if (hall) addBuilding(s, owner, hall.defId, at(hall.dx, hall.dy), 0);
-    for (const slot of faction.start.army) addUnit(s, owner, slot.defId, at(slot.dx, slot.dy));
+    for (const slot of faction.start.army) {
+      const forest = slot.forest ? forestStart(s, start, slot.defId) : null;
+      addUnit(s, owner, slot.defId, forest ?? at(slot.dx, slot.dy));
+    }
     s.mana[owner] = faction.start.mana;
   });
   return s;
+}
+
+/**
+ * A start spot in the forest on this seat's half that's nearest the enemy (Thornwild's Treewalker
+ * starts there). Mirrored maps give mirrored spots. Null if the half has no usable forest.
+ */
+function forestStart(s: OwState, start: Vec, defId: string): Vec | null {
+  const d = UNIT_DEFS[defId];
+  if (!d) return null;
+  const { width: W, height: H } = s.map;
+  const enemy = { x: W - start.x, y: H - start.y };
+  const mine = (p: Vec) => dist(p, start) < dist(p, enemy);
+  let best: Vec | null = null;
+  // Cell centres only, so the spot and its mirror image are both on the grid.
+  for (let y = CELL / 2; y < H; y += CELL) {
+    for (let x = CELL / 2; x < W; x += CELL) {
+      const p = { x, y };
+      if (!mine(p) || !inForest(s.map, p) || exactClearance(s.map, p) < d.radius + 2) continue;
+      if (Object.values(s.units).some((u) => dist(u.pos, p) < unitDef(u).radius + d.radius + 4)) continue;
+      if (!best || dist(p, enemy) < dist(best, enemy)) best = p;
+    }
+  }
+  return best;
 }
 
 export const cloneOwState = (s: OwState): OwState => JSON.parse(JSON.stringify(s)) as OwState;
@@ -269,7 +296,8 @@ export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPr
   if (bu && !kills) {
     const db = unitDef(bu);
     const aTarget = targetOf(s, a.id)!;
-    const ambush = unitDef(a).keywords.includes('ambush');
+    // Ambush, or Camouflage attacking from a forest: the target never sees it coming.
+    const ambush = unitDef(a).keywords.includes('ambush') || camouflaged(s, a);
     if (
       !ambush &&
       !db.keywords.includes('stiff') &&
@@ -319,7 +347,7 @@ export function approachSpot(s: OwState, u: OwUnit, targetId: string, field?: Co
       for (let k = 0; k < 32; k++) {
         const a = (k / 32) * Math.PI * 2;
         const p = roundVec({ x: c.x + r * Math.cos(a), y: c.y + r * Math.sin(a) });
-        if (!inRange({ ...u, pos: p }, t)) continue;
+        if (!inRange({ ...u, pos: p }, t) || !visibleTo(s, { ...u, pos: p }, t)) continue;
         const plan = planMove(s, u, p, f);
         if (plan && (!best || plan.cost < best.cost)) best = { pos: p, cost: plan.cost };
       }
@@ -329,10 +357,23 @@ export function approachSpot(s: OwState, u: OwUnit, targetId: string, field?: Co
   return null;
 }
 
+/** Camouflage: a unit with the keyword, standing in a forest, can only be attacked from close by. */
+export const CAMO_REVEAL = 80;
+export const camouflaged = (s: OwState, u: OwUnit): boolean =>
+  unitDef(u).keywords.includes('camouflage') && inForest(s.map, u.pos);
+
+/** Can `a` attack `t` from where it stands (ignoring range)? A camouflaged unit only shows up close. */
+const visibleTo = (s: OwState, a: OwUnit, t: Target): boolean => {
+  const tu = s.units[t.id];
+  return !tu || !camouflaged(s, tu) || gap(a, t) <= CAMO_REVEAL;
+};
+
 export function attackableTargets(s: OwState, u: OwUnit): Target[] {
   if (!canActOw(s, u) || u.hasAttacked) return [];
   const d = unitDef(u);
-  return allTargets(s).filter((o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o));
+  return allTargets(s).filter(
+    (o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o) && visibleTo(s, u, o),
+  );
 }
 
 /** Heal: an action that restores HP to wounded friendly units around the healer (not itself). */
