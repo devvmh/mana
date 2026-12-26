@@ -3,6 +3,9 @@ import {
   applyHellCommand,
   applyOwCommand,
   attackableTargets,
+  BUILDING_DEFS,
+  calledCost,
+  canTrainFrom,
   economyOf,
   costField,
   exactClearance,
@@ -312,16 +315,19 @@ describe('bridges', () => {
 });
 
 describe('Fishing Boat', () => {
-  it('the Hall launches one on the water; it feeds Hell while it sails and cannot attack', () => {
+  it('a Coral-shaper launches one onto the water beside it; it feeds Hell while it sails and cannot attack', () => {
     const m = newMatch({ seed: 'fish', factions: { p1: 'tidecourt', p2: 'cinder' } });
     const s = m.ow;
     const hall = Object.values(s.buildings).find((b) => b.owner === 'p1')!;
+    expect(BUILDING_DEFS[hall.defId]!.trains).not.toContain('tide-fishingBoat');
+    const shaper = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'tide-builder')!;
     const before = economyOf(s, 'p1');
-    const spot = trainSpot(s, hall, 'tide-fishingBoat');
-    expect(spot).not.toBeNull();
     s.mana.p1 = 20;
-    const r = applyOwCommand(s, { type: 'train', buildingId: hall.id, defId: 'tide-fishingBoat' });
+    expect(calledCost('tide-fishingBoat')).toBe(UNIT_DEFS['tide-fishingBoat']!.cost);
+    expect(canTrainFrom(s, shaper.id, 'tide-fishingBoat')).toBeNull();
+    const r = applyOwCommand(s, { type: 'trainFrom', unitId: shaper.id, defId: 'tide-fishingBoat' });
     if (!r.ok) throw new Error(r.error);
+    expect(r.state.mana.p1).toBe(20 - UNIT_DEFS['tide-fishingBoat']!.cost);
     const boat = Object.values(r.state.units).find((u) => u.defId === 'tide-fishingBoat')!;
     expect(exactClearance(r.state.map, boat.pos, 'naval')).toBeGreaterThan(0);
     const after = economyOf(r.state, 'p1');

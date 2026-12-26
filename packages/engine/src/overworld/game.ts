@@ -869,13 +869,13 @@ function updateClaims(s: OwState, pid: string, events: OwEvent[]) {
   }
 }
 
-/** Mobile trainers (Elders) call units up at this premium over the normal cost. */
-export const TRAIN_PREMIUM = 1.25;
+/** The Elder Mother's Rite (a second Gate-Shade) costs this much mana. */
 export const RITE_COST = 15;
 /** Enemy ground units ending a turn this close to a Rite break it. */
 export const RITE_BREAK_RADIUS = 50;
 
-export const calledCost = (defId: string): number => Math.ceil((UNIT_DEFS[defId]?.cost ?? 0) * TRAIN_PREMIUM);
+/** What a mobile trainer (an Elder, a Coral-shaper) pays to call up a unit: its plain cost. */
+export const calledCost = (defId: string): number => UNIT_DEFS[defId]?.cost ?? 0;
 
 /** Why a mobile trainer can't call up this unit now, or null if it can. */
 export function canTrainFrom(s: OwState, unitId: string, defId: string, pos?: Vec): string | null {

@@ -24,7 +24,8 @@ describe('bot plays Thornwild', () => {
   it('performs the Rite (its second gate) within 25 rounds', async () => {
     const { applyMatchCommand, newMatch, seedRng } = await import('@mana/engine');
     const s = newMatch({ seed: 'econ', factions: { p1: 'thornwild', p2: 'concord' } });
-    const bots = [MATCH_BOTS.greedy!(), MATCH_BOTS.greedy!()];
+    // A passive opponent, so the game lasts long enough to need the Rite.
+    const bots = [MATCH_BOTS.greedy!(), MATCH_BOTS.passive!()];
     const rngs = [seedRng('a'), seedRng('b')];
     let per = 0;
     while (s.status === 'playing' && s.ow.turn <= 25 && !(s.ow.rites ?? []).some((r) => r.owner === 'p1')) {

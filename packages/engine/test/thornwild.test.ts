@@ -55,14 +55,14 @@ describe('Thornwild in the Overworld', () => {
     expect(Object.values(m.ow.buildings).filter((b) => b.owner === 'p1')).toHaveLength(0);
   });
 
-  it('Elders call up units beside themselves for their action, at a 25% premium', () => {
+  it('Elders call up units beside themselves for their action, at their plain cost', () => {
     let m = match();
     const mom = mother(m);
-    expect(calledCost('thorn-wolfkin')).toBe(8);
+    expect(calledCost('thorn-wolfkin')).toBe(6);
     const before = m.ow.mana.p1!;
     const r = ow(m, { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' });
     m = r.state;
-    expect(m.ow.mana.p1).toBe(before - 8);
+    expect(m.ow.mana.p1).toBe(before - 6);
     const called = r.owEvents.find((e) => e.t === 'called');
     expect(called).toBeDefined();
     const nu = m.ow.units[(called as { unitId: string }).unitId]!;

@@ -237,6 +237,38 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const home = sov?.pos ?? hall?.pos;
       if (home && dist(home, u.pos) > 60) return stepToward(s, u, home, 40);
     }
+    // A Coral-shaper launches the Fishing Boat (its stand-in for a granary): right here if there's
+    // water beside it, else it swims to open water near home first.
+    const boat = (unitDef(u).trains ?? []).find((id) => (UNIT_DEFS[id]?.foodBonus ?? 0) > 0);
+    const have = ownedDefs(s, me);
+    const boats = Object.values(s.units).filter((o) => o.owner === me && o.defId === boat).length;
+    // Same place in the build order as a granary: after the barracks and the rift stone.
+    const riftDone = have.includes('riftStone') || have.includes('riftAnchor') || !freeRift(s);
+    if (
+      boat &&
+      boats < wantGranaries &&
+      have.includes('barracks') &&
+      riftDone &&
+      (s.mana[me] ?? 0) >= calledCost(boat)
+    ) {
+      if (!canTrainFrom(s, u.id, boat)) return { type: 'trainFrom', unitId: u.id, defId: boat };
+      // No water beside it: swim to open water near home (safest for an unarmed boat), if it can.
+      const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
+      const home = hall?.pos ?? u.pos;
+      const r = (UNIT_DEFS[boat]?.radius ?? 14) + 2;
+      const waters: Vec[] = [];
+      for (let y = 20; y < s.map.height; y += 40)
+        for (let x = 20; x < s.map.width; x += 40) {
+          const p = { x, y };
+          if (dist(p, home) < 700 && exactClearance(s.map, p, 'naval') >= r) waters.push(p);
+        }
+      waters.sort((a, b) => dist(a, home) - dist(b, home) || a.x - b.x || a.y - b.y);
+      for (const w of waters.slice(0, 6)) {
+        const step = u.movesLeft > 0 ? stepToward(s, u, w, 30) : null;
+        if (step) return step;
+      }
+      // Can't get to any water: carry on with the build list rather than idle.
+    }
     const want = nextBuild(s, me);
     if (!want) return null;
     const d = BUILDING_DEFS[want]!;
