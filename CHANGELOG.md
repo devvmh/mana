@@ -2,6 +2,12 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Thornwild's Thresher.** A pike-shark of the rivers, called up by an Elder or the Sovereign standing near water (12 mana).
+  - Water only, fast (move 300), with a heavy bite (attack 7, melee) against ships and anything on the shore.
+  - **Carry:** one ground unit can climb aboard, either by tapping the Thresher with the unit selected or with the Board button. It rides off the map and comes ashore beside the Thresher with Unload, then a tap on a green landing spot. Landing uses up the rider's move, but it can still strike from the beach.
+  - If the Thresher dies, its rider drowns; if that's the Sovereign, the game is lost.
+  - New engine commands `board` and `unload`, keyword `carry`. The bot calls at most one Thresher and doesn't ferry troops yet.
+  - Painted art, empty and with a rider.
 - **Art tests.** Two new art tests, Concord vs Cinder Throne and Tidecourt vs Thornwild, load everything and check that every unit, building and Hell piece of all four factions, plus the shared Hell pieces and terrain, has its picture. The online test is back to the default timeout.
 - **Camera returns home:** after the computer's turn, the Overworld camera glides back to your army. If the army is too spread out to fit at a readable zoom, it frames your Sovereign instead.
 - **Hell income:** a new HUD stat shows next turn's harvest (Delvers on clean wells). It previews a hovered move and flashes green or red when a move changes it.

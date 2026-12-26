@@ -37,7 +37,8 @@ export type Keyword =
   | 'heal'
   | 'convert'
   | 'forage'
-  | 'rite';
+  | 'rite'
+  | 'carry';
 
 export type UnitDef = {
   id: string;
@@ -136,6 +137,8 @@ export type OwUnit = {
    * far as it can toward here, until it arrives or the order is cancelled.
    */
   order?: Vec;
+  /** Carriers (the carry keyword): the one unit riding along, off the map until it lands. */
+  cargo?: OwUnit;
 };
 
 export type Rite = { id: string; owner: string; pos: Vec };
@@ -180,6 +183,10 @@ export type OwCommand =
   | { type: 'forage'; unitId: string }
   | { type: 'rite'; unitId: string }
   | { type: 'convert'; unitId: string; targetId: string }
+  /** A ground unit climbs aboard a friendly carrier next to it. */
+  | { type: 'board'; unitId: string; carrierId: string }
+  /** A carrier puts its passenger ashore at `to`, on land within reach. */
+  | { type: 'unload'; carrierId: string; to: Vec }
   | { type: 'endTurn' };
 
 export type OwEvent =
@@ -193,6 +200,8 @@ export type OwEvent =
   | { t: 'orderBlocked'; unitId: string }
   | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }
+  | { t: 'boarded'; unitId: string; carrierId: string }
+  | { t: 'unloaded'; unitId: string; carrierId: string; pos: Vec }
   | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
   | { t: 'converted'; unitId: string; targetId: string; from: string; to: string }
   | { t: 'moved'; unitId: string; path: Vec[]; cost: number }

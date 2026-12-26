@@ -431,6 +431,13 @@ function removeTarget(s: OwState, id: string, events: OwEvent[]) {
       s.winner = winner;
       if (winner) events.push({ t: 'gameEnded', winner });
     }
+    // A carrier's rider goes down with it.
+    const rider = u.cargo;
+    if (rider) {
+      s.units[rider.id] = rider;
+      events.push({ t: 'drowned', unitId: rider.id });
+      removeTarget(s, rider.id, events);
+    }
     return;
   }
   const b = s.buildings[id];
@@ -770,6 +777,52 @@ export function runOrders(s: OwState, events: OwEvent[]): void {
   }
 }
 
+/** How far apart (edge to edge) a rider and its carrier can be to board, or to land. */
+export const BOARD_REACH = 24;
+
+/** Why this unit can't board that carrier now, or null if it can. */
+export function canBoard(s: OwState, unitId: string, carrierId: string): string | null {
+  const u = s.units[unitId];
+  const c = s.units[carrierId];
+  if (!u || !canActOw(s, u)) return 'not your unit';
+  if (!c || c.owner !== u.owner) return 'not your carrier';
+  const d = unitDef(u);
+  const cd = unitDef(c);
+  if (!cd.keywords.includes('carry')) return `${cd.name} can't carry anyone`;
+  if (c.cargo) return `${cd.name} is already carrying someone`;
+  if (d.air || d.domain === 'naval' || d.keywords.includes('carry')) return `${d.name} can't ride`;
+  if (u.movesLeft <= 0) return 'no movement left';
+  if (dist(u.pos, c.pos) - d.radius - cd.radius > BOARD_REACH) return 'too far away to climb aboard';
+  return null;
+}
+
+/** Can a carrier put its rider ashore at `to`? Null if so, else why not. */
+export function canUnload(s: OwState, carrierId: string, to: Vec): string | null {
+  const c = s.units[carrierId];
+  if (!c || !canActOw(s, c)) return 'not your unit';
+  const rider = c.cargo;
+  if (!rider) return 'nobody aboard';
+  const r = unitDef(rider).radius;
+  if (dist(c.pos, to) - unitDef(c).radius - r > BOARD_REACH) return 'too far from the carrier';
+  if (!siteClear(s, to, r)) return 'no room to land there';
+  return null;
+}
+
+/** Landing spots for a carrier's rider, around the carrier (for bots and hints). */
+export function unloadSpots(s: OwState, carrierId: string): Vec[] {
+  const c = s.units[carrierId];
+  const rider = c?.cargo;
+  if (!c || !rider) return [];
+  const ring = unitDef(c).radius + unitDef(rider).radius + BOARD_REACH / 2;
+  const spots: Vec[] = [];
+  for (let i = 0; i < 24; i++) {
+    const a = (i / 24) * Math.PI * 2;
+    const p = roundVec({ x: c.pos.x + ring * Math.cos(a), y: c.pos.y + ring * Math.sin(a) });
+    if (!canUnload(s, carrierId, p)) spots.push(p);
+  }
+  return spots;
+}
+
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
 
 export function applyOwCommand(
@@ -962,6 +1015,37 @@ export function applyOwCommand(
       events.push({ t: 'converted', unitId: u.id, targetId: target.id, from, to: u.owner });
       break;
     }
+    case 'board': {
+      const why = canBoard(s, cmd.unitId, cmd.carrierId);
+      if (why) return fail(why);
+      const u = s.units[cmd.unitId]!;
+      const c = s.units[cmd.carrierId]!;
+      delete s.units[u.id];
+      delete u.order;
+      u.movesLeft = 0;
+      u.movedThisTurn = true;
+      u.fortified = false;
+      u.pos = { ...c.pos };
+      c.cargo = u;
+      events.push({ t: 'boarded', unitId: u.id, carrierId: c.id });
+      break;
+    }
+    case 'unload': {
+      const to = roundVec(cmd.to);
+      const why = canUnload(s, cmd.carrierId, to);
+      if (why) return fail(why);
+      const c = s.units[cmd.carrierId]!;
+      const u = c.cargo!;
+      delete c.cargo;
+      // Landing takes the rest of the rider's move, but it can still strike from the beach.
+      u.pos = to;
+      u.movesLeft = 0;
+      u.movedThisTurn = true;
+      u.fortified = false;
+      s.units[u.id] = u;
+      events.push({ t: 'unloaded', unitId: u.id, carrierId: c.id, pos: to });
+      break;
+    }
     case 'order': {
       const u = s.units[cmd.unitId];
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');
@@ -1034,6 +1118,10 @@ export function applyOwCommand(
         u.movesLeft = unitDef(u).move;
         u.hasAttacked = false;
         u.movedThisTurn = false;
+        if (u.cargo) {
+          u.cargo.hasAttacked = false;
+          u.cargo.pos = { ...u.pos };
+        }
       }
       for (const b of Object.values(s.buildings)) {
         if (b.owner !== pid) continue;

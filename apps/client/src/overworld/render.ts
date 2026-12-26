@@ -60,6 +60,8 @@ export type OwRenderUi = {
   /** Hovering an enemy out of range: where the unit would step to strike it. */
   hoverApproach?: Vec | null;
   showThreats: boolean;
+  /** A loaded carrier choosing where to land its rider: the legal spots. */
+  unloadSpots?: Vec[];
   lastEvents: OwEvent[];
   movedFrom: Record<string, Vec>;
 };
@@ -225,6 +227,12 @@ export class OwRenderer {
       this.overlay.circle(r.pos.x, r.pos.y, 42).stroke({ width: 2, color, alpha: 0.8 });
     }
     for (const b of Object.values(s.buildings)) this.drawBuilding(s, b, ui);
+    for (const p of ui.unloadSpots ?? []) {
+      this.overlay
+        .circle(p.x, p.y, 9)
+        .fill({ color: C.good, alpha: 0.35 })
+        .stroke({ width: 2, color: C.good });
+    }
     if (ui.ghost) {
       const d = BUILDING_DEFS[ui.ghost.defId];
       if (d && ui.ghost.span) {
@@ -622,7 +630,8 @@ export class OwRenderer {
     const pose = this.anim?.pose(u);
     const { x, y } = pose?.pos ?? u.pos;
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
-    const tex = artTexture(u.defId);
+    // A carrier with a rider aboard has its own picture (the rider on its back), if painted.
+    const tex = (u.cargo ? artTexture(`${u.defId}-loaded`) : undefined) ?? artTexture(u.defId);
     const camo = camouflaged(s, u);
     const body = tex ? 0x231c19 : color;
     const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };
