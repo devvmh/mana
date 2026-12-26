@@ -2,6 +2,10 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Heat and Sin come alive in Hell.**
+  - Hot hexes shimmer and shed embers, more for hotter hexes.
+  - A sinful well glows violet, pulsing faster as it nears a hatching, with motes circling once it's close.
+  - Held still with Reduce motion on. Drawn only while there's Heat or Sin, at about 30 frames a second.
 - **Demon gaze and the demon tutor.**
   - In Hell, each hunting demon shows its gaze: a dotted red line to what it's after, ringed, with the strength of the pull.
   - Hover a demon (or tap it on a phone) and the panel explains its next move in plain words: what it's going for and how far away, the pull piece by piece (a unit +1, harvesting a 4-mana well +3, Bloodied, Heat, Hellsworn), and how far that pull carries. It also covers drifting, heading home, and wanderers passing through.
