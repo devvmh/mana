@@ -10,6 +10,7 @@ import {
   type Hex,
   newMatch,
   UNIT_DEFS,
+  unitDef,
   type HellEvent,
   type OwEvent,
   type OwMap,
@@ -58,6 +59,8 @@ const PAN_MS = 550;
 const CUE_MS = 650;
 /** The camera zooms in at least this far to follow the computer (the whole-map view is ~0.5). */
 const AI_ZOOM = 0.9;
+/** Below this zoom the whole army is too small to read: frame the Sovereign instead. */
+const HOME_MIN_ZOOM = 0.6;
 
 export class MatchController {
   state: MatchState;
@@ -268,6 +271,27 @@ export class MatchController {
     return null;
   }
 
+  /**
+   * Back to the human's army after the computer's turn: all their units if they fit on screen at a
+   * readable zoom, else their Sovereign.
+   */
+  private cameraHome() {
+    const s = this.state.ow;
+    const me = activePlayer(this.state);
+    const mine = Object.values(s.units).filter((u) => u.owner === me);
+    if (mine.length === 0) return;
+    const sc = this.parts.screen();
+    const xs = mine.map((u) => u.pos.x);
+    const ys = mine.map((u) => u.pos.y);
+    const w = Math.max(...xs) - Math.min(...xs);
+    const h = Math.max(...ys) - Math.min(...ys);
+    // The camera's scale maps world units to screen pixels (the world container is the only scale).
+    const fit = Math.min(w > 0 ? (sc.width * 0.75) / w : Infinity, h > 0 ? (sc.height * 0.75) / h : Infinity);
+    const sovereign = mine.find((u) => unitDef(u).sovereign);
+    const pts = fit >= HOME_MIN_ZOOM || !sovereign ? mine.map((u) => u.pos) : [sovereign.pos];
+    this.glideTo(pts, true);
+  }
+
   /** The banner's line for what the computer is doing. */
   private captionOf(cmd: MatchCommand): string | null {
     if (cmd.type === 'enterHell') return 'goes down to Hell';
@@ -331,7 +355,7 @@ export class MatchController {
    * Glide the camera to these world points, zooming in if the view is too far out to make out the
    * pieces. False if they're already comfortably in view.
    */
-  private glideTo(pts: { x: number; y: number }[]): boolean {
+  private glideTo(pts: { x: number; y: number }[], home = false): boolean {
     const { owRenderer, camera, screen } = this.parts;
     const sc = screen();
     const from = camera.state;
@@ -339,15 +363,17 @@ export class MatchController {
     const mx = sc.width * 0.2;
     const my = sc.height * 0.2;
     const inView = g.every((p) => p.x > mx && p.x < sc.width - mx && p.y > my && p.y < sc.height - my);
-    if (inView && from.scale >= AI_ZOOM * 0.95) return false;
+    if (!home && inView && from.scale >= AI_ZOOM * 0.95) return false;
     // In the camera's own (unscaled) coordinates, so the target is easy to place.
     const local = g.map((p) => ({ x: (p.x - from.x) / from.scale, y: (p.y - from.y) / from.scale }));
     const xs = local.map((p) => p.x);
     const ys = local.map((p) => p.y);
     const w = Math.max(...xs) - Math.min(...xs);
     const h = Math.max(...ys) - Math.min(...ys);
-    const fit = Math.min(w > 0 ? (sc.width * 0.6) / w : Infinity, h > 0 ? (sc.height * 0.6) / h : Infinity);
-    const scale = Math.max(from.scale, Math.min(AI_ZOOM, fit));
+    const room = home ? 0.75 : 0.6;
+    const fit = Math.min(w > 0 ? (sc.width * room) / w : Infinity, h > 0 ? (sc.height * room) / h : Infinity);
+    // Following the computer only ever zooms in; coming home may zoom out to take in the army.
+    const scale = home ? Math.min(AI_ZOOM, fit) : Math.max(from.scale, Math.min(AI_ZOOM, fit));
     const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
     const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
     const to = { x: sc.width / 2 - cx * scale, y: sc.height / 2 - cy * scale, scale };
@@ -470,6 +496,15 @@ export class MatchController {
       return;
     }
     if (this.view !== s.phase) this.show(s.phase);
+    // The computer just finished: bring the camera back to the human's troops.
+    if (
+      this.watch &&
+      !this.remote &&
+      this.aiSeats.has(this.lastPlayer) &&
+      !this.aiTurn &&
+      this.view === 'overworld'
+    )
+      this.cameraHome();
     // Pass-the-device only when two humans share it.
     if (this.lastPlayer !== activePlayer(s) && !this.remote && this.aiSeats.size === 0) this.handoff();
     this.lastPlayer = activePlayer(s);
