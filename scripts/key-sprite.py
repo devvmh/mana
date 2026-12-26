@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Turn a generated sprite on flat #FF00FF magenta into a game-ready PNG (docs/sprites.md, step 3).
 
-    python3 scripts/key-sprite.py IN.png OUT.png [--size small|medium|medium-large|large] [--frame 256] [--flier]
+    python3 scripts/key-sprite.py IN.png OUT.png [--size small|medium|medium-large|large] [--frame 256] [--flier | --building]
 
 - Keys out magenta with a soft edge (alpha from distance to magenta) and despills the pink fringe.
   Keeps any transparency the image already has (some generators key the background themselves).
 - Trims, scales the subject to its size class (share of frame height), and puts the feet on the
   baseline (7/8 down the frame) so every unit stands at the same height; fliers are centred.
+  Buildings (--building) fill the frame and stand on its bottom edge.
 """
 import argparse
 from PIL import Image
@@ -41,16 +42,19 @@ def main():
     ap.add_argument('--size', default='medium', choices=SIZE)
     ap.add_argument('--frame', type=int, default=256)
     ap.add_argument('--flier', action='store_true')
+    ap.add_argument('--building', action='store_true', help='fill the frame, base on the bottom edge')
     a = ap.parse_args()
     im = key(Image.open(a.src))
     im = im.crop(im.getbbox())
     F = a.frame
     target_h = F * SIZE[a.size]
-    s = min(target_h / im.height, (F * 0.98) / im.width)
+    if a.building:
+        target_h = F * 0.97
+    s = min(target_h / im.height, (F * (0.97 if a.building else 0.98)) / im.width)
     im = im.resize((max(1, round(im.width * s)), max(1, round(im.height * s))), Image.LANCZOS)
     out = Image.new('RGBA', (F, F), (0, 0, 0, 0))
     x = (F - im.width) // 2
-    y = (F - im.height) // 2 if a.flier else round(F * 7 / 8) - im.height
+    y = (F - im.height) // 2 if a.flier else (F - 4 - im.height if a.building else round(F * 7 / 8) - im.height)
     out.alpha_composite(im, (x, max(0, y)))
     out.save(a.dst, optimize=True)
     print(f'{a.dst}: {F}x{F}, subject {im.width}x{im.height}')

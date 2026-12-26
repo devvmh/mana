@@ -123,39 +123,39 @@ Palette: bark brown, moss green, bone white, berry red, storm grey. Wild, overgr
 
 ### Skyhold Concord
 
-| id               | Name        | Role       | Notes                                                                                                                 | Now             |
-| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `sky-hall`       | Skyhold     | hall       | the faction seat: largest building, a keep or palace                                                                  | SVG placeholder |
-| `sky-barracks`   | Barracks    | barracks   | where infantry trains                                                                                                 | SVG placeholder |
-| `sky-aerie`      | Aerie       | aerie      | where fliers roost and train                                                                                          | SVG placeholder |
-| `sky-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                        | SVG placeholder |
-| `sky-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | SVG placeholder |
-| `sky-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | SVG placeholder |
-| `sky-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —               |
+| id               | Name        | Role       | Notes                                                                                                                 | Now         |
+| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `sky-hall`       | Skyhold     | hall       | the faction seat: largest building, a keep or palace                                                                  | **painted** |
+| `sky-barracks`   | Barracks    | barracks   | where infantry trains                                                                                                 | **painted** |
+| `sky-aerie`      | Aerie       | aerie      | where fliers roost and train                                                                                          | **painted** |
+| `sky-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                        | **painted** |
+| `sky-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | **painted** |
+| `sky-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | **painted** |
+| `sky-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —           |
 
 ### Cinder Throne
 
-| id               | Name        | Role       | Notes                                                                                                                 | Now             |
-| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `cin-hall`       | Ash Keep    | hall       | the faction seat: largest building, a keep or palace                                                                  | SVG placeholder |
-| `cin-forge`      | Forge       | barracks   | where infantry trains                                                                                                 | SVG placeholder |
-| `cin-impPit`     | Imp Pit     | aerie      | where fliers roost and train                                                                                          | SVG placeholder |
-| `cin-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                        | SVG placeholder |
-| `cin-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | SVG placeholder |
-| `cin-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | SVG placeholder |
-| `cin-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —               |
+| id               | Name        | Role       | Notes                                                                                                                 | Now         |
+| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `cin-hall`       | Ash Keep    | hall       | the faction seat: largest building, a keep or palace                                                                  | **painted** |
+| `cin-forge`      | Forge       | barracks   | where infantry trains                                                                                                 | **painted** |
+| `cin-impPit`     | Imp Pit     | aerie      | where fliers roost and train                                                                                          | **painted** |
+| `cin-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                        | **painted** |
+| `cin-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | **painted** |
+| `cin-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | **painted** |
+| `cin-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —           |
 
 ### Tidecourt
 
-| id                | Name         | Role       | Notes                                                                                                                 | Now             |
-| ----------------- | ------------ | ---------- | --------------------------------------------------------------------------------------------------------------------- | --------------- |
-| `tide-hall`       | Coral Palace | hall       | the faction seat: largest building, a keep or palace                                                                  | SVG placeholder |
-| `tide-temple`     | Tide Temple  | barracks   | where infantry trains; stands on open water                                                                           | SVG placeholder |
-| `tide-harbor`     | Coral Harbor | harbor     | a quay with a ship slip, built on the water; stands on open water                                                     | SVG placeholder |
-| `tide-granary`    | Kelp Farm    | granary    | food store (more Food in Hell)                                                                                        | SVG placeholder |
-| `tide-riftStone`  | Rift Stone   | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | SVG placeholder |
-| `tide-riftAnchor` | Rift Anchor  | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | SVG placeholder |
-| `tide-bridge`     | Bridge       | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —               |
+| id                | Name         | Role       | Notes                                                                                                                 | Now         |
+| ----------------- | ------------ | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `tide-hall`       | Coral Palace | hall       | the faction seat: largest building, a keep or palace                                                                  | **painted** |
+| `tide-temple`     | Tide Temple  | barracks   | where infantry trains; stands on open water                                                                           | **painted** |
+| `tide-harbor`     | Coral Harbor | harbor     | a quay with a ship slip, built on the water; stands on open water                                                     | **painted** |
+| `tide-granary`    | Kelp Farm    | granary    | food store (more Food in Hell)                                                                                        | **painted** |
+| `tide-riftStone`  | Rift Stone   | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | **painted** |
+| `tide-riftAnchor` | Rift Anchor  | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | **painted** |
+| `tide-bridge`     | Bridge       | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —           |
 
 ## Hell pieces
 

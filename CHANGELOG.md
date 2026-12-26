@@ -2,6 +2,8 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Painted buildings.** All 18 buildings for Concord, Cinder and Tidecourt are painted. A painted building stands on an owner-coloured footprint and rises above it, and clicking anywhere on it selects it. \`key-sprite.py --building\` fits a building to the frame.
+  - **Faster menu:** the menu no longer waits for the art to load, so its buttons work right away.
 - **Painted sprites for every unit.** All 25 faction units now have painted art (Concord, Tidecourt, Cinder Throne and Thornwild). Buildings, terrain and Hell pieces are still vector.
   - **Keying:** \`key-sprite.py\` now keeps transparency an image already has, and still despills the edges.
   - **HP bars:** they sit above each painted figure's head, by size class (fliers included).
