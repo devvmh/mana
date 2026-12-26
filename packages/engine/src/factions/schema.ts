@@ -101,6 +101,15 @@ export const FactionSchema = z.object({
     .describe(
       'Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).',
     ),
+  forestGuard: z
+    .number()
+    .int()
+    .min(0)
+    .max(5)
+    .default(0)
+    .describe(
+      'Flat damage taken off each hit on this faction’s ground units while they stand in a forest (never below 1).',
+    ),
   start: z.object({
     mana: z.number().int().min(0).max(500),
     hall: Offset.extend({ defId: Id })
@@ -148,6 +157,8 @@ export type FactionDef = {
   units: Record<string, UnitDef>;
   buildings: Record<string, BuildingDef>;
   claimsRifts: boolean;
+  /** Flat damage off each hit on its ground units in a forest. */
+  forestGuard: number;
   start: {
     mana: number;
     hall?: { defId: string; dx: number; dy: number } | undefined;
@@ -190,6 +201,7 @@ export function loadFaction(data: unknown): FactionDef {
     units,
     buildings,
     claimsRifts: f.claimsRifts,
+    forestGuard: f.forestGuard,
     start: f.start,
     hell: f.hell,
   };

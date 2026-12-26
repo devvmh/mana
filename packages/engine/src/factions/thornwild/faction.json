@@ -3,7 +3,7 @@
   "schema": 1,
   "id": "thornwild",
   "name": "Thornwild",
-  "blurb": "The wild itself, gone to war. No buildings: Elders call up beasts and treefolk wherever they walk, and the clans live off the rifts they hold. In Hell, their gate is a Gate-Shade that wanders after the good wells.",
+  "blurb": "The wild itself, gone to war. No buildings: Elders call up beasts and treefolk wherever they walk, the clans live off the rifts they hold, and the woods shield them (−1 damage per hit). In Hell, their gate is a Gate-Shade that wanders after the good wells.",
   "units": [
     {
       "id": "thorn-sovereign",
@@ -124,6 +124,7 @@
   ],
   "buildings": [],
   "claimsRifts": true,
+  "forestGuard": 1,
   "start": {
     "mana": 12,
     "army": [

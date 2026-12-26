@@ -217,9 +217,17 @@ export type Target = {
   armor: ArmorType;
   fortified: boolean;
   building: boolean;
+  /** Flat damage it shrugs off per hit (Thornwild in a forest). */
+  guard?: number;
   /** Bridges: distances are measured to the deck, not its middle. */
   span?: { a: Vec; b: Vec };
 };
+
+/** The flat damage a player's ground unit here shrugs off (their faction's forestGuard, in a forest). */
+export function forestGuardAt(s: OwState, owner: string, pos: Vec): number {
+  const g = factionOf(s.factions?.[owner]).forestGuard;
+  return g > 0 && inForest(s.map, pos) ? g : 0;
+}
 
 export function targetOf(s: OwState, id: string): Target | null {
   const u = s.units[id];
@@ -234,6 +242,7 @@ export function targetOf(s: OwState, id: string): Target | null {
       armor: d.armor,
       fortified: u.fortified && d.keywords.includes('fortify'),
       building: false,
+      guard: d.air ? 0 : forestGuardAt(s, u.owner, u.pos),
     };
   }
   const b = s.buildings[id];
@@ -276,7 +285,7 @@ export function damage(a: OwUnit, b: Target, factor = 1): number {
   const mult = DAMAGE_TABLE[unitDef(a).attackType][b.armor];
   if (mult <= 0) return 0;
   const fort = b.fortified ? FORTIFY_FACTOR : 1;
-  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor));
+  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor) - (b.guard ?? 0));
 }
 
 export type AttackPreview = {

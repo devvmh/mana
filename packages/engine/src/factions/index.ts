@@ -17,6 +17,7 @@ export const GENERIC_FACTION: FactionDef = {
   units: GENERIC_ROSTER,
   buildings: GENERIC_BUILDINGS,
   claimsRifts: false,
+  forestGuard: 0,
   start: { mana: MATCH_START.mana, hall: { defId: 'hall', ...MATCH_START.hall }, army: MATCH_START.army },
   hell: { ...NO_TRAITS },
 };
