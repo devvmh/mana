@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  newMatchOverworld,
+  canScorch,
   BUILDING_DEFS,
   OW_MAPS,
   siteNeeds,
@@ -359,5 +361,39 @@ describe('granary siting', () => {
         expect(found, `${map.id} start ${start.x},${start.y}`).toBe(true);
       }
     }
+  });
+});
+
+describe('Pyromancer fire', () => {
+  const setup = () => {
+    const s = newMatchOverworld({ seed: 'fire', factions: { p1: 'cinder', p2: 'thornwild' } }) as OwState;
+    const pyro = Object.values(s.units).find((u) => u.owner === 'p1' && u.defId === 'cin-builder')!;
+    pyro.defId = 'cin-pyromancer';
+    pyro.hp = UNIT_DEFS['cin-pyromancer']!.hp;
+    s.activePlayer = 'p1';
+    return { s, pyro };
+  };
+
+  it('sets open ground alight within range, using its attack', () => {
+    const { s, pyro } = setup();
+    const near = { x: pyro.pos.x + 150, y: pyro.pos.y };
+    expect(canScorch(s, pyro, { x: s.map.width / 2, y: pyro.pos.y + 300 })).toBe('out of range');
+    const r = applyOwCommand(s, { type: 'scorch', unitId: pyro.id, pos: near });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.state.burns.some((b) => b.pos.x === near.x && b.owner === 'p1')).toBe(true);
+    expect(r.state.units[pyro.id]!.hasAttacked).toBe(true);
+    expect(canScorch(r.state, r.state.units[pyro.id]!, near)).toBe('already attacked this turn');
+  });
+
+  it('does double to Treewalkers, and bridges have 2 HP', () => {
+    const { s, pyro } = setup();
+    const tree = Object.values(s.units).find((u) => u.defId === 'thorn-treewalker')!;
+    const t = targetOf(s, tree.id)!;
+    expect(t.flammable).toBe(true);
+    const plain = { ...t, flammable: false, guard: 0 };
+    expect(damage(pyro, { ...t, guard: 0 })).toBe(2 * damage(pyro, plain));
+    for (const id of ['sky-bridge', 'cin-bridge', 'tide-bridge'])
+      if (BUILDING_DEFS[id]) expect(BUILDING_DEFS[id]!.hp).toBe(2);
   });
 });

@@ -35,7 +35,8 @@ export const KEYWORD_TEXT: Record<string, string> = {
   carry: 'Carry: a ground unit can climb aboard and ride across the water; if this dies, its rider drowns',
   heal: 'Heal: an action that restores HP to wounded friends nearby',
   convert: 'Convert: an action that takes over a badly wounded enemy',
-  burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage)',
+  burn: 'Burn: leaves the ground on fire for two turns (enemy ground units ending a turn inside take damage). Can also attack open ground to set it alight ("Set fire"). Fire does double to flammable things',
+  flammable: 'Flammable: fire (Burn attacks and burning ground) does double damage to it',
 };
 
 const ARMOR_TEXT: Record<ArmorType, string> = {

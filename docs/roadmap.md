@@ -84,7 +84,14 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 - Heuristic bots with tunable weights. Overworld: focus fire, retreat when outnumbered, contest Rift Stones, raid Granaries and Anchors. Hell: harvest while keeping out of 🔴, bail on 🟠, manage Sin.
 - Self-play tournaments and weight tuning in the sim. Easy and Normal difficulties.
 - Play vs AI both offline (in the client) and online (on the server).
-- A balance pass across all four factions, from sim data.
+- A balance pass across all four factions, from sim data. (Deferred until the current feature set is done.)
+- **Faction bots, two per faction.** A flavour bot that plays idiomatically and an optimal bot tuned purely to win:
+  - Skyhold: flavour focuses on defence and fortifications.
+  - Cinder: flavour is aggressive, attacking very early with as many units as it can.
+  - Tidecourt: flavour dominates the water, with opportunistic strikes outward.
+  - Thornwild: flavour dominates the forests, with opportunistic strikes outward.
+  - Each optimal bot maximises its chance of winning.
+  - Flavour bots must not be stupid: playing them should feel idiomatic, not easy. If they reach parity with the optimal bots, collapse to just the four flavour bots.
 - From M3's sim: fix the seat-1 advantage (seat-2 bonus or the `simultaneous` turn structure, built here and compared in the sim), weaken snowballing, and shorten matches.
 - **Demo:** a solo match against the AI with any faction, plus the published balance report.
 

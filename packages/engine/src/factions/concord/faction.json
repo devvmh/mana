@@ -181,11 +181,11 @@
       "glyph": "=",
       "role": "bridge",
       "radius": 22,
-      "hp": 6,
+      "hp": 2,
       "cost": 4,
       "buildTurns": 1,
       "bridge": true,
-      "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile: if it falls, anyone on it drowns."
+      "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile (2 HP), and fire burns it at double: if it falls, anyone on it drowns."
     }
   ],
   "start": {

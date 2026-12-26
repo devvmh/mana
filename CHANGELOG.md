@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Pyromancers set fires.**
+  - "Set fire" attacks open ground within range (using the attack and ending the move), leaving burning ground for two turns, so several Pyromancers can lay a wall of fire.
+  - Fire does double damage to flammable things: Treewalkers (new `flammable` keyword) and bridges, which now also burn when enemy fire covers them.
+  - Bridges drop to 2 HP for every faction.
+  - Roadmap: two bots per faction (flavour and optimal), planned with the balance pass.
 - **Granaries need good land.** A Granary must have water and a forest each within 150 of its edge, so you can't spread them anywhere. The placement ghost says what's missing ("needs a lake close by"). Building files gain `nearWater` and `nearForest`, and the computer searches for a legal site.
 - **Choose where new units stand.**
   - Hover a train button (on a building, or on an Elder or Sovereign that calls up units) to see that unit's full stats.

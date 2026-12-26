@@ -34,6 +34,7 @@ export type Keyword =
   | 'ambush'
   | 'camouflage'
   | 'burn'
+  | 'flammable'
   | 'heal'
   | 'convert'
   | 'forage'
@@ -208,6 +209,8 @@ export type OwCommand =
   | { type: 'train'; buildingId: string; defId: string; pos?: Vec | undefined }
   | { type: 'heal'; unitId: string }
   | { type: 'trainFrom'; unitId: string; defId: string; pos?: Vec | undefined }
+  /** A Burn unit's attack on open ground: it sets the spot alight. */
+  | { type: 'scorch'; unitId: string; pos: Vec }
   | { type: 'forage'; unitId: string }
   | { type: 'rite'; unitId: string }
   | { type: 'convert'; unitId: string; targetId: string }
@@ -254,6 +257,7 @@ export type OwEvent =
   | { t: 'trained'; unitId: string; defId: string; buildingId: string; cost: number }
   | { t: 'income'; player: string; amount: number }
   | { t: 'burnStarted'; burnId: string; pos: Vec; owner: string }
+  | { t: 'scorched'; unitId: string; pos: Vec }
   | { t: 'burned'; unitId: string; damage: number; killed: boolean }
   | { t: 'turnStarted'; turn: number; player: string }
   | { t: 'gameEnded'; winner: string };

@@ -19,6 +19,7 @@ import {
   threatZones,
   unitDef,
   UNIT_DEFS,
+  BURN_RADIUS,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -50,6 +51,8 @@ export type OwRenderUi = {
   ghost: { defId: string; pos: Vec; ok: boolean; queue?: boolean; span?: { a: Vec; b: Vec } } | null;
   /** Placing a new unit: where it may go (a ring round its trainer) and where it would stand. */
   placeUnit?: { center: Vec; reach: number; defId: string; pos: Vec | null; ok: boolean } | null;
+  /** Choosing ground to set alight: where the fire would go. */
+  scorchAt?: { pos: Vec; ok: boolean } | null;
   /** The active player's queued jobs: where each building will go (or unit will be called up). */
   queuedSites?: { defId: string; pos: Vec; building: boolean }[];
   outline: [Vec, Vec][];
@@ -279,6 +282,13 @@ export class OwRenderer {
           .fill({ color, alpha: 0.3 })
           .stroke({ width: 2, color });
       }
+    }
+    if (ui.scorchAt) {
+      const color = ui.scorchAt.ok ? C.bad : 0x777777;
+      this.overlay
+        .circle(ui.scorchAt.pos.x, ui.scorchAt.pos.y, BURN_RADIUS)
+        .fill({ color, alpha: 0.25 })
+        .stroke({ width: 2, color });
     }
     if (ui.placeUnit) {
       const pu = ui.placeUnit;

@@ -19,6 +19,7 @@ const Keyword = z.enum([
   'ambush',
   'camouflage',
   'burn',
+  'flammable',
   'heal',
   'convert',
   'forage',
