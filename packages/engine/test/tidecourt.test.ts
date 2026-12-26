@@ -44,7 +44,7 @@ const cellCost = (f: ReturnType<typeof costField>, p: { x: number; y: number }) 
   f.cost[Math.floor(p.y / 20) * f.cols + Math.floor(p.x / 20)]!;
 
 describe('water and movement domains', () => {
-  it('ships stay in water, ground stays on land, amphibious goes anywhere but cliffs', () => {
+  it('ships stay in water, ground stays on land, amphibious goes anywhere', () => {
     const m = RIVER_DELTA;
     const lagoon = { x: 1200, y: 670 };
     const land = { x: 300, y: 300 };

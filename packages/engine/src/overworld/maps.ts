@@ -13,7 +13,6 @@ const W = 2400;
 const H = 1600;
 
 const westForest = poly(620, 260, 820, 220, 900, 380, 780, 500, 600, 440);
-const westCliff = poly(700, 1080, 860, 1020, 920, 1180, 760, 1250);
 const westPond = poly(380, 700, 470, 660, 520, 740, 450, 800, 370, 780);
 
 /**
@@ -35,14 +34,12 @@ export const RIVER_CROSSING: OwMap = {
     { kind: 'forest', points: mirror(W, H, westForest) },
     { kind: 'forest', points: poly(1300, 560, 1480, 520, 1540, 680, 1380, 740) },
     { kind: 'forest', points: mirror(W, H, poly(1300, 560, 1480, 520, 1540, 680, 1380, 740)) },
-    { kind: 'cliff', points: westCliff },
-    { kind: 'cliff', points: mirror(W, H, westCliff) },
     { kind: 'water', points: westPond },
     { kind: 'water', points: mirror(W, H, westPond) },
   ],
   // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
   // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
-  // Close enough that armies meet by turn 3 or so; clear of the west pond and cliff.
+  // Close enough that armies meet by turn 3 or so; clear of the west pond.
   starts: [
     { x: 570, y: 950 },
     { x: W - 570, y: H - 950 },
@@ -60,7 +57,6 @@ const westChannel = poly(640, 1060, 1000, 860, 1060, 980, 700, 1190);
 const westInlet = poly(470, 1060, 650, 1020, 730, 1180, 600, 1290, 460, 1200);
 const deltaForest = poly(560, 300, 760, 260, 830, 420, 700, 520, 560, 450);
 const deltaForest2 = poly(1500, 1120, 1680, 1080, 1720, 1240, 1560, 1290);
-const deltaCliff = poly(820, 620, 930, 560, 960, 700, 860, 740);
 
 /**
  * River Delta: a lagoon in the middle, cut in two by a causeway that carries the map's one rift,
@@ -88,12 +84,10 @@ export const RIVER_DELTA: OwMap = {
     { kind: 'forest', points: mirror(W, H, deltaForest) },
     { kind: 'forest', points: deltaForest2 },
     { kind: 'forest', points: mirror(W, H, deltaForest2) },
-    { kind: 'cliff', points: deltaCliff },
-    { kind: 'cliff', points: mirror(W, H, deltaCliff) },
   ],
   // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
   // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
-  // Close enough that armies meet by turn 3 or so; clear of the inlet and the cliff.
+  // Close enough that armies meet by turn 3 or so; clear of the inlet.
   starts: [
     { x: 550, y: 790 },
     { x: W - 550, y: H - 790 },

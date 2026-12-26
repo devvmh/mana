@@ -182,7 +182,6 @@ These are tileable textures that fill polygons, not sprites, all 256 × 256 and 
 - **Grass:** two or three variants.
 - **Forest:** a canopy texture plus scattered tree tufts along the edges.
 - **Water:** with animated ripples (4 frames) and a shoreline edge strip.
-- **Rock and cliff:** impassable.
 - **Rift site:** purple swirl decal with a glow loop.
 - **Burning ground:** a 4-frame fire loop.
 - **Bridge:** plank deck and rails.

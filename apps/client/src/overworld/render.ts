@@ -34,8 +34,6 @@ const C = {
   waterEdge: 0x5a9ccc,
   forest: 0x26411d,
   tree: 0x1a2f14,
-  cliff: 0x6b6258,
-  cliffEdge: 0x3a3430,
   reach: 0x8fc8ff,
   range: 0xffd76a,
   threat: 0xff3b2f,
@@ -610,9 +608,7 @@ export class OwRenderer {
     for (const t of s.map.terrain) {
       if (t.kind === 'water')
         g.poly(flat(t.points)).fill({ color: C.water }).stroke({ width: 3, color: C.waterEdge, alpha: 0.6 });
-      if (t.kind === 'cliff')
-        g.poly(flat(t.points)).fill({ color: C.cliff }).stroke({ width: 4, color: C.cliffEdge });
-      if (t.kind === 'forest') {
+      else if (t.kind === 'forest') {
         g.poly(flat(t.points)).fill({ color: C.forest }).stroke({ width: 2, color: C.tree });
         const xs = t.points.map((p) => p.x);
         const ys = t.points.map((p) => p.y);
@@ -628,7 +624,7 @@ export class OwRenderer {
   }
 
   /**
-   * Painted terrain: seamless fills for ground, water, forest and cliff, then a soft edge band
+   * Painted terrain: seamless fills for ground, water and forest, then a soft edge band
    * laid along every polygon edge (shore, forest fringe, rubble). Edges shared by two polygons
    * of the same kind, or on the map border, get no band. False when the textures are missing.
    */
@@ -644,14 +640,14 @@ export class OwRenderer {
     });
     const flat = (pts: Vec[]) => pts.flatMap((p) => [p.x, p.y]);
     g.rect(0, 0, s.map.width, s.map.height).fill(fill(ground, TERRAIN_SCALE));
-    const order: TerrainPoly['kind'][] = ['water', 'cliff', 'forest'];
+    const order: TerrainPoly['kind'][] = ['water', 'forest'];
     const polys = [...s.map.terrain].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
     for (const t of polys) {
       const body = tex(t.kind);
       if (body) g.poly(flat(t.points)).fill(fill(body, TERRAIN_SCALE));
       else
         g.poly(flat(t.points)).fill({
-          color: t.kind === 'water' ? C.water : t.kind === 'cliff' ? C.cliff : C.forest,
+          color: t.kind === 'water' ? C.water : C.forest,
         });
     }
     const inMap = (p: Vec) => p.x > 1 && p.y > 1 && p.x < s.map.width - 1 && p.y < s.map.height - 1;
