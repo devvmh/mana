@@ -1,0 +1,197 @@
+/**
+ * Tutorials: a short scripted lesson over a real game. A panel shows one step at a time and
+ * moves on by itself once the game state shows the step is done (or on Next, for steps that
+ * just explain). One lesson per world: Hell (on the sandbox) and the Overworld (a match against
+ * a computer that only passes).
+ */
+import {
+  addOwUnit,
+  dist,
+  FACTIONS,
+  newMatch,
+  wellAt,
+  type HellState,
+  type MatchState,
+  type OwUnit,
+} from '@mana/engine';
+
+export type TutorialStep<S> = {
+  title: string;
+  /** HTML allowed (bold, kbd). */
+  text: string;
+  /** Done when this holds; without it the step waits for Next. */
+  done?: (s: S) => boolean;
+};
+
+export type Tutorial<S> = { id: string; name: string; steps: TutorialStep<S>[] };
+
+const mine = (owner: string) => (u: { owner: string }) => u.owner === owner;
+
+/** The Hell lesson, on a fixed seed so every player sees the same board. */
+export const HELL_TUTORIAL_SEED = 'tutorial';
+export const HELL_TUTORIAL: Tutorial<HellState> = {
+  id: 'hell',
+  name: 'Hell tutorial',
+  steps: [
+    {
+      title: 'Welcome to Hell',
+      text: 'Mana comes only from here. You have <b>15 turns</b> to harvest as much as you can from the wells (the crystals; the number is mana per turn) without your units being eaten. Demons hunt whatever smells strongest.',
+    },
+    {
+      title: 'Spawn a Delver',
+      text: 'Delvers harvest. Press <b>Delver</b> at the bottom, then tap a green hex next to your gate.',
+      done: (s) => Object.values(s.units).some((u) => u.owner === 'p1' && u.kind === 'delver'),
+    },
+    {
+      title: 'End your turn',
+      text: 'A unit that has just arrived acts next turn. Press <b>End turn</b>. Then the demons move: watch them.',
+      done: (s) => s.turn >= 2,
+    },
+    {
+      title: 'Claim a well',
+      text: 'Tap your Delver, then tap a highlighted hex with a well on it. A Delver on a well harvests it at the end of each turn. Bigger wells pay more, but smell stronger to demons.',
+      done: (s) =>
+        Object.values(s.units).some((u) => u.owner === 'p1' && u.kind === 'delver' && !!wellAt(s, u.hex)),
+    },
+    {
+      title: 'Read the demons',
+      text: "<b>Red hexes</b> are where a demon can reach next phase: stay out of them. A dotted red line is a demon's <b>gaze</b>: what it is going for, and how strong the pull is. Hover over a demon (or tap it) and the panel explains exactly why.",
+    },
+    {
+      title: 'Harvest',
+      text: 'Press <b>End turn</b> to harvest. The mana counter goes up.',
+      done: (s) => (s.players.p1?.mana ?? 0) > 0,
+    },
+    {
+      title: 'Wardens and Heat',
+      text: "A <b>Warden</b> can strike enemy units and demons' spawn. Fights leave <b>Heat</b> (glowing embers), which draws demons; a Delver that harvests too long fouls its well with <b>Sin</b> (a violet glow) until a larva hatches. Move on before it does.",
+    },
+    {
+      title: 'You know Hell',
+      text: 'Play on to turn 15 for a score, or go back to the menu for the Overworld tutorial or a full match.',
+    },
+  ],
+};
+
+/**
+ * The Overworld lesson: a full match as Skyhold against a Cinder Throne that only passes, with an
+ * enemy Grunt waiting close by to practise on.
+ */
+export function newOverworldTutorial(): MatchState {
+  const s = newMatch({ seed: 'tutorial', factions: { p1: 'concord', p2: 'cinder' } });
+  const mineUnits = Object.values(s.ow.units).filter(mine('p1'));
+  const sov = mineUnits.find((u) => FACTIONS.concord?.units[u.defId]?.sovereign);
+  const foeSov = Object.values(s.ow.units).find(
+    (u) => u.owner === 'p2' && FACTIONS.cinder?.units[u.defId]?.sovereign,
+  );
+  if (sov && foeSov) {
+    const grunt = Object.entries(FACTIONS.cinder?.units ?? {})
+      .filter(([, d]) => !d.sovereign && !d.builder && !d.air && (d.domain ?? 'ground') === 'ground')
+      .sort(([, a], [, b]) => a.cost - b.cost)[0]?.[0];
+    const k = 420 / dist(sov.pos, foeSov.pos);
+    const pos = {
+      x: sov.pos.x + (foeSov.pos.x - sov.pos.x) * k,
+      y: sov.pos.y + (foeSov.pos.y - sov.pos.y) * k,
+    };
+    if (grunt) addOwUnit(s.ow, 'p2', grunt, pos);
+  }
+  return s;
+}
+
+const foeHp = (s: MatchState) =>
+  Object.values(s.ow.units)
+    .filter((u: OwUnit) => u.owner === 'p2')
+    .reduce((t, u) => t + u.hp, 0);
+
+export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
+  const units0 = Object.values(start.ow.units).filter(mine('p1')).length;
+  const buildings0 = Object.values(start.ow.buildings).filter(mine('p1')).length;
+  const foe0 = foeHp(start);
+  return {
+    id: 'overworld',
+    name: 'Overworld tutorial',
+    steps: [
+      {
+        title: 'Welcome to the Overworld',
+        text: 'This is where armies fight. You play <b>Skyhold</b> (Blue). Win by killing the enemy <b>Sovereign</b>. Your opponent here only passes, so take your time. Drag to pan; scroll or pinch to zoom.',
+      },
+      {
+        title: 'Strike first',
+        text: "An enemy soldier waits ahead of your army. Tap one of your soldiers, then tap the enemy: it walks up and attacks if it can reach. Moving and attacking both use up a unit's turn.",
+        done: (s) => foeHp(s) < foe0,
+      },
+      {
+        title: 'Build',
+        text: 'Tap your <b>Builder</b>, pick a building, then tap a spot on the map. Buildings cost mana and train new units. (Granaries need a lake and a forest nearby.)',
+        done: (s) => Object.values(s.ow.buildings).filter(mine('p1')).length > buildings0,
+      },
+      {
+        title: 'Train',
+        text: 'Tap your <b>Hall</b> (or a finished building), roll over a unit to see its stats, pick it, then tap where it should stand.',
+        done: (s) => Object.values(s.ow.units).filter(mine('p1')).length > units0,
+      },
+      {
+        title: 'To Hell',
+        text: 'Each turn ends in Hell, where you earn the mana to pay for all this. Press <b>To Hell</b>. Your queued orders play out first.',
+        done: (s) => s.phase === 'hell' || s.ow.turn >= 2,
+      },
+      {
+        title: 'Harvest, then come back',
+        text: 'Spawn a Delver at your gate and walk it to a well, as in the Hell tutorial. Press <b>End turn</b> to return to the Overworld with the mana.',
+        done: (s) => s.phase === 'overworld' && s.ow.turn >= 2,
+      },
+      {
+        title: 'Rifts and the Anchor',
+        text: 'The glowing <b>rift</b> pays mana every turn to whoever holds it, and building the <b>Anchor</b> on it is a second way to win. Thornwild wins by a Rite instead. See the Encyclopedia for every faction.',
+      },
+      {
+        title: 'You know the Overworld',
+        text: 'Finish off this opponent, or go back to the menu to start a real match against the computer.',
+      },
+    ],
+  };
+}
+
+/** Runs a tutorial in the #tutorial panel, checking the state a few times a second. */
+export function runTutorial<S>(t: Tutorial<S>, state: () => S): void {
+  const panel = document.getElementById('tutorial');
+  if (!panel) return;
+  panel.hidden = false;
+  let i = 0;
+  const show = () => {
+    const step = t.steps[i]!;
+    const last = i === t.steps.length - 1;
+    panel.innerHTML = `
+      <div class="tutorial-head"><span class="tag">${t.name}</span> <span class="muted">${i + 1} / ${t.steps.length}</span>
+      <button type="button" class="small-link tutorial-close" aria-label="Close the tutorial">×</button></div>
+      <h3>${step.title}</h3>
+      <p>${step.text}</p>
+      <div class="tutorial-foot">
+        ${i > 0 ? '<button type="button" class="small tutorial-back">Back</button>' : ''}
+        ${
+          step.done
+            ? '<span class="muted tutorial-wait">Do it on the board to go on</span> <button type="button" class="small tutorial-skip">Skip</button>'
+            : last
+              ? '<a class="small-link" href="./">Back to the menu</a>'
+              : '<button type="button" class="primary small tutorial-next">Next</button>'
+        }
+      </div>`;
+    panel.querySelector('.tutorial-next')?.addEventListener('click', () => go(i + 1));
+    panel.querySelector('.tutorial-skip')?.addEventListener('click', () => go(i + 1));
+    panel.querySelector('.tutorial-back')?.addEventListener('click', () => go(i - 1));
+    panel.querySelector('.tutorial-close')?.addEventListener('click', () => {
+      panel.hidden = true;
+      clearInterval(timer);
+    });
+    panel.dataset.step = String(i);
+  };
+  const go = (n: number) => {
+    i = Math.max(0, Math.min(t.steps.length - 1, n));
+    show();
+  };
+  const timer = setInterval(() => {
+    const step = t.steps[i];
+    if (step?.done?.(state())) go(i + 1);
+  }, 300);
+  show();
+}

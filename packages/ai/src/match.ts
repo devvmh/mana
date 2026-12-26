@@ -611,4 +611,9 @@ export const MATCH_BOTS: Record<string, () => MatchBot> = {
   easy: () => ({ ...greedyMatchBot({ tactics: false, attackAt: 8 }), name: 'easy' }),
   rush: () => ({ ...greedyMatchBot({ attackAt: 3, granaries: 0, anchor: false }), name: 'rush' }),
   turtle: () => ({ ...greedyMatchBot({ attackAt: 10, granaries: 2 }), name: 'turtle' }),
+  /** Does nothing but pass (the tutorial's sparring partner). */
+  passive: () => ({
+    name: 'passive',
+    nextCommand: (s) => ({ type: s.phase === 'hell' ? 'endTurn' : 'enterHell' }),
+  }),
 };

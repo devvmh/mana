@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Tutorials, one per world**, from the top of the menu.
+  - **Hell:** spawn a Delver, end the turn, claim a well, read the red hexes and the demons' gaze (and the demon tutor), harvest, then a word on Wardens, Heat and Sin. It runs on a fixed board.
+  - **Overworld:** a match as Skyhold against a Cinder Throne that only passes, with an enemy soldier placed nearby. Strike, build, train, go To Hell, harvest and come back, then rifts and the Anchor.
+  - A step panel moves on by itself once you've done each thing, with Back, Skip and close.
+  - New `passive` match bot. Engine: `addOwUnit` for scenarios.
 - **Heat and Sin come alive in Hell.**
   - Hot hexes shimmer and shed embers, more for hotter hexes.
   - A sinful well glows violet, pulsing faster as it nears a hatching, with motes circling once it's close.

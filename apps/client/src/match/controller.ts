@@ -112,7 +112,7 @@ export class MatchController {
       /** Milliseconds between the computer's commands, so you can follow along. */
       aiDelay?: number;
       /** How well the computer plays. */
-      aiLevel?: 'easy' | 'normal';
+      aiLevel?: 'easy' | 'normal' | 'passive';
       /** Offline: keep the match in localStorage under this key, so a reload resumes it. */
       saveKey?: string;
     } = {},
