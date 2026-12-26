@@ -158,18 +158,17 @@
     },
     {
       "id": "tide-granary",
-      "name": "Kelp Farm",
+      "name": "Fishing Boat",
       "glyph": "G",
       "role": "granary",
-      "radius": 20,
+      "radius": 16,
       "hp": 15,
       "cost": 6,
       "buildTurns": 2,
       "foodBonus": 1,
       "foodCap": 2,
-      "nearWater": 150,
-      "nearForest": 150,
-      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate. Needs a lake and a forest close by."
+      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate. Fishes open water: build it afloat.",
+      "onWater": true
     },
     {
       "id": "tide-riftStone",

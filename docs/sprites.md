@@ -153,7 +153,7 @@ Palette: bark brown, moss green, bone white, berry red, storm grey. Wild, overgr
 | `tide-hall`       | Coral Palace | hall       | the faction seat: largest building, a keep or palace                                                                  | **painted** |
 | `tide-temple`     | Tide Temple  | barracks   | where infantry trains; stands on open water                                                                           | **painted** |
 | `tide-harbor`     | Coral Harbor | harbor     | a quay with a ship slip, built on the water; stands on open water                                                     | **painted** |
-| `tide-granary`    | Kelp Farm    | granary    | food store (more Food in Hell)                                                                                        | **painted** |
+| `tide-granary`    | Fishing Boat | granary    | a fishing boat with nets, afloat on open water (more Food in Hell)                                                    | vector      |
 | `tide-riftStone`  | Rift Stone   | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | **painted** |
 | `tide-riftAnchor` | Rift Anchor  | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | **painted** |
 | `tide-bridge`     | Bridge       | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —           |
