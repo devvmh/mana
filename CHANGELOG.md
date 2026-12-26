@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Matches survive a reload.** An offline match (hot-seat or against the computer) is saved in the browser after every change and picked back up when the same URL is opened again, so restarting the dev server (which makes the page reload) no longer ends your game. A "Resumed your game" note says so. The five most recent matches are kept; a finished match is forgotten. Add `&fresh=1` to the URL to start that match over. Online games already lived on the server.
 - **Thornwild: the woods shield them.** Each hit on a Thornwild ground unit standing in a forest does 1 less damage, never below 1. Attack previews show it, the unit panel says "woods −1 dmg", and the faction blurb mentions it. It's a new faction setting, `forestGuard`, so mods can use it too. The bots rarely fight in forests (3 of 95 hits on Thornwild in a sample of bot games), so the balance sims barely register it; 1 is a cautious start.
 - **Painted bridges.** Concord, Cinder Throne and Tidecourt bridges now use their own painted deck textures. Each is laid across the deck and repeated along it, with a thin owner-coloured edge. Textures live in each faction's art folder as `<prefix>-bridge.webp`. The art tests now expect them.
 - **Thornwild's Thresher.** A pike-shark of the rivers, called up by an Elder or the Sovereign standing near water (12 mana).

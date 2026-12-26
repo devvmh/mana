@@ -23,6 +23,7 @@ import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
 import { toast } from './ui.ts';
 import { MatchController, type MatchParts } from './match/controller.ts';
+import { forgetMatch, matchKey } from './match/save.ts';
 import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
 
@@ -255,6 +256,12 @@ async function start(hook: ManaTestHook): Promise<void> {
     } else {
       const f1 = url.searchParams.get('f1');
       const f2 = url.searchParams.get('f2');
+      // ?fresh=1 starts this match over instead of resuming its save.
+      if (url.searchParams.has('fresh')) {
+        forgetMatch(matchKey(url));
+        url.searchParams.delete('fresh');
+        history.replaceState(null, '', url);
+      }
       await art();
       match = new MatchController(seed ?? randomSeed(), parts, {
         ...(f1 && f2 ? { factions: { p1: f1, p2: f2 } } : {}),
@@ -264,6 +271,7 @@ async function start(hook: ManaTestHook): Promise<void> {
         ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
         ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
         aiLevel: url.searchParams.get('level') === 'easy' ? 'easy' : 'normal',
+        saveKey: matchKey(url),
       });
     }
     const toWorld = (p: { x: number; y: number }): Vec => {
