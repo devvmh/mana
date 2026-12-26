@@ -4,7 +4,7 @@ What art the game needs, and how to make it. The tables below are generated from
 
 **Status:**
 
-- **Now:** every faction unit and building has a simple SVG placeholder in `factions/<faction>/art/<id>.svg`, animated in code (walk, lunge, projectiles, hit flash, death fade, idle bob; see `apps/client/src/overworld/anim.ts`).
+- **Now:** every faction unit and building has a simple SVG placeholder in `factions/<faction>/art/<id>.svg`. A painted PNG in the same folder (`<id>.png`) replaces it, and the game draws it standing on an oval base like a miniature. All of them are animated in code (walk, lunge, projectiles, hit flash, death fade, idle bob; see `apps/client/src/overworld/anim.ts`).
 - **Goal:** painted sprites with frame animations, at the polish of classic 2D fantasy strategy games. It must be our own original art: don't copy or imitate any existing game's characters or sprites.
 
 Counts: 25 units, 21 buildings (incl. bridges), plus Hell pieces, terrain and effects below.
@@ -14,24 +14,24 @@ Counts: 25 units, 21 buildings (incl. bridges), plus Hell pieces, terrain and ef
 - **Look:** hand-painted, detailed but readable at small size. Strong silhouette, clear value contrast, slightly exaggerated proportions (big weapons, big heads on small units). Lit from the top left. Each faction has a palette, listed with its units.
 - **View:** three-quarter view, full body, facing right. The game mirrors sprites to face left.
 - **Ownership:** don't paint team colours. The game puts every unit on a token ringed in the owner's colour. A later option is a team-colour mask, a separate greyscale layer marking cloth or plume areas to tint.
-- **Background:** for generation, a flat `#FF00FF` magenta background with no shadows, scenery or text. The pipeline will key it out to transparency, so keep magenta out of the subject; Cinder reds and Tidecourt corals are fine.
+- **Background:** for generation, a flat `#FF00FF` magenta background with no shadows, scenery or text. The keying script turns it into transparency, so keep magenta out of the subject; Cinder reds and Tidecourt corals are fine.
 - **Ground shadow:** none. The game draws the token and shadow.
 
 ### Reference
 
-The painted Wolfkin below, a base pose and an attack pose of the same character, is the bar for quality and consistency.
+These set the bar for quality and consistency. The Wolfkin is a base pose and an attack pose of the same character, made by editing from the reference. The Spearman is in the game now.
 
-| Base                                           | Attack                                                  |
-| ---------------------------------------------- | ------------------------------------------------------- |
-| ![Wolfkin base](sprites/wolfkin-reference.png) | ![Wolfkin attack](sprites/wolfkin-attack-reference.png) |
+| Wolfkin base                                   | Wolfkin attack                                          | Spearman (in game)                          |
+| ---------------------------------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| ![Wolfkin base](sprites/wolfkin-reference.png) | ![Wolfkin attack](sprites/wolfkin-attack-reference.png) | ![Spearman](sprites/spearman-reference.png) |
 
 ## Technical spec
 
 |               |                                                                                                                                                                                              |
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Generate at   | 1024 × 1024 (square), subject centred, flat `#FF00FF` background                                                                                                                             |
-| Final frame   | 128 × 128 PNG with alpha. Shown at about 30–100 px depending on zoom.                                                                                                                        |
-| Baseline      | Feet on y = 112 of 128 for every frame of a unit, so frames don't jitter. Fliers hover with their body centre at y = 64. Naval units have the waterline at y = 96.                           |
+| Final frame   | 256 × 256 PNG with alpha. Shown at about 40–250 px depending on zoom.                                                                                                                        |
+| Baseline      | Feet on y = 224 of 256 (the 7/8 line) for every frame of a unit, so frames don't jitter and every unit stands on its base. Fliers are centred. Naval units have the waterline at y = 192.    |
 | Scale by size | small ≈ 70% of frame height, medium ≈ 80%, medium-large ≈ 88%, large fills the frame                                                                                                         |
 | Frame timing  | idle 200 ms, move 100 ms, attack 90 ms, hit 80 ms, death 120 ms (adjustable per unit)                                                                                                        |
 | Packing       | one sheet per unit: `factions/<faction>/art/<id>.png` + `<id>.json` (Pixi spritesheet: `frames` and `animations` named `idle`, `move`, `attack`, `hit`, `death`, plus extras such as `heal`) |
@@ -51,7 +51,7 @@ Until a unit has a sheet, the game uses its SVG and code animation. Partial shee
 
 1. **Base:** generate the unit from the template prompt below plus its _Look_. Pick the best of a few.
 2. **Frames:** for each animation frame, edit the base image as a reference, asking for the same character, design, colours, scale and framing in the new pose. Generating from the reference, not from scratch, is what keeps the character consistent; see the Wolfkin pair.
-3. **Key and align:** replace `#FF00FF` (with some tolerance and edge despill) with alpha, trim, scale to the size class, and align the feet to the baseline.
+3. **Key and align:** `python3 scripts/key-sprite.py IN.png packages/engine/src/factions/<faction>/art/<id>.png --size <size> [--flier]`. It keys out the magenta with a soft, despilled edge, trims, scales to the size class and puts the feet on the baseline. A unit's PNG shows up in game, the details card and the encyclopedia on the next build.
 4. **Pack** the frames into the sheet and JSON, and review them in the encyclopedia and in game.
 
 Cost: about 20 frames × 25 units ≈ 500 images for full animation, or 50 for the minimum (base and attack per unit, the rest animated in code). Free account quotas are far too small for this (Antigravity CLI allowed about 4 images a week). Use a Gemini API key or another paid image API.
@@ -74,7 +74,7 @@ Palette: white stone, sky-blue roofs and cloth, polished steel, gold trim. Noble
 | ---------------- | ----------------------- | ------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------- |
 | `sky-sovereign`  | High Warden (sovereign) | large        | melee              | Tall knight in a winged great-helm with a gold circlet, white-and-blue tabard, long blue cape, greatsword planted point-down. Regal, still. | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | SVG placeholder |
 | `sky-builder`    | Mason                   | small        | melee              | Stocky mason in a blue cap and leather apron, hammer over one shoulder, a dressed stone block at his feet.                                  | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · build (4, loop) | SVG placeholder |
-| `sky-spearman`   | Spearman                | medium       | melee              | Helmeted footman behind a blue kite shield with a gold cross, long spear upright.                                                           | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | SVG placeholder |
+| `sky-spearman`   | Spearman                | medium       | melee              | Helmeted footman behind a blue kite shield with a gold cross, long spear upright.                                                           | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted**     |
 | `sky-longbow`    | Longbow                 | small        | ranged, range 240  | Hooded archer in green, a bow taller than they are, quiver at the hip.                                                                      | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | SVG placeholder |
 | `sky-windcaller` | Wind-Caller             | small        | antiair, range 220 | Robed mage in white and sky blue, staff topped with a blue orb, wind swirling around the hem.                                               | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | SVG placeholder |
 | `sky-griffon`    | Griffon Rider (flier)   | medium-large | magic              | Rider on a white-feathered griffon with tawny lion hindquarters, wings half-spread, lance couched. Flier: no ground contact.                | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | SVG placeholder |
@@ -110,14 +110,14 @@ Palette: teal and sea-blue, coral pink, pearl white, gold accents, everything a 
 
 Palette: bark brown, moss green, bone white, berry red, storm grey. Wild, overgrown, no metal.
 
-| id                 | Name                     | Size         | Attack            | Look                                                                                                                           | Animations (frames)                                                                                     | Now                                |
-| ------------------ | ------------------------ | ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `thorn-sovereign`  | Elder Mother (sovereign) | large        | melee             | Ancient matriarch with bone antlers threaded with red berries, moss-green leaf hair, a gown of hanging moss, gnarled staff.    | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · rite (6) · call up (4)   | SVG placeholder                    |
-| `thorn-elder`      | Elder                    | medium       | melee             | Bearded old druid in a moss-green hood and bark-brown robes, leaning on a twisted staff with a sprout at its tip.              | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · forage (4) · call up (4) | SVG placeholder                    |
-| `thorn-wolfkin`    | Wolfkin                  | medium       | melee             | Wolf-headed beastman in hide straps and a ragged leather kilt, bone club, snarling, crouched to run. See the reference images. | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                            | SVG placeholder, painted reference |
-| `thorn-spitter`    | Thornspitter             | small        | ranged, range 220 | Bulbous carnivorous pod-plant on root legs, a thorn-lined mouth, barbed thorns bristling.                                      | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)                        | SVG placeholder                    |
-| `thorn-treewalker` | Treewalker               | medium-large | melee             | Walking tree: bark body with a face in the trunk, leafy crown, root feet, branch arms. Heavy and slow.                         | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                            | SVG placeholder                    |
-| `thorn-stormcrow`  | Stormcrow (flier)        | medium       | magic             | Huge storm-dark crow with crackling blue lightning along its wing edges. Flier.                                                | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)                        | SVG placeholder                    |
+| id                 | Name                     | Size         | Attack            | Look                                                                                                                           | Animations (frames)                                                                                     | Now                                         |
+| ------------------ | ------------------------ | ------------ | ----------------- | ------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `thorn-sovereign`  | Elder Mother (sovereign) | large        | melee             | Ancient matriarch with bone antlers threaded with red berries, moss-green leaf hair, a gown of hanging moss, gnarled staff.    | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · rite (6) · call up (4)   | SVG placeholder                             |
+| `thorn-elder`      | Elder                    | medium       | melee             | Bearded old druid in a moss-green hood and bark-brown robes, leaning on a twisted staff with a sprout at its tip.              | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · forage (4) · call up (4) | SVG placeholder                             |
+| `thorn-wolfkin`    | Wolfkin                  | medium       | melee             | Wolf-headed beastman in hide straps and a ragged leather kilt, bone club, snarling, crouched to run. See the reference images. | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                            | SVG placeholder (painted reference in docs) |
+| `thorn-spitter`    | Thornspitter             | small        | ranged, range 220 | Bulbous carnivorous pod-plant on root legs, a thorn-lined mouth, barbed thorns bristling.                                      | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)                        | SVG placeholder                             |
+| `thorn-treewalker` | Treewalker               | medium-large | melee             | Walking tree: bark body with a face in the trunk, leafy crown, root feet, branch arms. Heavy and slow.                         | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                            | SVG placeholder                             |
+| `thorn-stormcrow`  | Stormcrow (flier)        | medium       | magic             | Huge storm-dark crow with crackling blue lightning along its wing edges. Flier.                                                | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)                        | SVG placeholder                             |
 
 ## Buildings
 

@@ -90,12 +90,12 @@ const anims = (u) => {
   return a.join(' · ');
 };
 const size = (r) => (r >= 18 ? 'large' : r >= 14 ? 'medium-large' : r >= 12 ? 'medium' : 'small');
-const status = (id) =>
-  existsSync(
-    `${ROOT}/packages/engine/src/factions/${id.split('-')[0] === 'sky' ? 'concord' : id.startsWith('cin') ? 'cinder' : id.startsWith('tide') ? 'tidecourt' : 'thornwild'}/art/${id}.svg`,
-  )
-    ? 'SVG placeholder'
-    : '—';
+const factionOf = (id) => PLAYABLE_FACTIONS.find((f) => FACTIONS[f].units[id] || FACTIONS[f].buildings[id]);
+const status = (id) => {
+  const dir = `${ROOT}/packages/engine/src/factions/${factionOf(id)}/art`;
+  if (existsSync(`${dir}/${id}.png`)) return '**painted**';
+  return existsSync(`${dir}/${id}.svg`) ? 'SVG placeholder' : '—';
+};
 
 let units = '';
 let buildings = '';
@@ -112,7 +112,7 @@ for (const fid of PLAYABLE_FACTIONS) {
     ]
       .filter(Boolean)
       .join(', ');
-    units += `| \`${u.id}\` | ${u.name}${tags ? ` (${tags})` : ''} | ${size(u.radius)} | ${u.attackType}${u.range > 30 ? `, range ${u.range}` : ''} | ${LOOK[u.id] ?? u.blurb} | ${anims(u)} | ${status(u.id)}${u.id === 'thorn-wolfkin' ? ', painted reference' : ''} |\n`;
+    units += `| \`${u.id}\` | ${u.name}${tags ? ` (${tags})` : ''} | ${size(u.radius)} | ${u.attackType}${u.range > 30 ? `, range ${u.range}` : ''} | ${LOOK[u.id] ?? u.blurb} | ${anims(u)} | ${status(u.id)}${u.id === 'thorn-wolfkin' ? ' (painted reference in docs)' : ''} |\n`;
   }
   const bs = Object.values(f.buildings);
   if (bs.length) {
@@ -138,7 +138,7 @@ const md = `# Sprites
 What art the game needs, and how to make it. The tables below are generated from the faction data (\`packages/engine/src/factions/*/faction.json\`) by \`npm run sprites-doc\`, so ids and stats are exact. Edit descriptions in \`scripts/sprites-doc.mjs\`, not here.
 
 **Status:**
-- **Now:** every faction unit and building has a simple SVG placeholder in \`factions/<faction>/art/<id>.svg\`, animated in code (walk, lunge, projectiles, hit flash, death fade, idle bob; see \`apps/client/src/overworld/anim.ts\`).
+- **Now:** every faction unit and building has a simple SVG placeholder in \`factions/<faction>/art/<id>.svg\`. A painted PNG in the same folder (\`<id>.png\`) replaces it, and the game draws it standing on an oval base like a miniature. All of them are animated in code (walk, lunge, projectiles, hit flash, death fade, idle bob; see \`apps/client/src/overworld/anim.ts\`).
 - **Goal:** painted sprites with frame animations, at the polish of classic 2D fantasy strategy games. It must be our own original art: don't copy or imitate any existing game's characters or sprites.
 
 Counts: ${nUnits} units, ${nBuild} buildings (incl. bridges), plus Hell pieces, terrain and effects below.
@@ -148,24 +148,24 @@ Counts: ${nUnits} units, ${nBuild} buildings (incl. bridges), plus Hell pieces, 
 - **Look:** hand-painted, detailed but readable at small size. Strong silhouette, clear value contrast, slightly exaggerated proportions (big weapons, big heads on small units). Lit from the top left. Each faction has a palette, listed with its units.
 - **View:** three-quarter view, full body, facing right. The game mirrors sprites to face left.
 - **Ownership:** don't paint team colours. The game puts every unit on a token ringed in the owner's colour. A later option is a team-colour mask, a separate greyscale layer marking cloth or plume areas to tint.
-- **Background:** for generation, a flat \`#FF00FF\` magenta background with no shadows, scenery or text. The pipeline will key it out to transparency, so keep magenta out of the subject; Cinder reds and Tidecourt corals are fine.
+- **Background:** for generation, a flat \`#FF00FF\` magenta background with no shadows, scenery or text. The keying script turns it into transparency, so keep magenta out of the subject; Cinder reds and Tidecourt corals are fine.
 - **Ground shadow:** none. The game draws the token and shadow.
 
 ### Reference
 
-The painted Wolfkin below, a base pose and an attack pose of the same character, is the bar for quality and consistency.
+These set the bar for quality and consistency. The Wolfkin is a base pose and an attack pose of the same character, made by editing from the reference. The Spearman is in the game now.
 
-| Base | Attack |
-| --- | --- |
-| ![Wolfkin base](sprites/wolfkin-reference.png) | ![Wolfkin attack](sprites/wolfkin-attack-reference.png) |
+| Wolfkin base | Wolfkin attack | Spearman (in game) |
+| --- | --- | --- |
+| ![Wolfkin base](sprites/wolfkin-reference.png) | ![Wolfkin attack](sprites/wolfkin-attack-reference.png) | ![Spearman](sprites/spearman-reference.png) |
 
 ## Technical spec
 
 | | |
 | --- | --- |
 | Generate at | 1024 × 1024 (square), subject centred, flat \`#FF00FF\` background |
-| Final frame | 128 × 128 PNG with alpha. Shown at about 30–100 px depending on zoom. |
-| Baseline | Feet on y = 112 of 128 for every frame of a unit, so frames don't jitter. Fliers hover with their body centre at y = 64. Naval units have the waterline at y = 96. |
+| Final frame | 256 × 256 PNG with alpha. Shown at about 40–250 px depending on zoom. |
+| Baseline | Feet on y = 224 of 256 (the 7/8 line) for every frame of a unit, so frames don't jitter and every unit stands on its base. Fliers are centred. Naval units have the waterline at y = 192. |
 | Scale by size | small ≈ 70% of frame height, medium ≈ 80%, medium-large ≈ 88%, large fills the frame |
 | Frame timing | idle 200 ms, move 100 ms, attack 90 ms, hit 80 ms, death 120 ms (adjustable per unit) |
 | Packing | one sheet per unit: \`factions/<faction>/art/<id>.png\` + \`<id>.json\` (Pixi spritesheet: \`frames\` and \`animations\` named \`idle\`, \`move\`, \`attack\`, \`hit\`, \`death\`, plus extras such as \`heal\`) |
@@ -185,7 +185,7 @@ Until a unit has a sheet, the game uses its SVG and code animation. Partial shee
 
 1. **Base:** generate the unit from the template prompt below plus its *Look*. Pick the best of a few.
 2. **Frames:** for each animation frame, edit the base image as a reference, asking for the same character, design, colours, scale and framing in the new pose. Generating from the reference, not from scratch, is what keeps the character consistent; see the Wolfkin pair.
-3. **Key and align:** replace \`#FF00FF\` (with some tolerance and edge despill) with alpha, trim, scale to the size class, and align the feet to the baseline.
+3. **Key and align:** \`python3 scripts/key-sprite.py IN.png packages/engine/src/factions/<faction>/art/<id>.png --size <size> [--flier]\`. It keys out the magenta with a soft, despilled edge, trims, scales to the size class and puts the feet on the baseline. A unit's PNG shows up in game, the details card and the encyclopedia on the next build.
 4. **Pack** the frames into the sheet and JSON, and review them in the encyclopedia and in game.
 
 Cost: about 20 frames × ${nUnits} units ≈ ${nUnits * 20} images for full animation, or ${nUnits * 2} for the minimum (base and attack per unit, the rest animated in code). Free account quotas are far too small for this (Antigravity CLI allowed about 4 images a week). Use a Gemini API key or another paid image API.
