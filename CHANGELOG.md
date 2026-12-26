@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Terrain slows you down.**
+  - Forests still cost double to cross, but Thornwild now moves through them at full speed.
+  - Beaches (land within 40 of water) cost half again, except for Tidecourt.
+  - The Cinder Brute is too bulky to enter forests at all.
+  - Faction files gain `stride` (`forest`, `beach`) and units gain `bulky`. The unit panel and the Encyclopedia list these rules.
 - **No more cliffs.** The rocky outcrops are gone from both maps. Fliers keep their edge by crossing water freely, and melee attacks still can't reach them.
 - **Closer opening camera.** A match opens zoomed in on your starting force, filling about half the screen, with the other half showing the ground ahead toward the enemy. Hell still opens showing all of Hell.
 - **Treewalkers really hide.** A camouflaged unit in a forest is now invisible to its enemy: it isn't drawn, can't be hovered or clicked, doesn't show in threat zones, and the computer's moves with it get no camera cue ("moves in the woods"). Online, the server doesn't even send it. It shows up when an enemy unit comes within 80, when it strikes (an ambush gives it away until it next moves), or when it leaves the trees.

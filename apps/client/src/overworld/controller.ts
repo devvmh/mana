@@ -49,7 +49,7 @@ import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { playOwEvents } from '../sounds.ts';
 import { onSettings, settings } from '../settings.ts';
-import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
+import { buildingCard, esc, KEYWORD_TEXT, terrainTraits, unitCard } from '../codex.ts';
 import {
   FEET,
   figureShare,
@@ -720,7 +720,7 @@ export class OwController {
       info.innerHTML = inspected;
     } else if (sel) {
       const d = unitDef(sel);
-      const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
+      const kws = [...d.keywords.map((k) => KEYWORD_TEXT[k] ?? k), ...terrainTraits(d)].join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
       }${

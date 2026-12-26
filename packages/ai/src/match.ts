@@ -12,6 +12,7 @@ import {
   roundVec,
   calledCost,
   camouflaged,
+  gaitOf,
   canForage,
   exactClearance,
   canTrainFrom,
@@ -130,7 +131,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const straight = (p: Vec) => dist(p, goal);
     if (d.air) return straight;
     const domain = d.domain ?? 'ground';
-    const key = `${s.map.id}:${goal.x},${goal.y}:${domain}:${d.radius}`;
+    const gait = gaitOf(d);
+    const key = `${s.map.id}:${goal.x},${goal.y}:${domain}:${d.radius}:${gait.stride.join('+')}:${gait.bulky}`;
     let f = goalFields.get(key);
     if (!f) {
       if (goalFields.size > 400) goalFields.clear();
@@ -139,6 +141,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         radius: d.radius,
         air: false,
         domain,
+        gait,
         budget: 1e7,
         blockers: [],
         occupants: [],

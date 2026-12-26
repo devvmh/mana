@@ -49,6 +49,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `armor`                                           | `light`, `heavy`, `air` or `structure`.                                                                                                        |
 | `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                           |
 | `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Nothing blocks amphibious units.                                            |
+| `bulky`                                           | `true` keeps the unit out of forests entirely.                                                                                                 |
 | `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                |
 | `builder`                                         | Can raise buildings.                                                                                                                           |
 | `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at a 25% mana premium. Thornwild's Elders work this way.               |
@@ -102,6 +103,7 @@ Put a picture for any unit or building in the faction's `art/` folder, named aft
 | ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `buildings`   | Can be empty. A faction with no buildings needs units that `trains`, and can leave out `start.hall`.                                                   |
 | `claimsRifts` | Units claim rift sites by standing on them at the start of your turn. A claim lasts until an enemy ground unit ends a turn on it. It enables the Rite. |
+| `stride`      | Terrain the faction's units cross at full speed: `forest` (others pay double) and/or `beach`, the land within 40 of water (others pay half again).     |
 
 There's no Overworld income field: **all mana comes from Hell** (harvest and gate-overrun bursts).
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  UNIT_DEFS,
+  BEACH_WIDTH,
+  exactClearance,
+  FREE_GAIT,
+  gaitOf,
+  onBeach,
+  terrainMult,
   applyOwCommand,
   attackableTargets,
   CELL,
@@ -282,5 +289,45 @@ describe('standing move orders (multi-turn)', () => {
     const { s, u } = setup();
     const r = applyOwCommand(s, { type: 'order', unitId: u.id, to: { x: -50, y: 800 } });
     expect(r.ok).toBe(false);
+  });
+});
+
+describe('terrain speed', () => {
+  const lake = RIVER_CROSSING.terrain.find((t) => t.kind === 'water')!;
+  const forest = RIVER_CROSSING.terrain.find((t) => t.kind === 'forest')!;
+  const centre = (pts: { x: number; y: number }[]) => ({
+    x: pts.reduce((a, p) => a + p.x, 0) / pts.length,
+    y: pts.reduce((a, p) => a + p.y, 0) / pts.length,
+  });
+
+  it('forests cost double unless the gait strides them; bulky units are kept out', () => {
+    const c = centre(forest.points);
+    const row = [
+      { x: c.x - 10, y: c.y },
+      { x: c.x + 10, y: c.y },
+    ];
+    expect(pathCost(RIVER_CROSSING, row, false)).toBeCloseTo(40, 0);
+    expect(pathCost(RIVER_CROSSING, row, false, gaitOf(UNIT_DEFS['thorn-wolfkin']!))).toBeCloseTo(20, 0);
+    expect(UNIT_DEFS['cin-brute']!.bulky).toBe(true);
+    expect(exactClearance(RIVER_CROSSING, c, 'ground', gaitOf(UNIT_DEFS['cin-brute']!))).toBeLessThan(0);
+    expect(exactClearance(RIVER_CROSSING, c, 'ground')).toBeGreaterThan(0);
+  });
+
+  it('beaches cost half again, except for Tidecourt', () => {
+    // A point just outside the first lake.
+    const c = centre(lake.points);
+    let p = { ...c };
+    for (let x = c.x; x < RIVER_CROSSING.width; x += 2) {
+      p = { x, y: c.y };
+      if (exactClearance(RIVER_CROSSING, p, 'ground') > 10) break;
+    }
+    expect(onBeach(RIVER_CROSSING, p)).toBe(true);
+    expect(onBeach(RIVER_CROSSING, { x: p.x + BEACH_WIDTH + 30, y: p.y })).toBe(
+      exactClearance(RIVER_CROSSING, { x: p.x + BEACH_WIDTH + 30, y: p.y }, 'ground') < BEACH_WIDTH,
+    );
+    const mult = (g = FREE_GAIT) => terrainMult(RIVER_CROSSING, p, g);
+    expect(mult()).toBe(1.5);
+    expect(mult(gaitOf(UNIT_DEFS['tide-reefguard']!))).toBe(1);
+    expect(mult(gaitOf(UNIT_DEFS['sky-spearman']!))).toBe(1.5);
   });
 });

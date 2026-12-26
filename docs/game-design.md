@@ -26,7 +26,7 @@ A toy is rules with no goal. We build each layer as a toy first and add goals se
 
 - Units are circles on an open 2D field. No squares and no hexes.
 - Each unit has a **move radius**, an **attack range**, and a **footprint**. Both radii are drawn as rings when selected.
-- Terrain is polygons: open ground, water, forest (slows ground units). Fliers ignore terrain, crossing water freely, and melee attacks can't reach them. (Cliffs were tried and dropped.)
+- Terrain is polygons: open ground, water, forest (double cost for land units), and beaches, the land within 40 of water (half again). Thornwild strides forests and Tidecourt strides beaches at full speed; bulky units (the Cinder Brute) can't enter forests at all. Fliers ignore terrain, crossing water freely, and melee attacks can't reach them. (Cliffs were tried and dropped.)
 - On your turn each unit may **move** up to its move distance (path length, routed around obstacles), then **act** once: attack, build, train, or use an ability. Some unit keywords bend this order (§6.1).
 - The toy is satisfying on its own: you're positioning circles relative to other circles' rings. The core verb ("where do I stand?") meets endless situations, which passes Koster's test for a non-shallow core loop.
 

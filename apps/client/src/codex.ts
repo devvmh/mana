@@ -121,12 +121,23 @@ export function unitStats(d: UnitDef): string {
   </dl>${tags ? `<p class="tags">${esc(tags)}</p>` : ''}`;
 }
 
+/** Terrain rules for a unit, in the same "Name: rule" form as keywords. */
+export function terrainTraits(d: UnitDef): string[] {
+  if (d.air || d.domain === 'naval') return [];
+  const out: string[] = [];
+  if (d.bulky) out.push('Bulky: too big to enter forests');
+  if (d.stride?.includes('forest')) out.push('Woodland stride: full speed in forests (others pay double)');
+  if (d.stride?.includes('beach')) out.push('Shore stride: full speed on beaches (others pay half again)');
+  return out;
+}
+
 export function keywordList(d: UnitDef): string {
-  if (d.keywords.length === 0) return '';
-  return `<ul class="keywords">${d.keywords
-    .map((k) => {
-      const [name, rest] = (KEYWORD_TEXT[k] ?? k).split(/:\s*/, 2);
-      return `<li><b>${esc(name ?? k)}</b>${rest ? `: ${esc(rest)}` : ''}</li>`;
+  const lines = [...d.keywords.map((k) => KEYWORD_TEXT[k] ?? k), ...terrainTraits(d)];
+  if (lines.length === 0) return '';
+  return `<ul class="keywords">${lines
+    .map((line) => {
+      const [name, rest] = line.split(/:\s*/, 2);
+      return `<li><b>${esc(name ?? line)}</b>${rest ? `: ${esc(rest)}` : ''}</li>`;
     })
     .join('')}</ul>`;
 }

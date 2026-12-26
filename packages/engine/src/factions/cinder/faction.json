@@ -93,6 +93,7 @@
       "attack": 7,
       "attackType": "melee",
       "armor": "heavy",
+      "bulky": true,
       "cost": 10,
       "blurb": "Slow, heavy bruiser."
     }
