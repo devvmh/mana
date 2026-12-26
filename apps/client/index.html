@@ -136,9 +136,15 @@
       <p id="selection" aria-live="polite"></p>
     </footer>
 
+    <div id="codex" data-mode="codex"></div>
+
     <div id="menu" data-mode="menu">
       <div class="panel dialog">
         <h2>Choose a game</h2>
+        <a class="menu-card" href="./?mode=codex" id="menu-codex">
+          <b>Encyclopedia</b>
+          <span>Every faction's units and buildings: stats, abilities and what beats what.</span>
+        </a>
         <a class="menu-card" href="./?mode=hell" id="menu-hell">
           <b>Hell sandbox</b>
           <span>Solo. Harvest mana for 15 turns without getting eaten. (M1)</span>
@@ -196,6 +202,8 @@
         </section>
       </div>
     </div>
+
+    <aside id="ow-inspect" class="panel" data-mode="skirmish" hidden aria-live="polite"></aside>
 
     <aside id="ow-log-panel" class="panel" data-mode="skirmish">
       <h2>Log</h2>
