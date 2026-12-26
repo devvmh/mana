@@ -18,6 +18,7 @@ import {
   targetOf,
   threatZones,
   unitDef,
+  UNIT_DEFS,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -47,6 +48,8 @@ export type OwRenderUi = {
   /** Placing a building: its def and whether the hovered spot is legal (and where it would snap). */
   /** `queue`: out of reach this turn, but the builder can walk there and build on arrival. */
   ghost: { defId: string; pos: Vec; ok: boolean; queue?: boolean; span?: { a: Vec; b: Vec } } | null;
+  /** Placing a new unit: where it may go (a ring round its trainer) and where it would stand. */
+  placeUnit?: { center: Vec; reach: number; defId: string; pos: Vec | null; ok: boolean } | null;
   /** The active player's queued jobs: where each building will go (or unit will be called up). */
   queuedSites?: { defId: string; pos: Vec; building: boolean }[];
   outline: [Vec, Vec][];
@@ -274,6 +277,18 @@ export class OwRenderer {
         this.overlay
           .circle(ui.ghost.pos.x, ui.ghost.pos.y, d.radius)
           .fill({ color, alpha: 0.3 })
+          .stroke({ width: 2, color });
+      }
+    }
+    if (ui.placeUnit) {
+      const pu = ui.placeUnit;
+      this.dashedCircle(pu.center, pu.reach, C.good);
+      const d = UNIT_DEFS[pu.defId];
+      if (d && pu.pos) {
+        const color = pu.ok ? C.good : C.bad;
+        this.overlay
+          .circle(pu.pos.x, pu.pos.y, d.radius)
+          .fill({ color, alpha: 0.35 })
           .stroke({ width: 2, color });
       }
     }

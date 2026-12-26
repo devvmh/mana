@@ -305,7 +305,7 @@ export class MatchController {
       if ('unitId' in c && this.hiddenMove(c.unitId)) return null;
       const pts = [actor.pos];
       if ('to' in c) pts.push(c.to);
-      if ('pos' in c) pts.push(c.pos);
+      if ('pos' in c && c.pos) pts.push(c.pos);
       if ('targetId' in c) {
         const t = s.units[c.targetId] ?? s.buildings[c.targetId];
         if (t) pts.push(t.pos);

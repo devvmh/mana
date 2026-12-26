@@ -200,9 +200,10 @@ export type OwCommand =
   /** Move to the cheapest spot in range of the target, then attack it (one click in the client). */
   | { type: 'moveAttack'; unitId: string; targetId: string }
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
-  | { type: 'train'; buildingId: string; defId: string }
+  /** `pos`: where the new unit stands (near the building); left out, the first clear spot. */
+  | { type: 'train'; buildingId: string; defId: string; pos?: Vec | undefined }
   | { type: 'heal'; unitId: string }
-  | { type: 'trainFrom'; unitId: string; defId: string }
+  | { type: 'trainFrom'; unitId: string; defId: string; pos?: Vec | undefined }
   | { type: 'forage'; unitId: string }
   | { type: 'rite'; unitId: string }
   | { type: 'convert'; unitId: string; targetId: string }

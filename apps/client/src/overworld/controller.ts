@@ -37,6 +37,8 @@ import {
   type OwState,
   type OwUnit,
   type PathResult,
+  placeProblem,
+  PLACE_REACH,
   planBridge,
   planBuild,
   planMove,
@@ -85,6 +87,10 @@ export class OwController {
   private selectedId: string | null = null;
   private selectedBuildingId: string | null = null;
   private placing: string | null = null;
+  /** Training a unit: chosen from a building or a mobile trainer, waiting for you to place it. */
+  private training: { defId: string; from: 'building' | 'unit'; id: string } | null = null;
+  /** A train button under the pointer: its unit's card shows in the inspect panel. */
+  private hoverTrain: string | null = null;
   /** Choosing an enemy for a Siren to convert. */
   private converting = false;
   /** A loaded carrier is choosing where to put its rider ashore. */
@@ -214,6 +220,7 @@ export class OwController {
     this.selectedId = null;
     this.inspectId = null;
     this.selectedBuildingId = null;
+    this.training = null;
     this.placing = null;
     this.pendingTouch = null;
     this.hoverPath = null;
@@ -390,6 +397,12 @@ export class OwController {
     const s = this.state;
     if (s.status !== 'playing') return;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
+    if (this.training) {
+      const t = this.trainPlace(p);
+      if (t && !t.why) this.commitTrain(p);
+      else toast(t?.why ?? 'pick a spot near the trainer');
+      return;
+    }
     if (sel && this.placing) {
       const plan = planBuild(s, sel.id, this.placing, p);
       if (plan.ok) this.dispatch({ type: 'build', unitId: sel.id, defId: this.placing, pos: p });
@@ -475,6 +488,7 @@ export class OwController {
     if (hit && hit.owner === s.activePlayer) {
       this.inspectId = null;
       this.selectedId = hit.id === this.selectedId ? null : hit.id;
+      this.training = null;
       this.selectedBuildingId = null;
       this.pendingTouch = null;
       this.update();
@@ -483,6 +497,7 @@ export class OwController {
     if (hitB && hitB.owner === s.activePlayer) {
       this.inspectId = null;
       this.selectedBuildingId = hitB.id === this.selectedBuildingId ? null : hitB.id;
+      this.training = null;
       this.selectedId = null;
       this.update();
       return;
@@ -592,8 +607,45 @@ export class OwController {
     this.update();
   }
 
-  train(defId: string) {
-    if (this.selectedBuildingId) this.dispatch({ type: 'train', buildingId: this.selectedBuildingId, defId });
+  /**
+   * Pick a unit to train (from the selected building or mobile trainer). Then tap where it should
+   * stand, inside the green ring; pick the same button again to put it on the first clear spot.
+   */
+  train(defId: string, from: 'building' | 'unit') {
+    const id = from === 'building' ? this.selectedBuildingId : this.selectedId;
+    if (!id) return;
+    if (this.training?.defId === defId && this.training.id === id) {
+      this.commitTrain(null);
+      return;
+    }
+    this.placing = null;
+    this.training = { defId, from, id };
+    this.update();
+  }
+
+  /** Where the trainer is, how far out you may place, and why the spot at `p` won't do (or null). */
+  private trainPlace(p: Vec | null): { center: Vec; reach: number; why: string | null } | null {
+    const t = this.training;
+    if (!t) return null;
+    const s = this.state;
+    const d = UNIT_DEFS[t.defId];
+    const trainer = t.from === 'building' ? s.buildings[t.id] : s.units[t.id];
+    if (!d || !trainer) return null;
+    const inner =
+      t.from === 'building' ? BUILDING_DEFS[trainer.defId]!.radius : unitDef(trainer as OwUnit).radius;
+    const reach = inner + d.radius + PLACE_REACH;
+    const why = p ? placeProblem(s, trainer.pos, inner, t.defId, p) : null;
+    return { center: trainer.pos, reach, why };
+  }
+
+  private commitTrain(pos: Vec | null) {
+    const t = this.training;
+    if (!t) return;
+    this.training = null;
+    const at = pos ? { pos: roundVec(pos) } : {};
+    if (t.from === 'building') this.dispatch({ type: 'train', buildingId: t.id, defId: t.defId, ...at });
+    else this.dispatch({ type: 'trainFrom', unitId: t.id, defId: t.defId, ...at });
+    this.update();
   }
 
   selectNext() {
@@ -610,7 +662,8 @@ export class OwController {
   }
 
   cancel() {
-    if (this.converting) this.converting = false;
+    if (this.training) this.training = null;
+    else if (this.converting) this.converting = false;
     else if (this.unloading) this.unloading = false;
     else if (this.placing) this.placing = null;
     else this.clearSelection();
@@ -632,6 +685,13 @@ export class OwController {
     };
   }
 
+  private placeUnitUi() {
+    const t = this.training;
+    const pl = this.trainPlace(this.hoverPoint);
+    if (!t || !pl) return null;
+    return { center: pl.center, reach: pl.reach, defId: t.defId, pos: this.hoverPoint, ok: !pl.why };
+  }
+
   update() {
     this.redraw();
     this.renderHud(this.selectedId ? this.state.units[this.selectedId] : undefined);
@@ -647,6 +707,7 @@ export class OwController {
       selectedId: this.selectedId,
       selectedBuildingId: this.selectedBuildingId,
       ghost: this.ghost(sel),
+      placeUnit: this.placeUnitUi(),
       outline: f?.outline ?? [],
       attackable: sel ? attackableTargets(s, sel).map((u) => u.id) : [],
       hoverPath: this.hoverPath,
@@ -685,7 +746,16 @@ export class OwController {
       this.hoverInfoId !== this.inspectId
         ? this.hoverInfoId
         : null;
-    const html = id && !this.placing ? this.cardFor(id, false) : null;
+    const trainCard = this.hoverTrain ?? this.training?.defId;
+    const hint =
+      this.training && !this.hoverTrain
+        ? '<p class="muted small">Tap inside the green ring to place it, or pick its button again for the first clear spot. Esc cancels.</p>'
+        : '';
+    const html = trainCard
+      ? unitCard(UNIT_DEFS[trainCard]!, undefined, false) + hint
+      : id && !this.placing
+        ? this.cardFor(id, false)
+        : null;
     el.hidden = !html;
     if (html && el.dataset.html !== html) {
       el.innerHTML = html;
@@ -736,7 +806,7 @@ export class OwController {
             if (sel.order && !sel.queued)
               return `<button type="button" data-call-at="${id}" title="Call up a ${ud.name} when it reaches its flag">${ud.name} at flag <span class="cost">${calledCost(id)}</span></button>`;
             const why = canTrainFrom(s, sel.id, id);
-            return `<button type="button" data-call="${id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
+            return `<button type="button" data-call="${id}" aria-pressed="${this.training?.defId === id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
           })
           .join('');
       }
@@ -793,7 +863,7 @@ export class OwController {
         .map((id) => {
           const u = UNIT_DEFS[id]!;
           const why = canTrain(s, b.id, id);
-          return `<button type="button" data-train="${id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
+          return `<button type="button" data-train="${id}" aria-pressed="${this.training?.defId === id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
         })
         .join('');
       if (d.anchor && b.owner === me && this.host?.pact && factionOf(s.factions?.[me]).pact) {
@@ -829,19 +899,31 @@ export class OwController {
     $('ow-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
     $('ow-threats').addEventListener('click', () => this.toggleThreats());
     $('ow-next').addEventListener('click', () => this.selectNext());
+    // Hovering a train button shows that unit's stats.
+    $('ow-actions').addEventListener('pointerover', (e) => {
+      const btn = (e.target as HTMLElement).closest('button');
+      const id = btn?.dataset.train ?? btn?.dataset.call ?? null;
+      if (id !== this.hoverTrain) {
+        this.hoverTrain = id;
+        this.renderInspect();
+      }
+    });
+    $('ow-actions').addEventListener('pointerleave', () => {
+      this.hoverTrain = null;
+      this.renderInspect();
+    });
     $('ow-actions').addEventListener('click', (e) => {
       const btn = (e.target as HTMLElement).closest('button');
       if (!btn) return;
       if (btn.dataset.build) this.startPlacing(btn.dataset.build);
-      if (btn.dataset.train) this.train(btn.dataset.train);
+      if (btn.dataset.train) this.train(btn.dataset.train, 'building');
       const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
       if (btn.dataset.act === 'heal' && sel) this.dispatch({ type: 'heal', unitId: sel.id });
       if (btn.dataset.act === 'forage' && sel) this.dispatch({ type: 'forage', unitId: sel.id });
       if (btn.dataset.act === 'cancel-order' && sel) this.dispatch({ type: 'cancelOrder', unitId: sel.id });
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
       if (btn.dataset.act === 'pact') this.host?.pact?.run();
-      if (btn.dataset.call && sel)
-        this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });
+      if (btn.dataset.call && sel) this.train(btn.dataset.call, 'unit');
       if (btn.dataset.callAt && sel?.order)
         this.dispatch({ type: 'queue', unitId: sel.id, defId: btn.dataset.callAt, pos: sel.order });
       if (btn.dataset.board && sel)

@@ -6,6 +6,7 @@ import {
   attackableTargets,
   calledCost,
   camouflaged,
+  canTrainFrom,
   hiddenFrom,
   seenBy,
   viewForMatch,
@@ -253,5 +254,32 @@ describe('Treewalker: camouflage and forest ambush', () => {
     const t = Object.values(m.ow.units).find((u) => u.defId === 'thorn-treewalker' && u.owner === 'p1')!;
     expect(viewForMatch(m, 'p2').ow.units[t.id]).toBeUndefined();
     expect(viewForMatch(m, 'p1').ow.units[t.id]).toBeDefined();
+  });
+});
+
+describe('placing new units', () => {
+  it('a mobile trainer can put its unit where you choose, within reach and on clear ground', () => {
+    const m = match();
+    const s = m.ow;
+    s.activePlayer = 'p1';
+    s.mana.p1 = 100;
+    const elder = Object.values(s.units).find((u) => u.defId === 'thorn-elder' && u.owner === 'p1')!;
+    const far = { x: elder.pos.x, y: elder.pos.y - 400 };
+    expect(canTrainFrom(s, elder.id, 'thorn-wolfkin', far)).toBe('too far from where it is trained');
+    const spots = [
+      { x: elder.pos.x, y: elder.pos.y - 60 },
+      { x: elder.pos.x + 60, y: elder.pos.y },
+      { x: elder.pos.x, y: elder.pos.y + 60 },
+      { x: elder.pos.x - 60, y: elder.pos.y },
+    ];
+    const at = spots.find((p) => canTrainFrom(s, elder.id, 'thorn-wolfkin', p) === null)!;
+    expect(at).toBeDefined();
+    const r = applyOwCommand(s, { type: 'trainFrom', unitId: elder.id, defId: 'thorn-wolfkin', pos: at });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const nu = Object.values(r.state.units).find((u) => !s.units[u.id])!;
+    expect(nu.pos).toEqual(at);
+    // On top of another unit: no room.
+    expect(canTrainFrom(s, elder.id, 'thorn-wolfkin', elder.pos)).toBe('no room there');
   });
 });
