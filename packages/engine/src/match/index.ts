@@ -1,4 +1,5 @@
 import { addGate, applyHellCommand, cloneHellState, newHellGame, removeGate } from '../hell/game.ts';
+import { foodCap } from '../hell/query.ts';
 import type { DeepPartial, HellTuning } from '../hell/tuning.ts';
 import type { HellCommand, HellEvent, HellState } from '../hell/types.ts';
 import { newId } from '../hell/demons.ts';
@@ -61,9 +62,10 @@ export type NewMatchOptions = {
 /** Match defaults for Hell: one demon phase after each player's turn, and no turn limit. */
 export const MATCH_HELL_TUNING: DeepPartial<HellTuning> = {
   demonPhasesPerTurn: 1,
-  // Matches run on a thin, steady ration (2 to start, +1 a turn) that Granaries add to. Unspent
-  // Food carries over up to 8 (Granaries add +2 each).
-  food: { start: 2, ration: 1, cap: 8, resupply: [] },
+  // Matches run on a thin, steady ration that gates and Granaries add to. A flat cap of 6, then
+  // each gate you hold (the main one, a Rift Anchor's, a Rite's Gate-Shade) adds +1 Food a turn
+  // and +2 cap, as does each Granary. One gate: 2 to start, +1 a turn, up to 8.
+  food: { start: 2, ration: 0, cap: 6, resupply: [], perGate: { ration: 1, cap: 2 } },
 };
 export const MATCH_MAX_TURNS = 10_000;
 
@@ -224,7 +226,7 @@ export function applyMatchCommand(
         if (e.t !== 'foraged') continue;
         const hp = s.hell.players[e.player];
         if (hp) {
-          const cap = s.hell.tuning.food.cap + (hp.foodCapBonus ?? 0);
+          const cap = foodCap(s.hell, e.player);
           hp.food = Math.min(Math.max(cap, hp.food), hp.food + e.food);
         }
       }

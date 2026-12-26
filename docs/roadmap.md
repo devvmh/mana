@@ -129,6 +129,10 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 ### Long-term / backlog
 
 - ~~**Improve latency and resilient socket connectivity** for online play.~~ Done: heartbeat and dead-link detection, jittered backoff, instant retry on online or wake, queued moves, server sweep.
+- **Parking lot: end-of-turn reminders.** Before you end your turn (To Hell, or End turn in Hell), list the powers you could still use, with a "Use" jump to each unit and a "don't remind me" setting. Only the ones that would actually do something right now:
+  - Overworld: **Forage** (an Elder in a forest that hasn't acted); **Heal** (a healer with a hurt friend in reach); **Convert** (a Siren next to a wounded enemy); **Set fire** (a Pyromancer that hasn't attacked, with an enemy within range plus a little); **Rite** (the Elder Mother on a held rift site, no Rite yet); **Pact of Embers** (Cinder, when it's ready); **Board or unload** (a carrier with a rider next to a landing spot); idle **Builders** and buildings with nothing queued while you have the mana; units that can still attack something in reach.
+  - Hell: **Offering** (a Warden next to a hex where Heat would draw a demon off a Delver); **Cleanse** (Tidecourt, a Husk next to one of your units); an unmoved **Gate-Shade** (Thornwild); spare Food with an open gate space; a Delver standing in a red hex.
+  - Cheap to build on the bots' own checks (`canForage`, `healTargets`, `convertTargets`, `canScorch`, `planRite`, `canPact`).
 - **Repel or banish demons:** very expensive, faction-specific abilities that push a demon away or remove it for a round.
 - Overworld fog of war (with the Hide keyword). Move–act–move split movement.
 - More demon types. Hell rule variants (a shrinking Hell, demons that hunt Bloodied units).

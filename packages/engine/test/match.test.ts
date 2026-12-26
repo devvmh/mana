@@ -7,6 +7,9 @@ import {
   type MatchCommand,
   type MatchState,
   newMatch,
+  addGate,
+  foodCap,
+  foodRation,
   parseReplay,
   ReplayCursor,
   newMatchOverworld,
@@ -313,5 +316,17 @@ describe('replays', () => {
     expect(c.at(5).ow.turn).toBe(c.at(5).ow.turn);
     expect(c.turnStarts).toEqual([0, 2, 4, 6, 8, 10]);
     expect(parseReplay({ v: 2 })).toBeNull();
+  });
+});
+
+describe('Hell Food per gate', () => {
+  it('a flat cap of 6, then +1 Food a turn and +2 cap for each gate held', () => {
+    const s = newMatch({ seed: 'food' });
+    expect(foodRation(s.hell, 'p1')).toBe(1);
+    expect(foodCap(s.hell, 'p1')).toBe(8);
+    addGate(s.hell, 'p1', s.hell.map.anchorHexes[0]!);
+    expect(foodRation(s.hell, 'p1')).toBe(2);
+    expect(foodCap(s.hell, 'p1')).toBe(10);
+    expect(foodRation(s.hell, 'p2')).toBe(1);
   });
 });
