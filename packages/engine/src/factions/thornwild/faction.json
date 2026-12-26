@@ -17,7 +17,14 @@
       "attackType": "melee",
       "armor": "heavy",
       "keywords": ["rite"],
-      "trains": ["thorn-elder", "thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-stormcrow"],
+      "trains": [
+        "thorn-elder",
+        "thorn-wolfkin",
+        "thorn-spitter",
+        "thorn-treewalker",
+        "thorn-stormcrow",
+        "thorn-thresher"
+      ],
       "sovereign": true,
       "cost": 0,
       "blurb": "The heart of the Thornwild. Calls up any of her children, and can perform the Rite on a held rift site to raise a second Gate-Shade. If she falls, you lose."
@@ -34,7 +41,7 @@
       "attackType": "melee",
       "armor": "light",
       "keywords": ["forage"],
-      "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker"],
+      "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-thresher"],
       "cost": 8,
       "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food. Losing one hurts."
     },
@@ -97,6 +104,22 @@
       "keywords": ["escape"],
       "cost": 6,
       "blurb": "A fast air scout that pecks and flies off."
+    },
+    {
+      "id": "thorn-thresher",
+      "name": "Thresher",
+      "glyph": "S",
+      "radius": 14,
+      "hp": 18,
+      "move": 300,
+      "range": 10,
+      "attack": 7,
+      "attackType": "melee",
+      "armor": "heavy",
+      "domain": "naval",
+      "keywords": ["carry"],
+      "cost": 9,
+      "blurb": "A great pike-shark of the rivers. Water only: savages ships and anything on the shore, and carries one beast across on its back. If it dies, its rider drowns."
     }
   ],
   "buildings": [],

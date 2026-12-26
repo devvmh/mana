@@ -279,9 +279,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     // Mobile trainers (Thornwild Elders): keep a couple of Elders, then call up the best unit.
     const elders = units.filter((u) => (unitDef(u).trains ?? []).length > 0 && !unitDef(u).sovereign).length;
+    // One carrier (Thresher) for river work at most: the bot doesn't ferry troops yet.
+    const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
     for (const t of units) {
       const options = (unitDef(t).trains ?? [])
         .filter((id) => ((UNIT_DEFS[id]?.trains ?? []).length > 0 ? elders < 2 : true))
+        .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < 1)
         .sort(
           (a, c) =>
             (UNIT_DEFS[a]?.trains?.length ? -1 : 0) - (UNIT_DEFS[c]?.trains?.length ? -1 : 0) ||

@@ -19,6 +19,8 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('forage'), unitId: Id }),
   z.object({ type: z.literal('rite'), unitId: Id }),
   z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
+  z.object({ type: z.literal('board'), unitId: Id, carrierId: Id }),
+  z.object({ type: z.literal('unload'), carrierId: Id, to: Vec }),
 ]);
 
 const HellAction = z.discriminatedUnion('type', [

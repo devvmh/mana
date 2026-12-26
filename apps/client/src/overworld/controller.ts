@@ -8,7 +8,11 @@ import {
   canHit,
   targetOf,
   calledCost,
+  canBoard,
   canForage,
+  canUnload,
+  roundVec,
+  unloadSpots,
   canTrainFrom,
   planRite,
   RITE_COST,
@@ -70,6 +74,8 @@ export class OwController {
   private placing: string | null = null;
   /** Choosing an enemy for a Siren to convert. */
   private converting = false;
+  /** A loaded carrier is choosing where to put its rider ashore. */
+  private unloading = false;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
@@ -267,6 +273,10 @@ export class OwController {
         return `${name(e.unitId)} trained (−${e.cost} mana).`;
       case 'called':
         return `${name(e.trainerId)} calls up a ${UNIT_DEFS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
+      case 'boarded':
+        return `${name(e.unitId)} climbs aboard ${name(e.carrierId)}.`;
+      case 'unloaded':
+        return `${name(e.unitId)} comes ashore.`;
       case 'foraged':
         return `${name(e.unitId)} forages: +${e.food} Hell Food.`;
       case 'riteBegun':
@@ -349,6 +359,22 @@ export class OwController {
       else toast(plan.error);
       return;
     }
+    if (sel && this.unloading) {
+      this.unloading = false;
+      // Snap to the nearest landing spot if the tap was close to one.
+      const spots = unloadSpots(s, sel.id);
+      const near = spots.reduce<Vec | null>(
+        (best, q) => (!best || dist(q, p) < dist(best, p) ? q : best),
+        null,
+      );
+      const to = canUnload(s, sel.id, roundVec(p)) === null ? p : near && dist(near, p) < 40 ? near : null;
+      if (to) this.dispatch({ type: 'unload', carrierId: sel.id, to });
+      else {
+        toast('Land on a green spot: solid ground right beside the carrier.');
+        this.update();
+      }
+      return;
+    }
     const hit = this.unitAt(p);
     if (sel && this.converting) {
       this.converting = false;
@@ -390,6 +416,17 @@ export class OwController {
                     : 'Out of reach this turn.';
                 })(),
         );
+      return;
+    }
+    // Tapping your own carrier with a rider selected: climb aboard.
+    if (
+      sel &&
+      hit &&
+      hit.owner === s.activePlayer &&
+      hit.id !== sel.id &&
+      canBoard(s, sel.id, hit.id) === null
+    ) {
+      this.dispatch({ type: 'board', unitId: sel.id, carrierId: hit.id });
       return;
     }
     if (hit && hit.owner === s.activePlayer) {
@@ -531,6 +568,7 @@ export class OwController {
 
   cancel() {
     if (this.converting) this.converting = false;
+    else if (this.unloading) this.unloading = false;
     else if (this.placing) this.placing = null;
     else this.clearSelection();
     this.update();
@@ -576,6 +614,7 @@ export class OwController {
         .filter((u) => u.owner === this.state.activePlayer && u.order)
         .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
       showThreats: this.showThreats,
+      unloadSpots: this.unloading && this.selectedId ? unloadSpots(s, this.selectedId) : [],
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,
     });
@@ -630,7 +669,7 @@ export class OwController {
       const kws = d.keywords.map((k) => KEYWORD_TEXT[k] ?? k).join(' · ');
       info.innerHTML = `<b>${d.name}</b> · HP ${sel.hp}/${d.hp} · move ${Math.round(sel.movesLeft)}/${d.move} · range ${d.range} · attack ${d.attack} ${d.attackType} vs ${d.armor} armor${
         sel.hasAttacked ? ' · <span class="muted">acted</span>' : ''
-      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -639,6 +678,16 @@ export class OwController {
             return `<button type="button" data-call="${id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
           })
           .join('');
+      }
+      if (sel.cargo) {
+        const rd = unitDef(sel.cargo);
+        info.innerHTML += `<br>Carrying <b>${rd.name}</b> · HP ${sel.cargo.hp}/${rd.hp}`;
+        buttons += `<button type="button" data-act="unload" aria-pressed="${this.unloading}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload</button>`;
+      }
+      for (const c of Object.values(s.units)) {
+        if (c.owner !== me || c.id === sel.id || canBoard(s, sel.id, c.id) !== null) continue;
+        buttons += `<button type="button" data-board="${c.id}" title="Climb aboard; it carries you across the water">Board ${unitDef(c).name}</button>`;
+        break;
       }
       if (sel.order) {
         buttons += `<button type="button" data-act="cancel-order" title="Stop walking to the flag">Cancel order</button>`;
@@ -720,6 +769,12 @@ export class OwController {
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
       if (btn.dataset.call && sel)
         this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });
+      if (btn.dataset.board && sel)
+        this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
+      if (btn.dataset.act === 'unload' && sel) {
+        this.unloading = !this.unloading;
+        this.update();
+      }
       if (btn.dataset.act === 'convert' && sel) {
         this.converting = !this.converting;
         this.update();

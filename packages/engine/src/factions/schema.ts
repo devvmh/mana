@@ -23,6 +23,7 @@ const Keyword = z.enum([
   'convert',
   'forage',
   'rite',
+  'carry',
 ]);
 
 const UnitSchema = z.object({
