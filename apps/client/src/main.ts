@@ -17,7 +17,7 @@ import { type DispatchResult, HellController, randomSeed } from './hell/controll
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
 import { renderCodex } from './codex.ts';
-import { loadArt } from './art.ts';
+import { loadArt, loadedArt } from './art.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
 import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
@@ -50,6 +50,8 @@ export type ManaTestHook = {
   view: () => string;
   /** Online mode: the game id, invite code (if a seat is open), your seat and status. */
   game: () => { gameId: string; invite: string | null; seat: string | null; status: string } | null;
+  /** Ids of the pictures that loaded (none unless art is on: tests default to placeholders). */
+  art: () => string[];
 };
 
 declare global {
@@ -87,6 +89,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   const url = new URL(location.href);
   const mode = pickMode(url);
   hook.mode = mode;
+  hook.art = loadedArt;
   document.body.dataset.mode = mode;
   if (mode === 'match' || mode === 'online') document.body.dataset.match = '1';
   const tag = document.getElementById('mode-tag');
@@ -323,6 +326,7 @@ const hook: ManaTestHook = {
   }),
   mode: 'menu',
   camera: () => ({ x: 0, y: 0, scale: 1 }),
+  art: () => [],
   status: { server: 'pending', socket: 'pending' },
   state: notReady,
   dispatch: notReady,
