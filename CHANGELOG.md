@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Tidecourt buff: Delvers make no Sin.** Harvesting adds no Sin to the well (they still wash away 1 a turn), so a peaceful Tidecourt never hatches Larvae. Demons still smell the harvest.
 - **Hell Food comes per gate.** A flat cap of 6, then each gate you hold (the main gate, a Rift Anchor's, Thornwild's Rite Gate-Shade) adds +1 Food a turn and +2 cap, on top of Granaries. One gate plays as before (+1 a turn, up to 8). A second gate now gives +2 a turn, up to 10. The solo sandbox is unchanged. Engine: `foodRation`, `foodCap`, and the `food.perGate` tuning.
 - **Fixed:** the Overworld tutorial said the rift pays mana and that the Anchor is a way to win. Rift stones give no mana; the Anchor opens a second gate in Hell. The design doc no longer mentions a rift mana trickle.
 - **Tutorial guides.** A grey-bearded Skyhold veteran leads the Overworld tutorial. A horned guide with a lantern of mana crystals leads the Hell tutorial. A small portrait of her sits beside the demon tutor's explanations in Hell.
