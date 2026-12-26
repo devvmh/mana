@@ -17,6 +17,7 @@ import { type DispatchResult, HellController, randomSeed } from './hell/controll
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
 import { renderCodex } from './codex.ts';
+import { loadArt } from './art.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
 import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
@@ -99,6 +100,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
   stage.appendChild(app.canvas);
+  await loadArt();
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
   const camera = new Camera(world, app.canvas);

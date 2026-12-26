@@ -732,3 +732,14 @@ body[data-match] .solo-only {
     top: 60px !important;
   }
 }
+.unit-card .sprite {
+  float: right;
+  width: 52px;
+  height: 52px;
+  margin-left: 8px;
+}
+.codex-entry .sprite {
+  background: #231c19;
+  border-radius: 50%;
+  padding: 4px;
+}
