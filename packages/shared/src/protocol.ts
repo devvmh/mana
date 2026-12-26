@@ -54,9 +54,14 @@ export const PlayerResponse = z.object({
 export type PlayerResponse = z.infer<typeof PlayerResponse>;
 
 export const FactionId = z.string().min(1).max(24);
+export const AiLevel = z.enum(['easy', 'normal']);
 export const CreateGameRequest = z.object({
   faction: FactionId.optional(),
   map: z.string().max(40).optional(),
+  /** Play against the computer (on the server) instead of inviting someone. */
+  vsAi: AiLevel.optional(),
+  /** The computer's faction (default: a different one from yours). */
+  aiFaction: FactionId.optional(),
 });
 export const JoinRequest = z.object({ invite: z.string().min(1).max(40), faction: FactionId.optional() });
 
