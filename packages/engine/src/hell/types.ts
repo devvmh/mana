@@ -75,7 +75,7 @@ export type HellTraits = {
   hellsworn: boolean;
   /** Offering (Cinder): Wardens can sacrifice themselves to put Heat on a hex. */
   offering: boolean;
-  /** Cleansing (Tidecourt): cleanse adjacent Husks; Delvers wash away Heat and Sin. */
+  /** Cleansing (Tidecourt): cleanse adjacent Husks; Delvers make no Sin (and wash some away) and wash away Heat. */
   cleansing?: boolean;
   /** Wandering Gate (Thornwild): gates are Gate-Shades that move 1 hex a turn. */
   wanderingGate?: boolean;

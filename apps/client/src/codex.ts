@@ -211,7 +211,7 @@ function hellTraits(f: FactionDef): string[] {
     out.push(
       `<b>Offering:</b> a Warden can burn itself to put ${DEFAULT_HELL_TUNING.offering.heat} Heat on a hex within ${DEFAULT_HELL_TUNING.offering.range}, luring demons away.`,
     );
-  if (t.cleansing) out.push('<b>Cleansing:</b> Wardens can clear Husks; Delvers wash away Heat and Sin.');
+  if (t.cleansing) out.push('<b>Cleansing:</b> Wardens can clear Husks; Delvers wash away Heat and make no Sin (no Larvae).');
   if (t.wanderingGate)
     out.push('<b>Wandering gate:</b> its Hellgate is a Gate-Shade that moves 1 hex a turn.');
   return out;

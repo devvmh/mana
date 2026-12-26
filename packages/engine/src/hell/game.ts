@@ -137,8 +137,12 @@ function startTurn(s: HellState, events: HellEvent[]) {
     events.push({ t: 'harvested', unitId: u.id, hex: u.hex, amount: well.yield });
     const k = hexKey(u.hex);
     harvestedWells.add(k);
-    // Cleansing Delvers drain 1 Sin from their well every turn.
-    s.sin[k] = (s.sin[k] ?? 0) + well.yield - (p.traits?.cleansing ? 1 : 0);
+    // Cleansing Delvers (Tidecourt) add no Sin, and wash 1 away each turn: they never hatch Larvae.
+    if (p.traits?.cleansing) {
+      const left = (s.sin[k] ?? 0) - 1;
+      if (left > 0) s.sin[k] = left;
+      else delete s.sin[k];
+    } else s.sin[k] = (s.sin[k] ?? 0) + well.yield;
     if ((s.sin[k] ?? 0) >= s.tuning.sin.threshold) {
       const spot = hexNeighbors(u.hex).find((h) => isWalkable(s, h));
       if (spot) {

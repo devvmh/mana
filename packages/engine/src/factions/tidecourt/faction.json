@@ -3,7 +3,7 @@
   "schema": 1,
   "id": "tidecourt",
   "name": "Tidecourt",
-  "blurb": "A coral kingdom of tide-priests and amphibious guards. Heals, wins wars of attrition and rules the water. In Hell, Tidecourt units cleanse Husks, and its Delvers wash away Heat and Sin.",
+  "blurb": "A coral kingdom of tide-priests and amphibious guards. Heals, wins wars of attrition and rules the water. In Hell, Tidecourt units cleanse Husks, and its Delvers wash away Heat and make no Sin, so they never hatch Larvae.",
   "units": [
     {
       "id": "tide-sovereign",
