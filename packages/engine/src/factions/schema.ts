@@ -140,6 +140,12 @@ export const FactionSchema = z.object({
     ),
   start: z.object({
     mana: z.number().int().min(0).max(500),
+    home: z
+      .enum(['land', 'water', 'forest'])
+      .default('land')
+      .describe(
+        'Where the starting force gathers: at the map start (land), in the nearest lake (water: units afloat, buildings on the shore) or in the nearest forest.',
+      ),
     hall: Offset.extend({ defId: Id })
       .optional()
       .describe('Starting building; factions without buildings leave it out.'),
@@ -193,6 +199,7 @@ export type FactionDef = {
   pact: boolean;
   start: {
     mana: number;
+    home: 'land' | 'water' | 'forest';
     hall?: { defId: string; dx: number; dy: number } | undefined;
     army: { defId: string; dx: number; dy: number; forest?: boolean | undefined }[];
   };

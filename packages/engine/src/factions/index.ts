@@ -20,7 +20,12 @@ export const GENERIC_FACTION: FactionDef = {
   stride: [],
   forestGuard: 0,
   pact: false,
-  start: { mana: MATCH_START.mana, hall: { defId: 'hall', ...MATCH_START.hall }, army: MATCH_START.army },
+  start: {
+    mana: MATCH_START.mana,
+    home: 'land',
+    hall: { defId: 'hall', ...MATCH_START.hall },
+    army: MATCH_START.army,
+  },
   hell: { ...NO_TRAITS },
 };
 

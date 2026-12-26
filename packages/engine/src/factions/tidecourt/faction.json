@@ -213,6 +213,7 @@
   "stride": ["beach"],
   "start": {
     "mana": 10,
+    "home": "water",
     "hall": {
       "defId": "tide-hall",
       "dx": -150,

@@ -140,16 +140,77 @@ export function newMatchOverworld(opts: {
     const faction = factionOf(opts.factions?.[owner]);
     s.factions[owner] = faction.id;
     const f = seatFacing(map, start);
-    const at = (dx: number, dy: number) => ({ x: start.x + dx * f, y: start.y + dy * f });
+    const home = faction.start.home ?? 'land';
+    // Tidecourt gathers in the nearest lake, Thornwild in the nearest forest; others at the start.
+    const origin = home === 'land' ? start : (homeOrigin(s, start, home) ?? start);
+    const at = (dx: number, dy: number) => ({ x: origin.x + dx * f, y: origin.y + dy * f });
     const hall = faction.start.hall;
-    if (hall) addBuilding(s, owner, hall.defId, at(hall.dx, hall.dy), 0);
+    if (hall) {
+      const want = at(hall.dx, hall.dy);
+      const r = BUILDING_DEFS[hall.defId]?.radius ?? 30;
+      const spot =
+        home === 'land'
+          ? want
+          : (homeSpot(s, start, want, r, (p) => exactClearance(s.map, p, 'ground') >= r + 4) ?? want);
+      addBuilding(s, owner, hall.defId, spot, 0);
+    }
     for (const slot of faction.start.army) {
       const forest = slot.forest ? forestStart(s, start, slot.defId) : null;
-      addUnit(s, owner, slot.defId, forest ?? at(slot.dx, slot.dy));
+      const want = at(slot.dx, slot.dy);
+      const d = UNIT_DEFS[slot.defId]!;
+      let pos = forest ?? want;
+      if (!forest && home !== 'land') {
+        const afloat = home === 'water' && d.domain !== 'ground';
+        const ok = (p: Vec) =>
+          afloat
+            ? exactClearance(s.map, p, 'naval') >= d.radius + 2
+            : exactClearance(s.map, p, 'ground') >= d.radius + 2 && (home !== 'forest' || inForest(s.map, p));
+        pos = homeSpot(s, start, want, d.radius, ok) ?? want;
+      }
+      addUnit(s, owner, slot.defId, pos);
     }
     s.mana[owner] = faction.start.mana;
   });
   return s;
+}
+
+/** This seat's half of a point-symmetric map. */
+const ownHalf = (s: OwState, start: Vec) => {
+  const enemy = { x: s.map.width - start.x, y: s.map.height - start.y };
+  return (p: Vec) => dist(p, start) < dist(p, enemy);
+};
+
+/** Where a water or forest faction gathers: the nearest roomy lake or forest point on its half. */
+function homeOrigin(s: OwState, start: Vec, home: 'water' | 'forest'): Vec | null {
+  const ok =
+    home === 'water'
+      ? (p: Vec) => exactClearance(s.map, p, 'naval') >= 50
+      : (p: Vec) => inForest(s.map, p) && exactClearance(s.map, p, 'ground') >= 30;
+  return homeSpot(s, start, start, 0, ok);
+}
+
+/**
+ * The free spot nearest `want` on this seat's half where `ok` holds, scanning nav cell centres (so
+ * mirrored seats get mirrored spots). Clear of units and buildings by `r`. Null if none.
+ */
+function homeSpot(s: OwState, start: Vec, want: Vec, r: number, ok: (p: Vec) => boolean): Vec | null {
+  const mine = ownHalf(s, start);
+  // Ties go the same way for both seats: measured in the seat's own (mirrored) frame.
+  const f = seatFacing(s.map, start);
+  const tie = (p: Vec) => (p.x - start.x) * f * 10000 + (p.y - start.y) * f;
+  let best: Vec | null = null;
+  let bestD = Infinity;
+  for (let y = CELL / 2; y < s.map.height; y += CELL)
+    for (let x = CELL / 2; x < s.map.width; x += CELL) {
+      const p = { x, y };
+      const d = Math.round(dist(p, want) * 1000) / 1000;
+      if (d > bestD || (d === bestD && best && tie(p) >= tie(best)) || !mine(p) || !ok(p)) continue;
+      if (Object.values(s.units).some((u) => dist(u.pos, p) < unitDef(u).radius + r + 4)) continue;
+      if (Object.values(s.buildings).some((b) => dist(b.pos, p) < buildingDef(b).radius + r + 4)) continue;
+      best = p;
+      bestD = d;
+    }
+  return best;
 }
 
 /**
