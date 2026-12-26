@@ -211,7 +211,10 @@ function hellTraits(f: FactionDef): string[] {
     out.push(
       `<b>Offering:</b> a Warden can burn itself to put ${DEFAULT_HELL_TUNING.offering.heat} Heat on a hex within ${DEFAULT_HELL_TUNING.offering.range}, luring demons away.`,
     );
-  if (t.cleansing) out.push('<b>Cleansing:</b> Wardens can clear Husks; Delvers wash away Heat and make no Sin (no Larvae).');
+  if (t.cleansing)
+    out.push(
+      '<b>Cleansing:</b> Wardens can clear Husks; Delvers wash away Heat and make no Sin (no Larvae).',
+    );
   if (t.wanderingGate)
     out.push('<b>Wandering gate:</b> its Hellgate is a Gate-Shade that moves 1 hex a turn.');
   return out;
@@ -303,7 +306,7 @@ export function renderCodex(root: HTMLElement) {
             <dl class="stat-grid"><dt>Food</dt><dd>${HELL_UNITS.delver.food}</dd><dt>HP</dt><dd>${HELL_UNITS.delver.hp}</dd><dt>Move</dt><dd>${HELL_UNITS.delver.move}</dd></dl></article>
           <article class="codex-entry" id="hell-warden"><h3>Warden</h3><p class="blurb">Fights Larvae and Husks. Fighting leaves Heat, which draws demons.</p>
             <dl class="stat-grid"><dt>Food</dt><dd>${HELL_UNITS.warden.food}</dd><dt>HP</dt><dd>${HELL_UNITS.warden.hp}</dd><dt>Move</dt><dd>${HELL_UNITS.warden.move}</dd><dt>Attack</dt><dd>${HELL_UNITS.warden.attack}</dd></dl></article>
-          <article class="codex-entry" id="hell-demon"><h3>Demon</h3><p class="blurb">Can't be fought. Hunts the most attractive hex within ${DEFAULT_HELL_TUNING.demon.sense}: units, Bloodied units and Heat. Residents stay near their lair; wanderers come through cracks.</p></article>
+          <article class="codex-entry" id="hell-demon"><h3>Demon</h3><p class="blurb">Can't be fought. Hunts the most attractive hex within ${DEFAULT_HELL_TUNING.demon.sense}: moving or harvesting units, Bloodied units, Heat, and a little for Sin and Larvae. Units standing still go unnoticed. Each phase it moves or strikes, never both, so you get a turn to slip away. Residents start somewhere and roam; wanderers come through cracks.</p></article>
           <article class="codex-entry" id="hell-larva"><h3>Larva</h3><p class="blurb">Hatches when your Sin ring fills. Hunts your units; Wardens can kill it.</p>
             <dl class="stat-grid"><dt>HP</dt><dd>${DEFAULT_HELL_TUNING.larva.hp}</dd><dt>Move</dt><dd>${DEFAULT_HELL_TUNING.larva.move}</dd><dt>Attack</dt><dd>${DEFAULT_HELL_TUNING.larva.attack}</dd></dl></article>
           <article class="codex-entry" id="hell-husk"><h3>Husk</h3><p class="blurb">What's left of a Delver caught on a well. It blocks the well and gives off Heat until a Warden clears it.</p>

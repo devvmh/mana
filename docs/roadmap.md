@@ -97,7 +97,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### M9 — Demons rise (Overworld demons) ✅
 
-- Overworld demon units: huge, hostile to everyone, killable, return to their Lair when killed.
+- Overworld demon units: huge, hostile to everyone, killable, return to their starting position in Hell when killed.
 - Gate overrun now also summons a demon into the Overworld.
 - Cinder Throne endgame power: **Pact of Embers** (pull a demon up, control it for 3 turns, then it goes rogue).
 - **Demo:** a late game where a gate falls and a demon storms the Overworld. A Cinder player turns one loose on their opponent.
@@ -120,7 +120,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 - **Data mods (no code):** a mod is a folder or zip of JSON: new units, factions, buildings, keywords combined from the existing set, maps (Overworld polygons and Hell hex layouts), and tuning overrides. Validated against the published schemas, with readable error messages.
 - **Mod loader:** load mods in the lobby for hot-seat and vs-AI games. Online games record each mod's content hash in the game config, so every client and the server run identical rules, and replays stay reproducible.
-- **Map editor:** in-browser editing for both layers (draws terrain polygons, places Rift Stones, wells, Lairs, gates and rift sites), exporting a map mod.
+- **Map editor:** in-browser editing for both layers (draws terrain polygons, places Rift Stones, wells, demon starts, gates and rift sites), exporting a map mod.
 - **Sim support:** `npm run sim -- --mod ./mods/my-faction` to balance-test a mod before sharing it.
 - **Mod docs:** a modding guide plus an example mod in the repo, and a Playwright test that loads it.
 - **Later — scripted mods:** new abilities and demon behaviours in sandboxed scripts (e.g. a restricted JS sandbox or WASM), limited to deterministic engine hooks with no I/O. Only after the data mod format has proven itself.
