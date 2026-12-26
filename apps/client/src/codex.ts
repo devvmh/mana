@@ -10,6 +10,7 @@ import {
   RETALIATION_FACTOR,
   type UnitDef,
 } from '@mana/engine';
+import { artUrl } from './art.ts';
 
 /**
  * The encyclopedia (?mode=codex): every faction's units and buildings, straight from the faction
@@ -49,6 +50,11 @@ const ATTACK_TEXT: Record<AttackType, string> = {
   siege: 'siege',
   magic: 'magic',
   antiair: 'anti-air',
+};
+
+const sprite = (id: string) => {
+  const url = artUrl(id);
+  return url ? `<img class="sprite" src="${url}" alt="" loading="lazy">` : '';
 };
 
 const pct = (m: number) => `${Math.round(m * 100)}%`;
@@ -135,7 +141,7 @@ export function unitCard(
     : '';
   const faction = FACTIONS[d.faction]?.name;
   return `<div class="unit-card">
-    <h3>${esc(d.name)}${owner}${faction ? ` <span class="muted">· ${esc(faction)}</span>` : ''}</h3>
+    ${sprite(d.id)}<h3>${esc(d.name)}${owner}${faction ? ` <span class="muted">· ${esc(faction)}</span>` : ''}</h3>
     ${live ? `<p class="hp-row">HP <b>${live.hp}</b>/${d.hp}${live.movesLeft !== undefined ? ` · move ${Math.round(live.movesLeft)}/${d.move}` : ''}</p>` : ''}
     ${unitStats(d)}
     <p class="matchup">${esc(matchupText(d.attackType))}</p>
@@ -228,7 +234,7 @@ export function renderCodex(root: HTMLElement) {
       const units = Object.values(f.units)
         .map(
           (u) => `<article class="codex-entry" id="${u.id}">
-            <h3>${esc(u.name)}</h3>
+            ${sprite(u.id)}<h3>${esc(u.name)}</h3>
             <p class="blurb">${esc(u.blurb)}</p>
             ${unitStats(u)}
             <p class="matchup">${esc(matchupText(u.attackType))}</p>
@@ -242,7 +248,7 @@ export function renderCodex(root: HTMLElement) {
       const buildings = Object.values(f.buildings)
         .map(
           (b) => `<article class="codex-entry building" id="${b.id}">
-            <h3>${esc(b.name)}</h3>
+            ${sprite(b.id)}<h3>${esc(b.name)}</h3>
             <p class="blurb">${esc(b.blurb)}</p>
             <dl class="stat-grid"><dt>HP</dt><dd>${b.hp}</dd><dt>Cost</dt><dd>${b.cost ? `<span class="gold">${b.cost}</span> mana` : '—'}</dd></dl>
             <p class="muted">${esc(buildingFacts(b, f))}</p>
