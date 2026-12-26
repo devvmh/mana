@@ -2,6 +2,12 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Accessibility.** New options in Settings:
+  - **Reduce motion** (on by default if your system asks for it): animations play three times as fast on a steady clock, the camera jumps instead of gliding, and idle sway stops.
+  - **Team marks:** a badge on every piece whose shape says whose it is (Blue ●, Red ■, demons ▲), in the Overworld and in Hell, so colour isn't the only cue.
+  - **High contrast** panels, and **text size** (Normal, Large, Larger) for the panels; the board itself doesn't scale.
+  - **Keyboard:** arrow keys pan, <kbd>+</kbd>/<kbd>-</kbd> zoom, alongside the existing Tab, Enter, Esc and P. Focused controls get a clear outline.
+  - **Screen readers:** each new turn and phase is announced, the logs are marked as live logs, and the board has a label.
 - **Sound and music, with settings.** Everything is synthesised live with WebAudio, so there are no sound files.
   - Effects for moves, melee, arrows, magic, siege, splashes, deaths, building, training, healing, Hell spawns, harvests, gate hits, overruns, demons, the start of each turn and victory. A burst of events is spaced out, and repeats of the same sound are capped.
   - Generative music: a warm modal loop in the Overworld, a low drone with a heartbeat in Hell, and a gentler one on the menu. It crossfades as you switch worlds.

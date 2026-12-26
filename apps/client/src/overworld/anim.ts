@@ -1,3 +1,4 @@
+import { animNow } from '../motion.ts';
 import { type OwEvent, type OwState, type OwUnit, unitDef, type Vec } from '@mana/engine';
 
 /**
@@ -97,7 +98,7 @@ const HIT = 0.35;
 const DEATH = 0.7;
 const SPAWN = 0.35;
 
-const now = () => performance.now() / 1000;
+const now = animNow;
 /** Seconds a "look here" marker pulses before the computer acts. */
 export const CUE = 0.55;
 const ease = (k: number) => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
