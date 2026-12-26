@@ -501,6 +501,7 @@ const visibleTo = (s: OwState, a: OwUnit, t: Target): boolean => {
 export function attackableTargets(s: OwState, u: OwUnit): Target[] {
   if (!canActOw(s, u) || u.hasAttacked) return [];
   const d = unitDef(u);
+  if (d.attack <= 0) return []; // unarmed (a Fishing Boat)
   return allTargets(s).filter(
     (o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o) && visibleTo(s, u, o),
   );
@@ -815,7 +816,7 @@ export function canTrain(s: OwState, buildingId: string, defId: string, pos?: Ve
   return null;
 }
 
-/** Totals from a player's finished buildings, read by the match layer to drive Hell. */
+/** Totals from a player's finished buildings (and food units), read by the match layer to drive Hell. */
 export function economyOf(
   s: OwState,
   player: string,
@@ -829,6 +830,13 @@ export function economyOf(
     foodBonus += d.foodBonus;
     foodCap += d.foodCap ?? 0;
     anchor ||= d.anchor;
+  }
+  // Units that feed Hell while they live (Tidecourt's Fishing Boats).
+  for (const u of Object.values(s.units)) {
+    if (u.owner !== player) continue;
+    const d = unitDef(u);
+    foodBonus += d.foodBonus ?? 0;
+    foodCap += d.foodCap ?? 0;
   }
   // Thornwild: a Rite stands in for a Rift Anchor.
   anchor ||= (s.rites ?? []).some((r) => r.owner === player);

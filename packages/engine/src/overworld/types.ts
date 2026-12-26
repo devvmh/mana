@@ -61,6 +61,9 @@ export type UnitDef = {
   move: number;
   /** Edge-to-edge attack range in world units. */
   range: number;
+  /** Extra Hell Food per turn, and Food cap, while this unit lives (Tidecourt's Fishing Boat). */
+  foodBonus?: number | undefined;
+  foodCap?: number | undefined;
   attack: number;
   attackType: AttackType;
   armor: ArmorType;

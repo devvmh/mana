@@ -2,7 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
-- **Tidecourt's Kelp Farm is now a Fishing Boat.** It's built afloat on open water like the Harbor and no longer needs a forest nearby; its footprint is small enough for a start lake. Same cost and Food bonus. It has a new vector icon until painted art is made.
+- **Tidecourt's Kelp Farm is now a Fishing Boat, and it moves.** It's an unarmed naval unit trained at the Hall for 6 mana, with 8 HP. While it lives it gives the same +1 Food a turn and +2 Food cap in Hell, so it's a target worth raiding. It comes with new painted art. The computer launches one and keeps it at home.
 - **Thralls become a horde unit:** 1 mana, 2 HP, attack 4 (was 3 mana, 12 HP, attack 5). The new **Swarm** keyword caps any strike back at a Thrall at 1 damage, so one survives the counter-blow. It keeps Persist.
 - **Starting forces worth 20–30 mana,** counting the Hall as 10:
   - Skyhold: Hall, Builder and 2 Spearmen (24).

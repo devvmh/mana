@@ -147,6 +147,20 @@
             "maximum": 500,
             "description": "Mana to train."
           },
+          "foodBonus": {
+            "default": 0,
+            "description": "Extra Hell Food per turn while this unit lives (a Fishing Boat).",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10
+          },
+          "foodCap": {
+            "default": 0,
+            "description": "Raises the Hell Food cap while this unit lives.",
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 20
+          },
           "blurb": {
             "default": "",
             "type": "string",

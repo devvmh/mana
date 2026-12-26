@@ -58,6 +58,20 @@ const UnitSchema = z.object({
     .default([])
     .describe('Mobile trainer: unit ids it can call up beside itself (its action), at a 25% mana premium.'),
   cost: z.number().int().min(0).max(500).describe('Mana to train.'),
+  foodBonus: z
+    .number()
+    .int()
+    .min(0)
+    .max(10)
+    .default(0)
+    .describe('Extra Hell Food per turn while this unit lives (a Fishing Boat).'),
+  foodCap: z
+    .number()
+    .int()
+    .min(0)
+    .max(20)
+    .default(0)
+    .describe('Raises the Hell Food cap while this unit lives.'),
   blurb: z.string().max(200).default(''),
 });
 
