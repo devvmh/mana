@@ -5,14 +5,16 @@ import { settings } from './settings.ts';
  * (walks, strikes, Hell playback) is shorter without each one needing its own setting. It never
  * jumps when the setting changes mid-animation: only its rate does.
  */
-let wall = performance.now();
+let wall: number | null = null;
 let clock = 0;
 
 export const motionRate = (): number => (settings().reduceMotion ? 3 : 1);
 
 export function animNow(): number {
   const t = performance.now();
-  clock += ((t - wall) / 1000) * motionRate();
+  // At normal speed it reads the same as performance.now() in seconds; set lazily, on first use.
+  if (wall === null) clock = t / 1000;
+  else clock += ((t - wall) / 1000) * motionRate();
   wall = t;
   return clock;
 }
