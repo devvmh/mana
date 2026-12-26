@@ -282,6 +282,13 @@
       "description": "Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).",
       "type": "boolean"
     },
+    "forestGuard": {
+      "default": 0,
+      "description": "Flat damage taken off each hit on this faction’s ground units while they stand in a forest (never below 1).",
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 5
+    },
     "start": {
       "type": "object",
       "properties": {
