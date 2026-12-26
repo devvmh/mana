@@ -1,7 +1,7 @@
 import { addGate, applyHellCommand, cloneHellState, newHellGame, removeGate } from '../hell/game.ts';
 import type { DeepPartial, HellTuning } from '../hell/tuning.ts';
 import type { HellCommand, HellEvent, HellState } from '../hell/types.ts';
-import { applyOwCommand, cloneOwState, economyOf, newMatchOverworld } from '../overworld/game.ts';
+import { applyOwCommand, cloneOwState, economyOf, newMatchOverworld, runOrders } from '../overworld/game.ts';
 import type { OwCommand, OwEvent, OwMap, OwState } from '../overworld/types.ts';
 import { factionOf } from '../factions/index.ts';
 
@@ -161,6 +161,11 @@ export function applyMatchCommand(
     }
     case 'enterHell': {
       if (s.phase !== 'overworld') return fail('already in Hell');
+      // The end of your Overworld phase: standing move orders walk on.
+      const events: OwEvent[] = [];
+      runOrders(s.ow, events);
+      owEvents = events;
+      s.ow.version++;
       s.phase = 'hell';
       break;
     }

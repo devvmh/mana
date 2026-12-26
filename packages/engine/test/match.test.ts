@@ -275,3 +275,20 @@ describe('match Food', () => {
     expect(m.hell.players.p1!.food).toBe(8);
   });
 });
+
+describe('standing orders in a match', () => {
+  it('run when the player leaves the Overworld for Hell', () => {
+    const m = newMatch({ seed: 'orders' });
+    const u = Object.values(m.ow.units).find((x) => x.owner === 'p1' && !x.defId.includes('sovereign'))!;
+    const to = { x: u.pos.x + 900, y: u.pos.y };
+    let r = applyMatchCommand(m, { type: 'ow', cmd: { type: 'order', unitId: u.id, to } });
+    if (!r.ok) throw new Error(r.error);
+    const before = r.state.ow.units[u.id]!.pos;
+    r = applyMatchCommand(r.state, { type: 'enterHell' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.owEvents.some((e) => e.t === 'moved' && e.unitId === u.id)).toBe(true);
+    expect(
+      Math.hypot(r.state.ow.units[u.id]!.pos.x - before.x, r.state.ow.units[u.id]!.pos.y - before.y),
+    ).toBeGreaterThan(50);
+  });
+});

@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Multi-turn move orders:**
+  - With a unit selected, click beyond its reach this turn to give it a standing order. Hovering shows the dashed route and how many turns it will take.
+  - At the end of each Overworld phase (on entering Hell, or at end of turn in a skirmish), units with orders walk as far along their route as they can, until they reach the flag.
+  - Cancel order on the unit panel stops it, and moving the unit by hand replaces the order. Your units' orders are drawn as dashed routes with a flag.
+  - New commands: `order` and `cancelOrder`.
 - **Treewalker camouflage** (new `camouflage` keyword):
   - **Start:** Thornwild's Treewalker starts in the forest on its own half nearest the enemy (new `"forest": true` start-slot option).
   - **Camouflage:** in a forest, only enemies within 80 can attack it, so archers can't pick it off from range. It's drawn faded and ringed with leaves; full hiding waits for fog of war.

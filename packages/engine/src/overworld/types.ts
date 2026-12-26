@@ -131,6 +131,11 @@ export type OwUnit = {
   movedThisTurn: boolean;
   /** Fortified units take less damage: set when the unit ends its owner's turn without moving. */
   fortified: boolean;
+  /**
+   * A standing move order: at the end of each of its owner's Overworld phases, the unit walks as
+   * far as it can toward here, until it arrives or the order is cancelled.
+   */
+  order?: Vec;
 };
 
 export type Rite = { id: string; owner: string; pos: Vec };
@@ -163,6 +168,9 @@ export type OwState = {
 export type OwCommand =
   | { type: 'move'; unitId: string; to: Vec }
   | { type: 'attack'; unitId: string; targetId: string }
+  /** Set a standing move order (multi-turn), or replace one. */
+  | { type: 'order'; unitId: string; to: Vec }
+  | { type: 'cancelOrder'; unitId: string }
   /** Move to the cheapest spot in range of the target, then attack it (one click in the client). */
   | { type: 'moveAttack'; unitId: string; targetId: string }
   | { type: 'build'; unitId: string; defId: string; pos: Vec }
@@ -180,6 +188,9 @@ export type OwEvent =
   | { t: 'riteBegun'; riteId: string; owner: string; pos: Vec; cost: number }
   | { t: 'riteBroken'; riteId: string; owner: string }
   | { t: 'riftClaimed'; owner: string; pos: Vec }
+  | { t: 'orderSet'; unitId: string; to: Vec }
+  | { t: 'orderDone'; unitId: string }
+  | { t: 'orderBlocked'; unitId: string }
   | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }
   | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
