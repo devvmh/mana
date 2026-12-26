@@ -128,6 +128,11 @@
         "defId": "thorn-spitter",
         "dx": -10,
         "dy": 110
+      },
+      {
+        "defId": "thorn-treewalker",
+        "dx": 40,
+        "dy": 0
       }
     ]
   },

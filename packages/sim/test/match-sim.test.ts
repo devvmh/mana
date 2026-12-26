@@ -19,3 +19,22 @@ describe('match simulator', () => {
     expect(sum.games).toBe(1);
   });
 });
+
+describe('bot plays Thornwild', () => {
+  it('performs the Rite (its second gate) within 25 rounds', async () => {
+    const { applyMatchCommand, newMatch, seedRng } = await import('@mana/engine');
+    const s = newMatch({ seed: 'econ', factions: { p1: 'thornwild', p2: 'concord' } });
+    const bots = [MATCH_BOTS.greedy!(), MATCH_BOTS.greedy!()];
+    const rngs = [seedRng('a'), seedRng('b')];
+    let per = 0;
+    while (s.status === 'playing' && s.ow.turn <= 25 && !(s.ow.rites ?? []).some((r) => r.owner === 'p1')) {
+      const seat = s.ow.activePlayer === 'p1' ? 0 : 1;
+      const cmd = ++per > 250 ? ({ type: 'endTurn' } as const) : bots[seat]!.nextCommand(s, rngs[seat]!);
+      const r = applyMatchCommand(s, cmd, { inPlace: true });
+      if (!r.ok)
+        applyMatchCommand(s, { type: s.phase === 'hell' ? 'endTurn' : 'enterHell' }, { inPlace: true });
+      if (cmd.type === 'endTurn') per = 0;
+    }
+    expect((s.ow.rites ?? []).some((r) => r.owner === 'p1')).toBe(true);
+  });
+});
