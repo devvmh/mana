@@ -7,6 +7,7 @@ import {
   canQueue,
   CAMO_REVEAL,
   camouflaged,
+  hiddenFrom,
   attackableTargets,
   canHit,
   targetOf,
@@ -72,6 +73,8 @@ export type OwHost = {
   pact?: { why: () => string | null; run: () => void };
   /** Can the person at this screen act now? (Not during the computer's or an opponent's turn.) */
   acting?: () => boolean;
+  /** Whose eyes the board is seen through (camouflaged enemies are hidden from them). */
+  viewer?: () => string | null;
 };
 
 /** Overworld input and HUD: selection, move/attack, build and train, previews and log. */
@@ -342,8 +345,14 @@ export class OwController {
     }
   }
 
+  /** Whose eyes the board is seen through. */
+  get viewer(): string | null {
+    return this.host?.viewer?.() ?? this.state.activePlayer;
+  }
+
   unitAt(p: Vec): OwUnit | undefined {
     const hits = Object.values(this.state.units).filter((u) => {
+      if (hiddenFrom(this.state, u, this.viewer)) return false;
       const r = unitDef(u).radius;
       if (dist(u.pos, p) <= r + 4) return true;
       if (!isPainted(u.defId)) return false;
@@ -658,6 +667,7 @@ export class OwController {
         .filter((u) => u.owner === this.state.activePlayer && u.order)
         .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
       showThreats: this.showThreats,
+      viewer: this.viewer,
       unloadSpots: this.unloading && this.selectedId ? unloadSpots(s, this.selectedId) : [],
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,

@@ -373,6 +373,22 @@ export const CAMO_REVEAL = 80;
 export const camouflaged = (s: OwState, u: OwUnit): boolean =>
   unitDef(u).keywords.includes('camouflage') && inForest(s.map, u.pos);
 
+/**
+ * Is this unit hidden from `viewer`? A camouflaged unit in a forest can't be seen by its enemies
+ * until one of their units comes within CAMO_REVEAL, it strikes (an ambush gives it away until it
+ * next moves), or it leaves the trees.
+ */
+export function hiddenFrom(s: OwState, u: OwUnit, viewer: string | null): boolean {
+  if (!viewer || u.owner === viewer || u.revealed || !camouflaged(s, u)) return false;
+  return !Object.values(s.units).some((o) => o.owner === viewer && gap(o, targetOf(s, u.id)!) <= CAMO_REVEAL);
+}
+
+/** The Overworld as `viewer` sees it: hidden camouflaged enemies are left out. */
+export function seenBy(s: OwState, viewer: string | null): OwState {
+  const units = Object.fromEntries(Object.entries(s.units).filter(([, u]) => !hiddenFrom(s, u, viewer)));
+  return Object.keys(units).length === Object.keys(s.units).length ? s : { ...s, units };
+}
+
 /** Can `a` attack `t` from where it stands (ignoring range)? A camouflaged unit only shows up close. */
 const visibleTo = (s: OwState, a: OwUnit, t: Target): boolean => {
   const tu = s.units[t.id];
@@ -877,6 +893,7 @@ function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]) {
   const plan = planMove(s, u, to)!;
   const order = u.order!;
   u.pos = to;
+  delete u.revealed;
   u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
   u.movedThisTurn = true;
   u.fortified = false;
@@ -1095,6 +1112,7 @@ export function applyOwCommand(
       delete u.order; // moving by hand replaces any standing order (and any queued job)
       delete u.queued;
       u.pos = roundVec(cmd.to);
+      delete u.revealed;
       u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
       u.movedThisTurn = true;
       u.fortified = false;
@@ -1110,6 +1128,8 @@ export function applyOwCommand(
       if (!attackableTargets(s, a).some((t) => t.id === b.id)) return fail('target out of range');
       const p = previewAttack(s, a, b.id)!;
       const splashed = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b) : [];
+      // Striking from the trees gives a camouflaged unit away (until it moves again).
+      if (camouflaged(s, a)) a.revealed = true;
       hurt(s, b.id, p.damage);
       a.hp -= p.retaliation;
       a.hasAttacked = true;

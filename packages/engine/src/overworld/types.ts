@@ -147,6 +147,8 @@ export type OwUnit = {
    * out), and the Hell lair it returns to if killed (only demons dragged out of Hell have one).
    */
   demon?: { releasedBy: string; lair?: { q: number; r: number } };
+  /** Camouflage: it struck from the trees and was seen. Cleared when it next moves. */
+  revealed?: boolean;
   /** Pact of Embers: commanded by its owner until the start of their turn `until`, then it breaks free. */
   pact?: { until: number };
   /** Carriers (the carry keyword): the one unit riding along, off the map until it lands. */
