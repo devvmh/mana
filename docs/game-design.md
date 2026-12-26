@@ -256,7 +256,8 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 - **Fantasy:** feral clans, beast-shapers, walking groves. Nothing they make stays in one place.
 - **Overworld:** **no buildings at all.** Units are trained by mobile **Elders**: wandering trainer units that can each train one unit per turn within a short radius, at a 25% mana premium, but anywhere on the map. Thornwild has no base to raid, but losing an Elder hurts badly.
 - **No-building economy:** instead of Granaries, an Elder can spend its action to **Forage** in a forest (+1 Food next turn). Instead of a Rift Anchor, the Elder Mother can perform a costly **Rite** at a held Rift Stone that raises a second Gate-Shade.
-- **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, Hide), Stormcrow (air scout, Escape).
+- **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, **Camouflage**), Stormcrow (air scout, Escape).
+- **Treewalkers and the forest:** a Treewalker starts in the forest on its own half nearest the enemy. **Camouflage:** in a forest, only enemies within 80 can attack it (archers can't pick it off from range), and its attacks from a forest draw no retaliation (a forest ambush). Until fog of war arrives (Hide), camouflaged units are drawn faded and leaf-ringed, but both players can see them.
 - **Hell twist (_Wandering Gate_):** the Thornwild Hellgate is a **Gate-Shade** unit that moves 1 hex per turn. It can follow the good wells, but demons can batter it too. If it's overrun, it reforms at the edge after 2 rounds.
 
 ## 9. Variation and escalation

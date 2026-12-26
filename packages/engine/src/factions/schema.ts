@@ -17,6 +17,7 @@ const Keyword = z.enum([
   'splash',
   'persist',
   'ambush',
+  'camouflage',
   'burn',
   'heal',
   'convert',
@@ -104,7 +105,17 @@ export const FactionSchema = z.object({
     hall: Offset.extend({ defId: Id })
       .optional()
       .describe('Starting building; factions without buildings leave it out.'),
-    army: z.array(Offset.extend({ defId: Id })).min(1),
+    army: z
+      .array(
+        Offset.extend({
+          defId: Id,
+          forest: z
+            .boolean()
+            .optional()
+            .describe('Start in the forest on your half nearest the enemy, instead of at dx/dy.'),
+        }),
+      )
+      .min(1),
   }),
   hell: z
     .object({
@@ -139,7 +150,7 @@ export type FactionDef = {
   start: {
     mana: number;
     hall?: { defId: string; dx: number; dy: number } | undefined;
-    army: { defId: string; dx: number; dy: number }[];
+    army: { defId: string; dx: number; dy: number; forest?: boolean | undefined }[];
   };
   hell: HellTraits;
 };

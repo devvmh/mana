@@ -10,6 +10,7 @@ import {
   cellIndex,
   roundVec,
   calledCost,
+  camouflaged,
   canForage,
   exactClearance,
   canTrainFrom,
@@ -254,10 +255,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // Save for the next building when an idle builder is waiting on it.
     const want = nextBuild(s, me);
     // Thornwild: save for the Rite once there's a claimed rift to perform it on.
+    // ...but not while an enemy army is bearing down: units first.
+    const mySov = units.find((u) => unitDef(u).sovereign);
+    const underThreat = !!mySov && enemies.filter((o) => dist(o.pos, mySov.pos) < 600).length >= 2;
     const riteReserve =
       factionOf(s.factions?.[me]).claimsRifts &&
       !(s.rites ?? []).some((r) => r.owner === me) &&
-      heldRifts(s, me).length > 0
+      heldRifts(s, me).length > 0 &&
+      !underThreat
         ? RITE_COST
         : 0;
     const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve;
@@ -317,6 +322,15 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const safe = heldRifts(s, me)
         .filter((r) => !foes.some((o) => dist(o.pos, r) < 400))
         .sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
+      // Enemies closing in before the Rite is done: fall back to the army.
+      const close = foes.filter((o) => !unitDef(o).builder && dist(o.pos, u.pos) < 350);
+      const friends = army.filter((o) => o.id !== u.id);
+      if (close.length > 0 && friends.length > 0) {
+        const cx = friends.reduce((t, o) => t + o.pos.x, 0) / friends.length;
+        const cy = friends.reduce((t, o) => t + o.pos.y, 0) / friends.length;
+        if (dist({ x: cx, y: cy }, u.pos) > 80) return stepToward(s, u, { x: cx, y: cy }, 40);
+        return null;
+      }
       if (safe && dist(safe, u.pos) > RIFT_SNAP / 2) return stepToward(s, u, safe, 0);
     }
     if (canForage(s, u)) return { type: 'forage', unitId: u.id };
@@ -369,6 +383,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const value = (us: OwUnit[]) => us.reduce((t, o) => t + unitDef(o).cost * (o.hp / unitDef(o).hp), 0);
     const enemyArmy = enemies.filter((o) => !unitDef(o).sovereign && !unitDef(o).builder);
     const ahead = army.length >= 3 && value(army) >= 1.5 * value(enemyArmy) + 6;
+    // Camouflaged in a forest: lie in ambush until the army marches or the enemy comes to us.
+    if (camouflaged(s, u) && threats.length === 0 && army.length < attackAt && !ahead) return null;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
     else if (army.length >= attackAt || ahead) {
@@ -379,7 +395,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       // Claim rift sites: stand on an unclaimed one until your next turn starts, then move on.
       const held = heldRifts(s, me);
       const built = (r: Vec) => Object.values(s.buildings).some((b) => dist(b.pos, r) < 1);
-      const unclaimed = s.map.rifts.filter((r) => !built(r) && !held.some((h) => dist(h, r) < 1));
+      // Only our half of the map: lone claimers deep in enemy land just get picked off.
+      const ours = (r: Vec) => !mySov || !enemySov || dist(r, mySov.pos) <= dist(r, enemySov.pos);
+      const unclaimed = s.map.rifts.filter((r) => !built(r) && !held.some((h) => dist(h, r) < 1) && ours(r));
       if (unclaimed.some((r) => dist(r, u.pos) <= RIFT_HOLD_RADIUS - 10)) return null;
       const taken = new Set(
         unclaimed.filter((r) => army.some((o) => o.id !== u.id && dist(o.pos, r) <= RIFT_HOLD_RADIUS)),
