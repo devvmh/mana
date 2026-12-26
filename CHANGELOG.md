@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Encyclopedia** (menu → Encyclopedia, or `?mode=codex`): every faction's units and buildings with stats, abilities, matchups (from the damage table), where each is trained, faction Hell traits, the full damage table, and the Hell pieces. It's generated from the faction data, so it can't drift.
+- **Unit details in game:**
+  - Hovering any unit or building, yours or the enemy's, shows a details card by the pointer: live HP, owner, faction, stats, strengths and weaknesses, and abilities.
+  - With nothing of yours selected, clicking an enemy pins its details in the bottom panel, rings it, and outlines in red how far it could move next turn, plus its attack range. Esc or clicking empty ground clears it.
+  - Every details card links to that unit's encyclopedia entry.
 - **Multi-turn move orders:**
   - With a unit selected, click beyond its reach this turn to give it a standing order. Hovering shows the dashed route and how many turns it will take.
   - At the end of each Overworld phase (on entering Hell, or at end of turn in a skirmish), units with orders walk as far along their route as they can, until they reach the flag.

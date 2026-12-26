@@ -16,6 +16,7 @@ import { Camera, type CameraState } from './camera.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
+import { renderCodex } from './codex.ts';
 import { checkHealth, ManaSocket, type SocketStatus } from './net.ts';
 import { askToJoin } from './join.ts';
 import { ensureIdentity, fetchGame, inviteLink, joinGame, loadIdentity } from './online.ts';
@@ -25,7 +26,7 @@ import { OwController } from './overworld/controller.ts';
 import { OwRenderer } from './overworld/render.ts';
 
 type Status = 'pending' | 'ok' | 'error';
-export type Mode = 'menu' | 'hell' | 'skirmish' | 'match' | 'online';
+export type Mode = 'menu' | 'hell' | 'skirmish' | 'match' | 'online' | 'codex';
 
 /**
  * Test hook (docs/tech-design.md §10). Playwright reads and drives the game through this instead
@@ -62,6 +63,7 @@ const MODE_TAGS: Record<Mode, string> = {
   skirmish: 'Skirmish',
   match: 'Match',
   online: 'Online',
+  codex: 'Encyclopedia',
 };
 
 function setStatus(id: string, state: Status, text: string) {
@@ -74,7 +76,7 @@ function setStatus(id: string, state: Status, text: string) {
 function pickMode(url: URL): Mode {
   if (url.searchParams.has('game')) return 'online';
   const m = url.searchParams.get('mode');
-  if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match') return m;
+  if (m === 'hell' || m === 'skirmish' || m === 'menu' || m === 'match' || m === 'codex') return m;
   return url.searchParams.has('seed') ? 'hell' : 'menu';
 }
 
@@ -88,6 +90,11 @@ async function start(hook: ManaTestHook): Promise<void> {
   if (mode === 'match' || mode === 'online') document.body.dataset.match = '1';
   const tag = document.getElementById('mode-tag');
   if (tag) tag.textContent = MODE_TAGS[mode];
+
+  if (mode === 'codex') {
+    renderCodex(document.getElementById('codex')!);
+    return;
+  }
 
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
