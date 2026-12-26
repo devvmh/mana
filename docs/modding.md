@@ -55,20 +55,21 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 
 ### Keywords (`keywords: [...]`)
 
-| Keyword   | Effect                                                                                                                   |
-| --------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `dash`    | May attack, then keep moving with the movement it has left.                                                              |
-| `escape`  | After attacking, gets a fresh half move.                                                                                 |
-| `fortify` | Takes ⅔ damage if it didn't move last turn.                                                                              |
-| `stiff`   | Never retaliates.                                                                                                        |
-| `splash`  | Half damage to enemies within 70 of the target.                                                                          |
-| `persist` | A kill earns another attack.                                                                                             |
-| `ambush`  | Its attacks never draw retaliation.                                                                                      |
-| `burn`    | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage.                                        |
-| `heal`    | An action instead of attacking: +4 HP to wounded friends within 110.                                                     |
-| `convert` | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                            |
-| `forage`  | An action in a forest: +1 Hell Food this turn.                                                                           |
-| `rite`    | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it. |
+| Keyword      | Effect                                                                                                                   |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| `dash`       | May attack, then keep moving with the movement it has left.                                                              |
+| `escape`     | After attacking, gets a fresh half move.                                                                                 |
+| `fortify`    | Takes ⅔ damage if it didn't move last turn.                                                                              |
+| `stiff`      | Never retaliates.                                                                                                        |
+| `splash`     | Half damage to enemies within 70 of the target.                                                                          |
+| `persist`    | A kill earns another attack.                                                                                             |
+| `ambush`     | Its attacks never draw retaliation.                                                                                      |
+| `camouflage` | In a forest: only enemies within 80 can attack it, and its attacks draw no retaliation.                                  |
+| `burn`       | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage.                                        |
+| `heal`       | An action instead of attacking: +4 HP to wounded friends within 110.                                                     |
+| `convert`    | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                            |
+| `forage`     | An action in a forest: +1 Hell Food this turn.                                                                           |
+| `rite`       | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it. |
 
 ### Buildings
 
@@ -82,6 +83,10 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `onWater`                       | Must be built on open water, the whole footprint afloat. Needs an amphibious builder.                                                                                 |
 | `coastal`                       | Must be on the shore. Needed to launch `naval` units.                                                                                                                 |
 | `bridge`                        | Placed on water and spans to the nearest banks. Armies cross it, ships can't pass under it, and units on it drown if it falls.                                        |
+
+### Start army slots
+
+Each `start.army` entry is `{ "defId", "dx", "dy" }`, an offset from the seat's start, mirrored for the other seat. Add `"forest": true` to start that unit in the forest on your half nearest the enemy instead (Thornwild's Treewalker does this). It falls back to the offset if that half has no usable forest.
 
 ### Faction-wide
 

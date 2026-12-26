@@ -1,6 +1,8 @@
 import {
   applyOwCommand,
   approachSpot,
+  CAMO_REVEAL,
+  camouflaged,
   attackableTargets,
   canHit,
   targetOf,
@@ -45,6 +47,8 @@ const KEYWORD_TEXT: Record<string, string> = {
   splash: 'Splash: half damage to enemies near the target',
   persist: 'Persist: attacks again after a kill',
   ambush: 'Ambush: its attacks never draw retaliation',
+  camouflage:
+    'Camouflage: in a forest, only enemies within 80 can attack it, and its attacks draw no retaliation',
   forage: 'Forage: in a forest, spend its action for +1 Hell Food',
   rite: 'Rite: on a claimed rift site, raise a second Gate-Shade in Hell',
   heal: 'Heal: an action that restores HP to wounded friends nearby',
@@ -269,7 +273,12 @@ export class OwController {
             ? 'Already attacked this turn.'
             : !canHit(unitDef(sel), targetOf(s, enemy)!.armor)
               ? "Can't hurt that."
-              : 'Out of reach this turn.',
+              : (() => {
+                  const tu = s.units[enemy];
+                  return tu && camouflaged(s, tu)
+                    ? `Camouflaged in the forest: get within ${CAMO_REVEAL} to attack it.`
+                    : 'Out of reach this turn.';
+                })(),
         );
       return;
     }

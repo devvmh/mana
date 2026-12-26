@@ -32,6 +32,7 @@ export type Keyword =
   | 'splash'
   | 'persist'
   | 'ambush'
+  | 'camouflage'
   | 'burn'
   | 'heal'
   | 'convert'

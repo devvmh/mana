@@ -1,4 +1,5 @@
 import {
+  camouflaged,
   type OwEvent,
   type OwState,
   type OwUnit,
@@ -342,6 +343,18 @@ export class OwRenderer {
       ])
         .fill({ color, alpha: spent ? 0.5 : 1 })
         .stroke({ width: 2, color: 0x000000 });
+    } else if (camouflaged(s, u)) {
+      // Camouflaged in a forest: faded, ringed with leaves.
+      g.circle(x, y, d.radius)
+        .fill({ color, alpha: spent ? 0.25 : 0.45 })
+        .stroke({ width: 1, color: 0x000000, alpha: 0.4 });
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        g.ellipse(x + (d.radius + 2) * Math.cos(a), y + (d.radius + 2) * Math.sin(a), 4, 2.5).fill({
+          color: 0x3f8a3a,
+          alpha: 0.9,
+        });
+      }
     } else
       g.circle(x, y, d.radius)
         .fill({ color, alpha: spent ? 0.5 : 1 })
