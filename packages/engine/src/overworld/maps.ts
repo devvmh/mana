@@ -42,9 +42,10 @@ export const RIVER_CROSSING: OwMap = {
   ],
   // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
   // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
+  // Close enough that armies meet by turn 3 or so; clear of the west pond and cliff.
   starts: [
-    { x: 250, y: 790 },
-    { x: W - 250, y: H - 790 },
+    { x: 570, y: 950 },
+    { x: W - 570, y: H - 950 },
   ],
   // Two safe-ish rifts per side, and one contested at the middle ford.
   rifts: [
@@ -95,9 +96,10 @@ export const RIVER_DELTA: OwMap = {
   ],
   // Starts sit on nav-cell centres (CELL = 20), which mirror onto cell centres. A start on a cell
   // edge lands in a different cell from its mirror image, and the two seats stop being mirrors.
+  // Close enough that armies meet by turn 3 or so; clear of the inlet and the cliff.
   starts: [
-    { x: 250, y: 790 },
-    { x: W - 250, y: H - 790 },
+    { x: 550, y: 790 },
+    { x: W - 550, y: H - 790 },
   ],
   // Two rifts per side, and one on the bank beside each ford (never on it: buildings block).
   rifts: [

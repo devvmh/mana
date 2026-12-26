@@ -39,7 +39,15 @@ import {
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
-import { OwRenderer, PAINTED_BUILDING, PLAYER_NAMES } from './render.ts';
+import {
+  FEET,
+  figureShare,
+  OwRenderer,
+  PAINTED_AIR,
+  PAINTED_BUILDING,
+  PAINTED_FRAME,
+  PLAYER_NAMES,
+} from './render.ts';
 import { OwAnimator } from './anim.ts';
 import { isPainted } from '../art.ts';
 
@@ -92,8 +100,7 @@ export class OwController {
     this.anim.chest = (u) => {
       const d = unitDef(u);
       if (!isPainted(u.defId) || d.air) return 0;
-      const figure = d.radius >= 18 ? 0.97 : d.radius >= 14 ? 0.88 : d.radius >= 12 ? 0.8 : 0.7;
-      return d.radius * (2.6 * figure - 0.55);
+      return d.radius * (PAINTED_FRAME * figureShare(d.radius) * 0.6 - FEET);
     };
     this.anim.initFacing(this.state);
     const frame = () => {
@@ -157,6 +164,11 @@ export class OwController {
   }
 
   /** Match mode: take a fresh state from the host (after Hell or the other player acted). */
+  /** Is something still animating (a walk, a shot, a death)? */
+  get animating(): boolean {
+    return this.anim.busy();
+  }
+
   sync(state: OwState, events: OwEvent[] = []) {
     const before = this.state;
     this.state = state;
@@ -290,14 +302,14 @@ export class OwController {
     const hits = Object.values(this.state.units).filter((u) => {
       const r = unitDef(u).radius;
       if (dist(u.pos, p) <= r + 4) return true;
-      // A painted figure stands up out of its base: its body is clickable too.
-      return (
-        isPainted(u.defId) &&
-        !unitDef(u).air &&
-        Math.abs(p.x - u.pos.x) <= r &&
-        p.y < u.pos.y &&
-        p.y >= u.pos.y - r * 3.1
-      );
+      if (!isPainted(u.defId)) return false;
+      // A painted figure stands up out of its base (or, for fliers, hangs around it): the whole
+      // figure is clickable, not just the base.
+      const fig = figureShare(r);
+      const dx = Math.abs(p.x - u.pos.x);
+      if (unitDef(u).air) return dx <= r * 1.6 && Math.abs(p.y - u.pos.y) <= r * PAINTED_AIR * fig * 0.42;
+      const top = u.pos.y + r * FEET - r * PAINTED_FRAME * fig;
+      return dx <= r * 1.3 && p.y < u.pos.y && p.y >= top;
     });
     // Prefer fliers (drawn on top), then the closest.
     return hits.sort(
