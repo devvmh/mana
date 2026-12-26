@@ -195,13 +195,15 @@ location /mana/ {
 - Vite also needs `server.allowedHosts` (default `medusa.devinhoward.ca`, overridable with `VITE_ALLOWED_HOSTS`). The HMR socket defaults to the page's own host, port and base path, so it works through the proxy with no extra config.
 - The canonical, tested config is `deploy/nginx/mana.conf`, and `deploy/systemd/mana-dev.service` keeps the dev servers running.
 
-### 8.2 Prod-ish: single Node process
+### 8.2 Production: https://mana.devinhoward.ca on code.devinhoward.ca
 
-- `npm run build` builds the client into `apps/server/public`, and `npm start` runs Fastify on `:8787`, serving everything.
-- Switch nginx `proxy_pass` to `:8787`.
-- A systemd user unit (`deploy/systemd/mana.service`) with `Restart=on-failure`.
-- Planned around M6: move from the `/mana/` subpath on medusa to a dedicated domain (set `BASE_PATH=/`).
-- Backups: copy the SQLite file (the `.backup` command) from a nightly cron.
+- A single Node 24 process (Fastify on `127.0.0.1:8787`) serves the built client, the API and the game socket at `BASE_PATH=/`. It runs as the unprivileged `mana` system user under `mana.service`, with systemd sandboxing.
+- **Layout on code:** `/srv/mana/app` (the release) and `/srv/mana/node` (Node 24; Debian ships 20) belong to the deploy user, so deploys need no root. `/srv/mana/data/mana.sqlite` and `/srv/mana/backups` belong to `mana`.
+- **nginx:** code's `:443` is an SNI router (stream.d) that passes medusa's names through the WireGuard tunnel and sends the rest to `127.0.0.1:8443` with PROXY protocol. The Mana site listens there, with a webroot Let's Encrypt certificate like code's other sites.
+- **Backups:** `mana-backup.timer` runs `sqlite3 .backup` nightly and keeps 14 days.
+- **Setup, once:** `deploy/code/deploy.sh --setup`, then on code `sudo bash ~/mana-deploy/setup.sh`.
+- **Deploy:** `deploy/code/deploy.sh` on medusa. It builds the client for `/`, makes a production-only install, rsyncs it with Node to code, and writes `RELEASE` (commit, branch, time). `mana-restart.path` sees the change and restarts the server.
+- Medusa's `/mana/` stays the dev and preview environment.
 
 ## 9. Headless simulation (balance and AI)
 

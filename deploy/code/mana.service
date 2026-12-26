@@ -1,0 +1,34 @@
+# Production Mana server on code.devinhoward.ca (https://mana.devinhoward.ca).
+# Installed by setup.sh as /etc/systemd/system/mana.service. Runs as the unprivileged `mana` user.
+[Unit]
+Description=Mana game server (mana.devinhoward.ca)
+After=network.target
+
+[Service]
+User=mana
+Group=mana
+WorkingDirectory=/srv/mana/app/apps/server
+ExecStart=/srv/mana/node/bin/node src/main.ts
+Restart=on-failure
+RestartSec=3
+Environment=NODE_ENV=production
+Environment=HOST=127.0.0.1
+Environment=PORT=8787
+Environment=BASE_PATH=/
+Environment=MANA_DB=/srv/mana/data/mana.sqlite
+
+# It only needs to read the app and write its database.
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ReadWritePaths=/srv/mana/data
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+
+[Install]
+WantedBy=multi-user.target

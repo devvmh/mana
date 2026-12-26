@@ -67,6 +67,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 - Naval-only and amphibious movement. Water-heavy maps.
 - Tidecourt roster, Heal and Convert keywords, the Cleansing Hell twist.
+- _Done (v0.8):_ production at https://mana.devinhoward.ca, on code.devinhoward.ca. See tech-design §8.2.
 - **First "prod" deploy:** the production build (a single Node server) on its own domain, with backups. Medusa's `/mana/` stays as the dev and preview environment.
 - **Demo:** Tidecourt vs either faction on a river-delta map.
 - _As built (v0.6):_ Carry (Mist Skiff) is deferred. **Bridges** were added: every building faction can span water; they're fragile, and units on a falling bridge drown. The prod deploy waits for an explicit go-ahead.

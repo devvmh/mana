@@ -1,0 +1,10 @@
+# Restarts mana.service whenever a deploy touches /srv/mana/app/RELEASE, so deploys
+# (rsync as jeeves, then write RELEASE) never need root. Pairs with mana-restart.service.
+[Unit]
+Description=Restart Mana when a new release lands
+
+[Path]
+PathChanged=/srv/mana/app/RELEASE
+
+[Install]
+WantedBy=multi-user.target
