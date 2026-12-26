@@ -698,6 +698,16 @@ export class MatchController {
     this.afterChange();
   }
 
+  /** Online: the connection dropped or came back. */
+  connection(st: { connected: boolean; queued?: number }) {
+    const was = this.link;
+    this.link = { connected: st.connected, queued: st.queued ?? 0 };
+    if (was.connected !== st.connected || was.queued !== this.link.queued) this.renderBanner();
+    if (!was.connected && st.connected) toast('Back online.');
+  }
+
+  private link = { connected: true, queued: 0 };
+
   /** Online: a full view (on subscribe, reconnect, join, or after a rejected command). */
   resync(view: MatchState, game: GameSummary) {
     if (!this.remote) return;
@@ -859,6 +869,8 @@ export class MatchController {
             : 'Your turn';
       status.dataset.yours = String(!this.aiTurn);
     } else if (!this.remote) status.textContent = '';
+    else if (!this.link.connected)
+      status.textContent = `Reconnecting…${this.link.queued ? ' your moves will be sent when back' : ''}`;
     else if (this.remote.game.status === 'waiting') status.textContent = 'Waiting for an opponent to join';
     else if (s.status === 'ended') status.textContent = 'Game over';
     else if (this.pending) status.textContent = 'Demons are moving…';

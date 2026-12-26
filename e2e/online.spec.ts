@@ -97,3 +97,39 @@ test('play the computer online: it takes its turn on the server', async ({ page 
     .toMatchObject({ turn: 2, activePlayer: 'p1' });
   await expect(page.locator('#phase-player')).toContainText('Di');
 });
+
+test('a dropped connection: moves made while away are sent once back', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#online-name').fill('Ed');
+  await page.locator('#online-opp').selectOption('easy');
+  await page.locator('#online-new').click();
+  await page.waitForURL(/\?game=/);
+  await ready(page);
+  await expect(page.locator('#status-socket')).toContainText('connected');
+  // Cut the line and play on: the moves wait, then go out on reconnect.
+  await page.evaluate(() => {
+    window.__mana!.socket!.kill();
+    window.__mana!.dispatch({ type: 'enterHell' });
+    window.__mana!.dispatch({ type: 'endTurn' });
+  });
+  await expect
+    .poll(async () => (await state(page)).ow, { timeout: 30_000 })
+    .toMatchObject({ turn: 2, activePlayer: 'p1' });
+  await expect(page.locator('#status-socket')).toContainText('connected');
+});
+
+test('a silent dead link is noticed by the heartbeat and replaced', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#online-name').fill('Flo');
+  await page.locator('#online-new').click();
+  await page.waitForURL(/\?game=/);
+  await ready(page);
+  await expect(page.locator('#status-socket')).toContainText('connected');
+  await page.evaluate(() => (window.__mana!.socket!.stalled = true));
+  await expect(page.locator('#status-socket')).toContainText('reconnecting', { timeout: 12_000 });
+  await expect(page.locator('#phase-status')).toContainText('Reconnecting');
+  await page.evaluate(() => (window.__mana!.socket!.stalled = false));
+  // The next attempt (at most one handshake timeout plus a backoff away) gets through.
+  await expect(page.locator('#status-socket')).toContainText('connected', { timeout: 20_000 });
+  await expect(page.locator('#phase-status')).toHaveText('Waiting for an opponent to join');
+});
