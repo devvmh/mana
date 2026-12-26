@@ -41,15 +41,15 @@
       "name": "Cinder Thrall",
       "glyph": "T",
       "radius": 11,
-      "hp": 12,
+      "hp": 2,
       "move": 180,
       "range": 6,
-      "attack": 5,
+      "attack": 4,
       "attackType": "melee",
       "armor": "light",
-      "keywords": ["persist"],
-      "cost": 3,
-      "blurb": "Cheap, expendable melee. Attacks again after a kill."
+      "keywords": ["persist", "swarm"],
+      "cost": 1,
+      "blurb": "Dirt cheap and dies to anything, but a horde does serious damage. Strikes back at it deal at most 1. Attacks again after a kill."
     },
     {
       "id": "cin-pyromancer",
@@ -224,9 +224,24 @@
         "dy": 50
       },
       {
-        "defId": "cin-pyromancer",
-        "dx": -10,
-        "dy": 110
+        "defId": "cin-thrall",
+        "dx": 75,
+        "dy": -25
+      },
+      {
+        "defId": "cin-thrall",
+        "dx": 75,
+        "dy": 25
+      },
+      {
+        "defId": "cin-thrall",
+        "dx": 75,
+        "dy": 75
+      },
+      {
+        "defId": "cin-imp",
+        "dx": 0,
+        "dy": -130
       }
     ]
   },

@@ -137,6 +137,8 @@ Koster's four needs, applied:
   - **Carry:** transports other units.
 - **Air:** ignores terrain. Only ranged, magic, and anti-air attacks can hit it.
 - **Water:** naval units are restricted to water polygons. Amphibious units can use both.
+- **Starting forces** aim at about 15 mana of units besides the Sovereign and Hall: Skyhold a Builder and 2 Spearmen (14), Cinder a Builder, an Imp and 6 Thralls (15). Tidecourt keeps a Builder, 2 Reefguard and a Priest (23); Thornwild an Elder, 2 Wolfkin, a Stormcrow and a Treewalker (36).
+- **Rebuilding the Hall:** if your Hall is destroyed, your Sovereign can raise it again (10 mana, 2 turns).
 - **Buildings** (all factions except Thornwild): placed anywhere valid with a circular footprint. A builder starts them, and they take N turns to complete (the builder must stay within range). They train units (cost mana, appear next turn) and give passive bonuses. Key economic buildings:
   - **Granary** (faction-flavoured name): +1 Food per turn to your Hell ration and +2 to your Food cap. You can have at most 3.
   - **Rift Anchor:** see §6.2 (second Hellgate).
@@ -251,7 +253,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 
 - **Fantasy:** a volcanic tyranny. Imps, flame-bound soldiers, fire elementals, pyromancers. They have bargained with Hell before.
 - **Overworld:** aggressive and short-ranged. **Burn:** ground fire zones that damage units ending their turn inside them, which shapes the continuous-space battlefield. Imps give fragile, fast air harassment.
-- **Sample roster:** Sovereign (the Ash Tyrant), Cinder Thrall (cheap melee, Persist), Pyromancer (area burn, Splash, Stiff), Imp (fast air, Ambush), Magma Brute (heavy), Salamander (amphibious via lava-steam).
+- **Sample roster:** Sovereign (the Ash Tyrant), Cinder Thrall (1 mana, 2 HP, attack 4: dies to anything, but a horde hits hard; Persist, Swarm: a strike back at it deals at most 1), Pyromancer (area burn, Splash, Stiff), Imp (fast air, Ambush), Magma Brute (heavy), Salamander (amphibious via lava-steam).
 - **Hell twist (_Hellsworn_):** Cinder units count as half attraction (rounded down) when they aren't Bloodied, so demons notice them less. But **Bloodied Cinder units count double**: once they fight, their burning blood draws demons twice as hard as anyone's. Their Warden ability, **Offering**, sacrifices the Warden to put **+5 Heat** on a hex within 3. This is a lure. Weaponising demons against the opponent is the Cinder skill ceiling.
 - **Endgame power (_Pact of Embers_)**: needs a finished **Rift Anchor** (Cinder's top-tier building for now; an Obsidian Spire may replace it) and a demon within 2 hexes of one of Cinder's open Hellgates. For 30 mana, that demon is dragged out of Hell. It disappears from the Hell map, clearing the way for Cinder harvesters, and appears in the Overworld at the Anchor **under Cinder control for 3 turns**. One at a time. After that it breaks free and becomes a hostile Overworld demon (§6.4) that will happily turn on Cinder's own army. Getting a demon close to your own gate (and risking an overrun) is the setup, and aiming the 3 turns is the payoff.
 
