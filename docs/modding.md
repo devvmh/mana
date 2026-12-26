@@ -88,6 +88,14 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 
 Each `start.army` entry is `{ "defId", "dx", "dy" }`, an offset from the seat's start, mirrored for the other seat. Add `"forest": true` to start that unit in the forest on your half nearest the enemy instead (Thornwild's Treewalker does this). It falls back to the offset if that half has no usable forest.
 
+### Art (`art/<id>.svg`)
+
+Put a picture for any unit or building in the faction's `art/` folder, named after its id (`art/thorn-wolfkin.svg`). The client picks it up at build time; anything without one keeps its placeholder glyph.
+
+- **Canvas:** a square `viewBox="0 0 64 64"`, transparent background, the subject centred and filling most of the square.
+- **Style:** bold flat shapes with a dark outline (about 2 px at that size), so it still reads at 20–40 px on screen. It's drawn on a dark token ringed in the owner's colour, so don't use team colours for ownership.
+- **Where it shows:** on the map (units on round tokens, buildings on rounded tiles), in the details card, and in the encyclopedia.
+
 ### Faction-wide
 
 | Field         | Meaning                                                                                                                                                |

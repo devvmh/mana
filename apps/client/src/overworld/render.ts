@@ -14,7 +14,8 @@ import {
   threatZones,
   unitDef,
 } from '@mana/engine';
-import { Container, Graphics, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, type Texture } from 'pixi.js';
+import { artTexture } from '../art.ts';
 
 export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
 export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red' };
@@ -83,10 +84,13 @@ export class OwRenderer {
   private readonly overlay = new Graphics({ label: 'overlay' });
   private readonly bodies = new Graphics({ label: 'bodies' });
   private readonly texts = new Container({ label: 'texts' });
+  /** Unit and building art, pooled: one sprite per drawn piece, reused every frame. */
+  private readonly sprites = new Container({ label: 'sprites' });
+  private spriteCount = 0;
   private drawnMap = '';
 
   constructor() {
-    this.root.addChild(this.terrain, this.overlay, this.bodies, this.texts);
+    this.root.addChild(this.terrain, this.overlay, this.bodies, this.sprites, this.texts);
   }
 
   render(s: OwState, ui: OwRenderUi): void {
@@ -95,6 +99,7 @@ export class OwRenderer {
     this.overlay.clear();
     this.bodies.clear();
     for (const c of this.texts.removeChildren()) c.destroy();
+    this.spriteCount = 0;
 
     for (const o of ui.orders ?? []) {
       const u = s.units[o.unitId];
@@ -197,6 +202,8 @@ export class OwRenderer {
     for (const u of Object.values(s.units).sort((a, b) => Number(unitDef(a).air) - Number(unitDef(b).air))) {
       this.drawUnit(s, u, ui);
     }
+    for (let i = this.spriteCount; i < this.sprites.children.length; i++)
+      this.sprites.children[i]!.visible = false;
     const approach = ui.hoverApproach;
     if (sel && ui.hoverTargetId && (approach || ui.attackable.includes(ui.hoverTargetId))) {
       const target = targetOf(s, ui.hoverTargetId);
@@ -214,6 +221,23 @@ export class OwRenderer {
         this.texts.addChild(t);
       }
     }
+  }
+
+  /** Place the next pooled sprite (centred, square). */
+  private sprite(tex: Texture, x: number, y: number, size: number, alpha = 1) {
+    let sp = this.sprites.children[this.spriteCount] as Sprite | undefined;
+    if (!sp) {
+      sp = new Sprite();
+      sp.anchor.set(0.5);
+      this.sprites.addChild(sp);
+    }
+    this.spriteCount++;
+    sp.texture = tex;
+    sp.visible = true;
+    sp.alpha = alpha;
+    sp.position.set(x, y);
+    sp.width = size;
+    sp.height = size;
   }
 
   /** A dashed polyline (Pixi has no native dashes). */
@@ -286,17 +310,27 @@ export class OwRenderer {
     }
     if (b.id === ui.selectedBuildingId) g.circle(x, y, r + 6).stroke({ width: 3, color: 0xffffff });
     if (ui.attackable.includes(b.id)) g.circle(x, y, r + 6).stroke({ width: 3, color: C.bad });
+    const tex = artTexture(b.defId);
     g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3)
-      .fill({ color: building ? 0x2a2a2a : 0x3a3530, alpha: building ? 0.6 : 1 })
+      .fill({ color: tex ? 0x231c19 : building ? 0x2a2a2a : 0x3a3530, alpha: building ? 0.6 : tex ? 0.9 : 1 })
       .stroke({ width: 4, color, alpha: building ? 0.5 : 1 });
     if (d.anchor && !building) g.circle(x, y, r + 10).stroke({ width: 2, color: 0xff5a2a, alpha: 0.7 });
-    const t = label(
-      building ? `${d.glyph} ${b.remaining}` : d.glyph,
-      Math.max(12, r * 0.7),
-      building ? 0xaaaaaa : color,
-    );
-    t.position.set(x, y);
-    this.texts.addChild(t);
+    if (tex) {
+      this.sprite(tex, x, y, r * 1.9, building ? 0.4 : 1);
+      if (building) {
+        const t = label(`${b.remaining}`, Math.max(12, r * 0.7), 0xffffff);
+        t.position.set(x, y);
+        this.texts.addChild(t);
+      }
+    } else {
+      const t = label(
+        building ? `${d.glyph} ${b.remaining}` : d.glyph,
+        Math.max(12, r * 0.7),
+        building ? 0xaaaaaa : color,
+      );
+      t.position.set(x, y);
+      this.texts.addChild(t);
+    }
     const w = r * 2;
     g.rect(x - r, y - r - 9, w, 4).fill({ color: 0x000000, alpha: 0.6 });
     g.rect(x - r, y - r - 9, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
@@ -385,15 +419,25 @@ export class OwRenderer {
     const mine = u.owner === s.activePlayer;
     const spent = mine && u.movesLeft <= 0 && u.hasAttacked;
     const { x, y } = u.pos;
+    // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
+    const tex = artTexture(u.defId);
+    const camo = camouflaged(s, u);
+    const body = tex ? 0x231c19 : color;
+    const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };
     if (d.air) g.ellipse(x + 6, y + 10, d.radius * 0.9, d.radius * 0.5).fill({ color: 0x000000, alpha: 0.3 });
     if (u.id === ui.selectedId) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: 0xffffff });
     else if (mine && !spent)
       g.circle(x, y, d.radius + 3).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
     if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
-    if (d.sovereign)
-      g.star(x, y, 8, d.radius + 4, d.radius - 1)
+    if (d.sovereign) {
+      g.star(x, y, 8, d.radius + 6, d.radius)
         .fill({ color, alpha: spent ? 0.5 : 1 })
         .stroke({ width: 2, color: 0x000000 });
+      if (tex) g.circle(x, y, d.radius).fill({ color: body });
+    } else if (d.air && tex)
+      g.circle(x, y, d.radius)
+        .fill({ color: body, alpha: 0.85 })
+        .stroke({ ...edge, alpha: spent ? 0.5 : 1 });
     else if (d.air)
       g.poly([x, y - d.radius, x + d.radius, y, x, y + d.radius, x - d.radius, y])
         .fill({ color, alpha: spent ? 0.5 : 1 })
@@ -402,25 +446,30 @@ export class OwRenderer {
       // Ships: a hull shape with a wake.
       const r = d.radius;
       g.ellipse(x, y + r * 0.2, r * 1.25, r * 0.95).fill({ color: 0xbfe6ff, alpha: 0.25 });
-      g.poly([
-        x - r,
-        y - r * 0.5,
-        x + r * 0.6,
-        y - r * 0.5,
-        x + r * 1.1,
-        y,
-        x + r * 0.6,
-        y + r * 0.6,
-        x - r,
-        y + r * 0.6,
-      ])
-        .fill({ color, alpha: spent ? 0.5 : 1 })
-        .stroke({ width: 2, color: 0x000000 });
-    } else if (camouflaged(s, u)) {
+      if (tex)
+        g.ellipse(x, y, r * 1.15, r * 0.85)
+          .fill({ color: body, alpha: 0.85 })
+          .stroke({ ...edge });
+      else
+        g.poly([
+          x - r,
+          y - r * 0.5,
+          x + r * 0.6,
+          y - r * 0.5,
+          x + r * 1.1,
+          y,
+          x + r * 0.6,
+          y + r * 0.6,
+          x - r,
+          y + r * 0.6,
+        ])
+          .fill({ color, alpha: spent ? 0.5 : 1 })
+          .stroke({ width: 2, color: 0x000000 });
+    } else if (camo) {
       // Camouflaged in a forest: faded, ringed with leaves.
       g.circle(x, y, d.radius)
-        .fill({ color, alpha: spent ? 0.25 : 0.45 })
-        .stroke({ width: 1, color: 0x000000, alpha: 0.4 });
+        .fill({ color: body, alpha: spent ? 0.25 : 0.45 })
+        .stroke({ width: tex ? 2 : 1, color: tex ? color : 0x000000, alpha: 0.4 });
       for (let i = 0; i < 6; i++) {
         const a = (i / 6) * Math.PI * 2;
         g.ellipse(x + (d.radius + 2) * Math.cos(a), y + (d.radius + 2) * Math.sin(a), 4, 2.5).fill({
@@ -430,12 +479,17 @@ export class OwRenderer {
       }
     } else
       g.circle(x, y, d.radius)
-        .fill({ color, alpha: spent ? 0.5 : 1 })
-        .stroke({ width: 2, color: 0x000000 });
-    const t = label(d.glyph, Math.max(10, d.radius - 2), 0x10141a);
-    t.style.stroke = { color: color, width: 0 };
-    t.position.set(x, y);
-    this.texts.addChild(t);
+        .fill({ color: body, alpha: spent ? 0.5 : 1 })
+        .stroke(edge);
+    if (tex) {
+      const size = d.domain === 'naval' ? d.radius * 2.3 : d.radius * (d.sovereign ? 1.95 : 1.9);
+      this.sprite(tex, x, y, size, camo ? 0.5 : spent ? 0.55 : 1);
+    } else {
+      const t = label(d.glyph, Math.max(10, d.radius - 2), 0x10141a);
+      t.style.stroke = { color: color, width: 0 };
+      t.position.set(x, y);
+      this.texts.addChild(t);
+    }
     const w = d.radius * 2;
     g.rect(x - w / 2, y - d.radius - 8, w, 4).fill({ color: 0x000000, alpha: 0.6 });
     g.rect(x - w / 2, y - d.radius - 8, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
