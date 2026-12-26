@@ -35,6 +35,11 @@ export const artUrl = (defId: string): string | undefined => URLS[defId];
 /** Painted (raster) sprite: stands on its token rather than fitting inside it. */
 export const isPainted = (defId: string): boolean => PAINTED.has(defId);
 
+/** Painted terrain (scripts/terrain-art.py): seamless fills, edge bands and the scorch decal. */
+const TERRAIN = Object.entries(
+  import.meta.glob<string>('./overworld/terrain/*.webp', { eager: true, query: '?url', import: 'default' }),
+).map(([path, url]) => [`terrain-${path.replace(/^.*\/(.*)\.webp$/, '$1')}`, url] as const);
+
 const textures = new Map<string, Texture>();
 let loading: Promise<void> | null = null;
 
@@ -49,7 +54,21 @@ export function loadArt(): Promise<void> {
         /* keep the glyph */
       }
     }),
-  ).then(() => undefined);
+  )
+    .then(() =>
+      Promise.all(
+        TERRAIN.map(async ([id, src]) => {
+          try {
+            const t = await Assets.load<Texture>(src);
+            t.source.style.addressMode = 'repeat';
+            textures.set(id, t);
+          } catch {
+            /* flat colours instead */
+          }
+        }),
+      ),
+    )
+    .then(() => undefined);
   return loading;
 }
 
