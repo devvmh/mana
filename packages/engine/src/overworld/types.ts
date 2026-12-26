@@ -40,10 +40,17 @@ export type Keyword =
   | 'rite'
   | 'carry';
 
+/** Terrain a faction's units cross at full speed (most units are slowed there). */
+export type Stride = 'forest' | 'beach';
+
 export type UnitDef = {
   id: string;
   /** Owning faction id ('generic' for the M2–M4 roster). */
   faction: string;
+  /** Too big to push through forests at all. */
+  bulky?: boolean;
+  /** Terrain this unit crosses at full speed (from its faction). */
+  stride?: Stride[];
   name: string;
   /** One-letter glyph for placeholder art. */
   glyph: string;

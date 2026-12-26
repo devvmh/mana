@@ -3,6 +3,7 @@ import { seedRng } from '../rng.ts';
 import { dist, distToSegment, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
+  gaitOf,
   CELL,
   type CostField,
   costField,
@@ -191,6 +192,7 @@ export function moveQuery(s: OwState, u: OwUnit, budget = u.movesLeft): MoveQuer
     radius: d.radius,
     air: d.air,
     domain: d.domain ?? 'ground',
+    gait: gaitOf(d),
     budget,
     blockers: d.air ? [] : [...sameLayer.filter((o) => o.owner !== u.owner).map(body), ...structures],
     occupants: d.air ? sameLayer.map(body) : sameLayer.filter((o) => o.owner === u.owner).map(body),
@@ -640,7 +642,7 @@ export function spotNear(s: OwState, center: Vec, inner: number, defId: string):
       const k = i % 2 === 0 ? i / 2 : -(i + 1) / 2;
       const a = facing + (k * Math.PI) / 9;
       const p = roundVec({ x: b.pos.x + ring * Math.cos(a), y: b.pos.y + ring * Math.sin(a) });
-      const okTerrain = d.air || exactClearance(s.map, p, d.domain ?? 'ground') >= d.radius;
+      const okTerrain = d.air || exactClearance(s.map, p, d.domain ?? 'ground', gaitOf(d)) >= d.radius;
       const inMap =
         p.x > d.radius && p.y > d.radius && p.x < s.map.width - d.radius && p.y < s.map.height - d.radius;
       const free =
@@ -764,14 +766,15 @@ export function orderStep(s: OwState, u: OwUnit): Vec | null {
   const field = unitCostField(s, u);
   if (planMove(s, u, u.order, field)) return u.order;
   // Walk the route up to the budget, then back off until the stop is legal (not on a friend).
-  const air = unitDef(u).air;
+  const ud = unitDef(u);
+  const air = ud.air;
   const pts = route.path;
   let spent = 0;
   let stop: Vec = u.pos;
   for (let i = 1; i < pts.length; i++) {
     const a = pts[i - 1]!;
     const b = pts[i]!;
-    const seg = pathCost(s.map, [a, b], air);
+    const seg = pathCost(s.map, [a, b], air, gaitOf(ud), ud.domain ?? 'ground');
     if (spent + seg <= u.movesLeft - 1) {
       spent += seg;
       stop = b;

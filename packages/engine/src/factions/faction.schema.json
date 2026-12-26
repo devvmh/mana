@@ -115,6 +115,11 @@
               ]
             }
           },
+          "bulky": {
+            "default": false,
+            "description": "Too big to enter forests.",
+            "type": "boolean"
+          },
           "sovereign": {
             "default": false,
             "description": "Exactly one per faction. If it dies, you lose.",
@@ -281,6 +286,15 @@
       "default": false,
       "description": "Units claim rift sites by standing on them at turn start (for factions without Rift Stones; enables the Rite).",
       "type": "boolean"
+    },
+    "stride": {
+      "default": [],
+      "description": "Terrain this faction’s units cross at full speed. Everyone else pays double in forests and half again on beaches.",
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": ["forest", "beach"]
+      }
     },
     "forestGuard": {
       "default": 0,
