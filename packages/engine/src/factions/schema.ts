@@ -176,7 +176,12 @@ export const FactionSchema = z.object({
         .default(false)
         .describe('Half demon attraction while unhurt, double while Bloodied.'),
       offering: z.boolean().default(false).describe('Wardens can sacrifice themselves to put Heat on a hex.'),
-      cleansing: z.boolean().default(false).describe('Cleanse Husks; Delvers wash away Heat and Sin.'),
+      cleansing: z
+        .boolean()
+        .default(false)
+        .describe(
+          'Cleanse Husks; Delvers make no Sin (and wash 1 a turn from their well) and wash away Heat.',
+        ),
       wanderingGate: z.boolean().default(false).describe('Gates are Gate-Shades that move 1 hex a turn.'),
     })
     .default({ delverMove: null, hellsworn: false, offering: false, cleansing: false, wanderingGate: false }),

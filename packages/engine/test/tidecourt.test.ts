@@ -13,6 +13,7 @@ import {
   spawnHexes,
   trainSpot,
   UNIT_DEFS,
+  hexKey,
 } from '../src/index.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
@@ -199,6 +200,35 @@ describe('Cleansing (Tidecourt in Hell)', () => {
     s.activePlayer = 'p2';
     s.units.w.owner = 'p2';
     expect(applyHellCommand(s, { type: 'cleanse', unitId: 'w', huskId: 'h1' }).ok).toBe(false);
+  });
+
+  it('Tidecourt Delvers make no Sin when they harvest (and wash 1 away); others add the yield', () => {
+    const s = delta().hell;
+    const wells = Object.values(s.map.wells).filter((w) => w.yield >= 2);
+    const [a, b] = [wells[0]!, wells[1]!];
+    const delver = (id: string, owner: string, hex: { q: number; r: number }) => ({
+      id,
+      owner,
+      kind: 'delver' as const,
+      hex,
+      hp: 2,
+      movesLeft: 1,
+      hasAttacked: false,
+      spawnedTurn: 0,
+      bloodiedUntil: 0,
+    });
+    s.units = { d1: delver('d1', 'p1', a.hex), d2: delver('d2', 'p2', b.hex) };
+    s.sin = { [hexKey(a.hex)]: 2 };
+    s.demons = [];
+    // Harvest happens in each player's upkeep: Red ends, Blue (Tidecourt) harvests; then the reverse.
+    s.activePlayer = 'p2';
+    let r = applyHellCommand(s, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.events.some((e) => e.t === 'harvested' && e.unitId === 'd1')).toBe(true);
+    expect(r.state.sin[hexKey(a.hex)]).toBe(1);
+    r = applyHellCommand(r.state, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.sin[hexKey(b.hex)]).toBe(b.yield);
   });
 
   it('the Cleansing trait belongs to Tidecourt only', () => {
