@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Computer: closing the gaps the balance analysis found.**
+  - **Gate-Shade:** Thornwild's moves toward richer wells, clear of demons. Before, the Hell bot never moved it. In the solo Hell sim this lifts Thornwild's income from 26 to 47 mana over 15 turns.
+  - **Harbor:** Tidecourt now builds one.
+  - **Saving up:** the bot saves for its best unit (a Leviathan, a Brute, a Griffon) when it isn't under threat, instead of spending on cheap units every turn.
+  - **Mixed armies:** each unit of a kind it already owns makes the next a little less tempting.
+  - **Builders:** they fall back to the Sovereign when an enemy could reach them. Tidecourt went from about 5 Builders trained a game to 1.6.
+  - **Late game:** from round 25 the army marches with what it has, so fewer games stall into draws.
+  - The mix and the saving are bot options (`diversity`, `saveUp`), ready for per-faction bots.
 - **Tidecourt buff: Delvers make no Sin.** Harvesting adds no Sin to the well (they still wash away 1 a turn), so a peaceful Tidecourt never hatches Larvae. Demons still smell the harvest.
 - **Hell Food comes per gate.** A flat cap of 6, then each gate you hold (the main gate, a Rift Anchor's, Thornwild's Rite Gate-Shade) adds +1 Food a turn and +2 cap, on top of Granaries. One gate plays as before (+1 a turn, up to 8). A second gate now gives +2 a turn, up to 10. The solo sandbox is unchanged. Engine: `foodRation`, `foodCap`, and the `food.perGate` tuning.
 - **Fixed:** the Overworld tutorial said the rift pays mana and that the Anchor is a way to win. Rift stones give no mana; the Anchor opens a second gate in Hell. The design doc no longer mentions a rift mana trickle.
