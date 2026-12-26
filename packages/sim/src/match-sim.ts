@@ -1,5 +1,12 @@
 import type { MatchBot } from '@mana/ai';
-import { applyMatchCommand, type MatchCommand, newMatch, seedRng, type OwMap } from '@mana/engine';
+import {
+  applyMatchCommand,
+  type MatchCommand,
+  type MatchReplay,
+  newMatch,
+  seedRng,
+  type OwMap,
+} from '@mana/engine';
 
 export type MatchGameResult = {
   seed: string;
@@ -12,6 +19,8 @@ export type MatchGameResult = {
   units: Record<string, number>;
   buildings: Record<string, number>;
   commands: number;
+  /** The whole game, to watch in the client's replay viewer (when asked for). */
+  replay?: MatchReplay;
 };
 
 const MAX_COMMANDS_PER_TURN = 300;
@@ -27,6 +36,8 @@ export function playMatch(opts: {
   checkpoint?: number;
   factions?: Record<string, string>;
   map?: OwMap;
+  /** Keep the replay (start state and every command applied). */
+  record?: boolean;
 }): MatchGameResult {
   const maxRounds = opts.maxRounds ?? 60;
   const checkpoint = opts.checkpoint ?? 10;
@@ -35,6 +46,8 @@ export function playMatch(opts: {
     ...(opts.factions ? { factions: opts.factions } : {}),
     ...(opts.map ? { map: opts.map } : {}),
   });
+  const start = opts.record ? (JSON.parse(JSON.stringify(s)) as typeof s) : null;
+  const log: MatchCommand[] = [];
   const seats = s.ow.playerOrder;
   const rngs = seats.map((p) => seedRng(`${opts.seed}:${p}`));
   let commands = 0;
@@ -45,9 +58,11 @@ export function playMatch(opts: {
     const cmd: MatchCommand =
       ++perTurn > MAX_COMMANDS_PER_TURN ? { type: 'endTurn' } : bot.nextCommand(s, rngs[seat]!);
     let r = applyMatchCommand(s, cmd, { inPlace: true });
+    let applied = cmd;
     // An illegal command forfeits the rest of the turn.
-    if (!r.ok) r = applyMatchCommand(s, { type: 'endTurn' }, { inPlace: true });
+    if (!r.ok) r = applyMatchCommand(s, (applied = { type: 'endTurn' }), { inPlace: true });
     if (!r.ok) throw new Error(`bot ${bot.name} stuck: ${r.error}`);
+    if (start) log.push(applied);
     commands++;
     if (cmd.type === 'endTurn' || !r.ok) perTurn = 0;
     if (r.ok && r.owEvents.some((e) => e.t === 'turnStarted')) perTurn = 0;
@@ -66,6 +81,17 @@ export function playMatch(opts: {
     units: count(Object.values(s.ow.units)),
     buildings: count(Object.values(s.ow.buildings)),
     commands,
+    ...(start
+      ? {
+          replay: {
+            v: 1 as const,
+            start,
+            commands: log,
+            names: Object.fromEntries(seats.map((p, i) => [p, `${opts.bots[i]!.name} bot`])),
+            title: `Sim ${opts.seed}`,
+          },
+        }
+      : {}),
   };
 }
 

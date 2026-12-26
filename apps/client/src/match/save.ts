@@ -1,11 +1,17 @@
-import type { MatchState, RngState } from '@mana/engine';
+import type { MatchCommand, MatchState, RngState } from '@mana/engine';
 
 /**
  * Offline matches live only in the page, so a reload (or the dev server restarting, which makes
  * Vite reload the page) would end them. Each change is saved to localStorage under a key made
  * from the match's URL, and the same URL resumes it. Only the most recent few are kept.
  */
-export type SavedMatch = { state: MatchState; aiRng: RngState };
+export type SavedMatch = {
+  state: MatchState;
+  aiRng: RngState;
+  /** For the replay: where the match started and every command since. */
+  start?: MatchState;
+  log?: MatchCommand[];
+};
 
 const PREFIX = 'mana:match:';
 const INDEX = 'mana:matches';

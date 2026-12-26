@@ -5,4 +5,5 @@ export * from './rng.ts';
 export * from './hell/index.ts';
 export * from './overworld/index.ts';
 export * from './match/index.ts';
+export * from './match/replay.ts';
 export * from './factions/index.ts';

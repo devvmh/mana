@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Replays.**
+  - The menu gains a **Replays** page with your last 5 finished offline matches. You can also open a replay file there (button or drop).
+  - Game over has a **Watch the replay** button. Online games come from the server once they've ended.
+  - The viewer plays both sides from the log, with the same animations, camera pans and captions as the computer's turns. It sees everything, hidden Treewalkers included.
+  - Controls: restart, back or forward a turn, play/pause, step, speed ½× to 8×, a scrubber, and Download.
+  - Simulator: `--replays <dir>` saves every game as a replay file.
+  - Engine: `MatchReplay`, `parseReplay` and `ReplayCursor` (checkpoints every 40 moves, for quick jumps back).
+  - The server's `/replay` now returns the opening snapshot and the players' names.
 - **Tutorials, one per world**, from the top of the menu.
   - **Hell:** spawn a Delver, end the turn, claim a well, read the red hexes and the demons' gaze (and the demon tutor), harvest, then a word on Wardens, Heat and Sin. It runs on a fixed board.
   - **Overworld:** a match as Skyhold against a Cinder Throne that only passes, with an enemy soldier placed nearby. Strike, build, train, go To Hell, harvest and come back, then rifts and the Anchor.

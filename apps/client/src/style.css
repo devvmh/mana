@@ -913,3 +913,31 @@ body[data-match='1'] #tutorial {
     grid-template-columns: 1fr;
   }
 }
+
+/* Replays: the control bar sits under the banner. */
+#replay-bar {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 15;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  width: min(760px, calc(100vw - 24px));
+}
+#replay-range {
+  flex: 1 1 140px;
+}
+.replay-list {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 10px;
+  display: grid;
+  gap: 6px;
+}
+.replay-list .menu-card {
+  margin: 0;
+}

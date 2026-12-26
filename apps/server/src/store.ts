@@ -7,6 +7,7 @@ import {
   applyMatchCommand,
   type HellEvent,
   type MatchCommand,
+  type MatchReplay,
   type MatchState,
   newMatch,
   type OwEvent,
@@ -291,11 +292,21 @@ export class GameStore {
     ).map((r) => JSON.parse(r.command) as MatchCommand);
   }
 
-  /** Seed and command log, only once a game is over (the seed predicts the demons). */
-  replay(gameId: string): { seed: string; commands: MatchCommand[] } | null {
+  /**
+   * The replay, only once a game is over (the start state predicts the demons): the opening
+   * snapshot, every command and the players' names.
+   */
+  replay(gameId: string): (MatchReplay & { seed: string }) | null {
     const g = this.game(gameId);
     if (!g || g.status !== 'ended') return null;
-    return { seed: g.seed, commands: this.commands(gameId) };
+    const snap = this.db
+      .prepare('SELECT state FROM snapshots WHERE game_id = ? AND version = 0')
+      .get(gameId) as { state: string } | undefined;
+    const start = snap ? (JSON.parse(snap.state) as MatchState) : newMatch({ seed: g.seed });
+    const names = Object.fromEntries(
+      (this.summary(gameId, null)?.seats ?? []).map((x) => [x.seat, x.name ?? x.seat]),
+    );
+    return { v: 1, seed: g.seed, start, commands: this.commands(gameId), names, at: g.updated_at };
   }
 
   /** Validate and apply a player's command: seat, turn, version, then the engine's own rules. */

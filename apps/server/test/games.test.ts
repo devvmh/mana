@@ -1,7 +1,7 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { type MatchState, spawnHexes } from '@mana/engine';
+import { type MatchState, parseReplay, ReplayCursor, spawnHexes } from '@mana/engine';
 import { afterEach, describe, expect, it } from 'vitest';
 import { buildApp } from '../src/app.ts';
 import { GameStore } from '../src/store.ts';
@@ -96,6 +96,22 @@ describe('GameStore', () => {
     const store = new GameStore(':memory:');
     const { gameId } = twoPlayers(store);
     expect(store.replay(gameId)).toBeNull();
+  });
+
+  it('serves a replay that rebuilds the game once it has ended', () => {
+    const store = new GameStore(':memory:');
+    const { a, b, gameId, invite } = twoPlayers(store);
+    store.join(gameId, invite, b);
+    store.apply(gameId, a, 0, { type: 'enterHell' });
+    store.apply(gameId, a, 1, { type: 'endTurn' });
+    store.apply(gameId, b, 2, { type: 'enterHell' });
+    (store as unknown as { db: { prepare(q: string): { run(...a: unknown[]): void } } }).db
+      .prepare("UPDATE games SET status = 'ended' WHERE id = ?")
+      .run(gameId);
+    const r = parseReplay(JSON.parse(JSON.stringify(store.replay(gameId))));
+    expect(r?.names).toEqual({ p1: 'Ana', p2: 'Bo' });
+    expect(r?.commands).toHaveLength(3);
+    expect(new ReplayCursor(r!).at(3)).toEqual(store.load(gameId));
   });
 });
 
