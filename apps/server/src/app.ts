@@ -2,7 +2,15 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import fastifyStatic from '@fastify/static';
 import fastifyWebsocket from '@fastify/websocket';
-import { ENGINE_VERSION, type MatchCommand, viewForMatch } from '@mana/engine';
+import { MATCH_BOTS, type MatchBot } from '@mana/ai';
+import {
+  activePlayer,
+  ENGINE_VERSION,
+  type MatchCommand,
+  type RngState,
+  seedRng,
+  viewForMatch,
+} from '@mana/engine';
 import {
   ClientMessage,
   CreateGameRequest,
@@ -16,7 +24,7 @@ import {
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { normalizeBasePath } from './config.ts';
-import { GameStore, type Player } from './store.ts';
+import { type ApplyOutcome, GameStore, type Player } from './store.ts';
 
 export type AppOptions = {
   basePath: string;
@@ -25,6 +33,8 @@ export type AppOptions = {
   logger?: boolean;
   /** SQLite file for online games (':memory:' for tests). */
   dbPath?: string;
+  /** Milliseconds between the computer's commands online, so players can follow along. */
+  aiDelay?: number;
 };
 
 const MAX_WS_MESSAGE_BYTES = 64 * 1024;
@@ -77,6 +87,9 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       me,
       body.success ? body.data.faction : undefined,
       body.success ? body.data.map : undefined,
+      body.success && body.data.vsAi
+        ? { level: body.data.vsAi, ...(body.data.aiFaction ? { faction: body.data.aiFaction } : {}) }
+        : undefined,
     );
     return store.summary(gameId, me);
   });
@@ -127,6 +140,79 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     }
   }
 
+  function broadcastUpdate(gameId: string, r: Extract<ApplyOutcome, { ok: true }>, cmd: MatchCommand) {
+    for (const c of conns) {
+      if (!c.games.has(gameId)) continue;
+      const game = summaryFor(gameId, c);
+      sendTo(c, {
+        t: 'update',
+        gameId,
+        version: r.state.version,
+        view: viewForMatch(r.state, game.yourSeat),
+        by: r.seat,
+        cmd,
+        owEvents: r.owEvents,
+        hellEvents: r.hellEvents,
+        game,
+      });
+    }
+  }
+
+  // ── The computer, online ──
+  // It plays one command at a time on a timer, so its moves stream to the players like a human's.
+  const aiDelay = opts.aiDelay ?? 600;
+  const aiTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  const bots = new Map<string, { bot: MatchBot; rng: RngState; steps: number }>();
+  function kickAi(gameId: string) {
+    if (aiTimers.has(gameId)) return;
+    const ai = store.aiSeat(gameId);
+    const state = ai ? store.load(gameId) : null;
+    if (!ai || !state || state.status !== 'playing' || activePlayer(state) !== ai.seat) return;
+    aiTimers.set(
+      gameId,
+      setTimeout(() => {
+        aiTimers.delete(gameId);
+        aiStep(gameId);
+      }, aiDelay),
+    );
+  }
+  function aiStep(gameId: string) {
+    const ai = store.aiSeat(gameId);
+    const state = store.load(gameId);
+    if (!ai || !state || state.status !== 'playing' || activePlayer(state) !== ai.seat) return;
+    let b = bots.get(gameId);
+    if (!b) {
+      b = {
+        bot: (MATCH_BOTS[ai.level] ?? MATCH_BOTS.normal!)(),
+        rng: seedRng(`${store.seedOf(gameId)}:ai:${state.version}`),
+        steps: 0,
+      };
+      bots.set(gameId, b);
+    }
+    // A safety valve, as offline: a turn is never more than 250 commands.
+    let cmd: MatchCommand = ++b.steps > 250 ? { type: 'endTurn' } : b.bot.nextCommand(state, b.rng);
+    let r = store.applyAs(gameId, ai.seat, cmd);
+    if (!r.ok) {
+      // A command the rules refuse: move the turn along rather than stall.
+      cmd = { type: state.phase === 'hell' ? 'endTurn' : 'enterHell' };
+      r = store.applyAs(gameId, ai.seat, cmd);
+    }
+    if (!r.ok) {
+      app.log.error({ gameId, error: r.error }, 'computer is stuck');
+      return;
+    }
+    if (cmd.type === 'endTurn') b.steps = 0;
+    if (r.state.status === 'ended') bots.delete(gameId);
+    broadcastUpdate(gameId, r, cmd);
+    kickAi(gameId);
+  }
+  // Pick up computer turns that a restart interrupted.
+  for (const gameId of store.liveAiGames()) kickAi(gameId);
+  app.addHook('onClose', async () => {
+    for (const t of aiTimers.values()) clearTimeout(t);
+    aiTimers.clear();
+  });
+
   app.get(`${base}api/health`, async (): Promise<HealthResponse> => ({
     ok: true,
     engineVersion: ENGINE_VERSION,
@@ -162,6 +248,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
             break;
           }
           conn.games.add(msg.gameId);
+          kickAi(msg.gameId);
           const game = summaryFor(msg.gameId, conn);
           send({
             t: 'view',
@@ -192,21 +279,8 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
               });
             break;
           }
-          for (const c of conns) {
-            if (!c.games.has(msg.gameId)) continue;
-            const game = summaryFor(msg.gameId, c);
-            sendTo(c, {
-              t: 'update',
-              gameId: msg.gameId,
-              version: r.state.version,
-              view: viewForMatch(r.state, game.yourSeat),
-              by: r.seat,
-              cmd: msg.cmd,
-              owEvents: r.owEvents,
-              hellEvents: r.hellEvents,
-              game,
-            });
-          }
+          broadcastUpdate(msg.gameId, r, msg.cmd as MatchCommand);
+          kickAi(msg.gameId);
           break;
         }
         case 'ping':

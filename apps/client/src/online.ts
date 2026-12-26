@@ -68,9 +68,14 @@ async function rename(id: Identity, name: string): Promise<Identity> {
   return next;
 }
 
-export async function createGame(id: Identity, faction?: string, map?: string): Promise<GameSummary> {
+export async function createGame(
+  id: Identity,
+  faction?: string,
+  map?: string,
+  vsAi?: 'easy' | 'normal',
+): Promise<GameSummary> {
   return GameSummarySchema.parse(
-    await api('games', { method: 'POST', token: id.token, body: JSON.stringify({ faction, map }) }),
+    await api('games', { method: 'POST', token: id.token, body: JSON.stringify({ faction, map, vsAi }) }),
   );
 }
 

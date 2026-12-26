@@ -175,4 +175,45 @@ describe('online API', () => {
     wsA.terminate();
     wsB.terminate();
   });
+
+  it('plays against the computer: it takes its whole turn on the server and hands back', async () => {
+    app = await buildApp({ basePath: '/mana/', aiDelay: 1 });
+    const pa = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Ana' } })
+    ).json();
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: '/mana/api/games',
+        headers: H(pa.token),
+        payload: { faction: 'concord', vsAi: 'easy' },
+      })
+    ).json();
+    // No invite: it starts at once, against the computer.
+    expect(created).toMatchObject({ status: 'playing', invite: null, yourSeat: 'p1', yourTurn: true });
+    expect(created.seats[1].name).toBe('Computer, Easy');
+
+    const ws = await app.injectWS('/mana/ws');
+    const msgs: { t: string; [k: string]: unknown }[] = [];
+    ws.on('message', (d) => msgs.push(JSON.parse(String(d))));
+    const wait = async (ok: () => boolean) => {
+      for (let i = 0; i < 500 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    };
+    ws.send(JSON.stringify({ t: 'hello', client: 'test', token: pa.token }));
+    ws.send(JSON.stringify({ t: 'sub', gameId: created.gameId }));
+    await wait(() => msgs.some((m) => m.t === 'view'));
+    let v = 0;
+    for (const cmd of [{ type: 'enterHell' }, { type: 'endTurn' }]) {
+      ws.send(JSON.stringify({ t: 'cmd', gameId: created.gameId, expectedVersion: v++, cmd }));
+      await wait(() => msgs.some((m) => m.t === 'update' && m.version === v));
+    }
+    // The computer (p2) plays its turn and ends it: it's Ana's turn again.
+    await wait(() =>
+      msgs.some((m) => m.t === 'update' && m.by === 'p2' && (m.game as { yourTurn: boolean }).yourTurn),
+    );
+    const mine = msgs.filter((m) => m.t === 'update' && m.by === 'p2');
+    expect(mine.length).toBeGreaterThan(1);
+    expect(mine.at(-1)!.cmd).toMatchObject({ type: 'endTurn' });
+    ws.terminate();
+  });
 });

@@ -45,7 +45,17 @@ const id = (bytes = 9) => randomBytes(bytes).toString('base64url');
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export type Player = { id: string; name: string };
-type GameRow = { id: string; status: string; seed: string; current_version: number; updated_at: number };
+type GameRow = {
+  id: string;
+  status: string;
+  seed: string;
+  current_version: number;
+  updated_at: number;
+  config: string;
+};
+export type AiLevel = 'easy' | 'normal';
+/** A game against the computer: which seat it plays, and how well. */
+export type AiSeat = { seat: string; level: AiLevel };
 type SeatRow = { seat: string; player_id: string | null; invite_code: string; name: string | null };
 
 export type ApplyOutcome =
@@ -108,12 +118,28 @@ export class GameStore {
 
   // ── Games ──
 
-  createGame(creator: Player, faction?: string, mapId?: string): { gameId: string; invite: string } {
+  /** The computer's player row (one per level), created on first use. */
+  private computer(level: AiLevel): Player {
+    const pid = `computer-${level}`;
+    const name = level === 'easy' ? 'Computer, Easy' : 'Computer';
+    this.db
+      .prepare('INSERT OR IGNORE INTO players (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
+      .run(pid, name, hashToken(id(24)), Date.now());
+    return { id: pid, name };
+  }
+
+  createGame(
+    creator: Player,
+    faction?: string,
+    mapId?: string,
+    ai?: { level: AiLevel; faction?: string },
+  ): { gameId: string; invite: string } {
     const gameId = id(6);
     const seed = id(12);
     const mine = playable(faction) ?? PLAYABLE_FACTIONS[0];
     // The joiner may pick their own faction; until then they default to the other one.
-    const theirs = PLAYABLE_FACTIONS.find((f) => f !== mine) ?? mine;
+    const theirs = playable(ai?.faction) ?? PLAYABLE_FACTIONS.find((f) => f !== mine) ?? mine;
+    const bot = ai ? this.computer(ai.level) : null;
     const map = OW_MAPS[mapId ?? ''];
     const state = newMatch({ seed, factions: { p1: mine, p2: theirs }, ...(map ? { map } : {}) });
     const invite = id(6);
@@ -123,12 +149,19 @@ export class GameStore {
         .prepare(
           'INSERT INTO games (id, created_at, updated_at, status, config, seed, current_version) VALUES (?, ?, ?, ?, ?, ?, 0)',
         )
-        .run(gameId, now, now, 'waiting', JSON.stringify({ mode: 'match' }), seed);
+        .run(
+          gameId,
+          now,
+          now,
+          bot ? 'playing' : 'waiting',
+          JSON.stringify({ mode: 'match', ...(ai ? { ai: { seat: 'p2', level: ai.level } } : {}) }),
+          seed,
+        );
       const seat = this.db.prepare(
         'INSERT INTO seats (game_id, seat, player_id, invite_code) VALUES (?, ?, ?, ?)',
       );
       seat.run(gameId, 'p1', creator.id, id(6));
-      seat.run(gameId, 'p2', null, invite);
+      seat.run(gameId, 'p2', bot?.id ?? null, invite);
       this.db
         .prepare('INSERT INTO snapshots (game_id, version, state) VALUES (?, 0, ?)')
         .run(gameId, JSON.stringify(state));
@@ -183,8 +216,33 @@ export class GameStore {
 
   private game(gameId: string): GameRow | undefined {
     return this.db
-      .prepare('SELECT id, status, seed, current_version, updated_at FROM games WHERE id = ?')
+      .prepare('SELECT id, status, seed, current_version, updated_at, config FROM games WHERE id = ?')
       .get(gameId) as GameRow | undefined;
+  }
+
+  /** The computer's seat in this game, if it's against the computer. */
+  aiSeat(gameId: string): AiSeat | null {
+    const g = this.game(gameId);
+    if (!g) return null;
+    try {
+      const c = JSON.parse(g.config) as { ai?: AiSeat };
+      return c.ai ?? null;
+    } catch {
+      return null;
+    }
+  }
+
+  seedOf(gameId: string): string | null {
+    return this.game(gameId)?.seed ?? null;
+  }
+
+  /** Games against the computer that are still being played (to pick up after a restart). */
+  liveAiGames(): string[] {
+    const rows = this.db.prepare("SELECT id, config FROM games WHERE status = 'playing'").all() as {
+      id: string;
+      config: string;
+    }[];
+    return rows.filter((r) => r.config.includes('"ai"')).map((r) => r.id);
   }
 
   private seats(gameId: string): SeatRow[] {
@@ -253,6 +311,27 @@ export class GameStore {
       return { ok: false, error: "it's not your turn", version: state.version };
     if (expectedVersion !== state.version)
       return { ok: false, error: 'out of date, resyncing', version: state.version };
+    return this.commit(gameId, player.id, seat, state, cmd);
+  }
+
+  /** The computer plays a command for its seat (no version check: it always plays the latest). */
+  applyAs(gameId: string, seat: string, cmd: MatchCommand): ApplyOutcome {
+    const state = this.load(gameId);
+    const g = this.game(gameId);
+    const who = this.seats(gameId).find((x) => x.seat === seat)?.player_id;
+    if (!state || !g || !who) return { ok: false, error: 'no such game', version: 0 };
+    if (g.status !== 'playing' || activePlayer(state) !== seat)
+      return { ok: false, error: "it's not the computer's turn", version: state.version };
+    return this.commit(gameId, who, seat, state, cmd);
+  }
+
+  private commit(
+    gameId: string,
+    playerId: string,
+    seat: string,
+    state: MatchState,
+    cmd: MatchCommand,
+  ): ApplyOutcome {
     const r = applyMatchCommand(state, cmd);
     if (!r.ok) return { ok: false, error: r.error, version: state.version };
     const next = r.state;
@@ -262,7 +341,7 @@ export class GameStore {
         .prepare(
           'INSERT INTO commands (game_id, version, player_id, command, created_at) VALUES (?, ?, ?, ?, ?)',
         )
-        .run(gameId, next.version, player.id, JSON.stringify(cmd), now);
+        .run(gameId, next.version, playerId, JSON.stringify(cmd), now);
       this.db
         .prepare('UPDATE games SET current_version = ?, updated_at = ?, status = ? WHERE id = ?')
         .run(next.version, now, next.status === 'ended' ? 'ended' : 'playing', gameId);

@@ -6,6 +6,7 @@ const app = await buildApp({
   basePath: config.basePath,
   publicDir: config.publicDir,
   dbPath: config.dbPath,
+  aiDelay: config.aiDelay,
   logger: true,
 });
 
