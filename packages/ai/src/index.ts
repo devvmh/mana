@@ -3,6 +3,7 @@ import {
   attackTargets,
   canAct,
   canSpawn,
+  gateMoves,
   type Danger,
   type HellCommand,
   type HellState,
@@ -106,6 +107,26 @@ export function greedyBot(opts: { orangePenalty?: number } = {}): HellBot {
           }
         }
         if (best) return best;
+      }
+
+      // Gate-Shades (Thornwild) walk toward richer ground: more free well yield close by, clear of demons.
+      for (const g of s.gates) {
+        if (g.owner !== me || done.has(g.id)) continue;
+        const moves = gateMoves(s, g);
+        if (moves.length === 0) continue;
+        done.add(g.id);
+        const gateScore = (h: Hex) => {
+          if (s.demons.some((d) => hexDistance(d.hex, h) <= 2)) return -100;
+          return Object.values(s.map.wells)
+            .filter((w) => !huskAt(s, w.hex))
+            .reduce((t, w) => {
+              const d = hexDistance(w.hex, h);
+              return d <= 4 ? t + w.yield / (1 + d) : t;
+            }, 0);
+        };
+        const here = gateScore(g.hex);
+        const best = moves.map((h) => ({ h, v: gateScore(h) })).sort((a, b) => b.v - a.v)[0];
+        if (best && best.v > here + 0.05) return { type: 'moveGate', gateId: g.id, to: best.h };
       }
 
       const p = s.players[me];

@@ -67,13 +67,22 @@ export type MatchBotOptions = {
   granaries?: number;
   /** Whether to anchor a rift for a second Hellgate. */
   anchor?: boolean;
+  /** How much each unit of a kind already owned discounts buying another (0: always the best). */
+  diversity?: number;
+  /** Save up for the best unit on offer instead of spending on cheap ones every turn. */
+  saveUp?: boolean;
 };
 
 // The one Rift Stone sits in the contested middle: raise an army before walking a builder there.
 /** How much further from its goal a forest-loving unit will stop to stand in the woods. */
 const FOREST_PULL = 40;
 
-const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie'] as const;
+/** How much each unit of a kind already owned discounts buying another (a mixed army). */
+const DIVERSITY = 0.15;
+/** From this round on, march with whatever army there is: no more waiting to mass up (no stalemates). */
+const LATE_ROUND = 25;
+
+const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie', 'harbor'] as const;
 
 /**
  * Greedy heuristics, one command at a time:
@@ -87,6 +96,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const tactics = opts.tactics ?? true;
   const wantGranaries = opts.granaries ?? 1;
   const wantAnchor = opts.anchor ?? true;
+  const diversity = opts.diversity ?? DIVERSITY;
+  const saveUp = opts.saveUp ?? true;
   const hell: HellBot = greedyBot();
   let doneKey = '';
   let done = new Set<string>();
@@ -119,7 +130,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
       if (id === 'riftStone' && (count('riftStone') + count('riftAnchor') >= 1 || !freeRift(s))) continue;
-      if ((id === 'barracks' || id === 'aerie') && count(id) > 0) continue;
+      if ((id === 'barracks' || id === 'aerie' || id === 'harbor') && count(id) > 0) continue;
       return id;
     }
     return null;
@@ -210,6 +221,20 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     Object.values(s.units).every((o) => dist(o.pos, p) >= unitDef(o).radius + r);
 
   function builderCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
+    // Builders are soft and precious: if an enemy could reach this one next turn, fall back to
+    // the Sovereign (or the Hall) first.
+    const threat = Object.values(s.units).some(
+      (o) =>
+        o.owner !== me &&
+        !o.demon &&
+        dist(o.pos, u.pos) < unitDef(o).move + unitDef(o).range + unitDef(o).radius + unitDef(u).radius + 20,
+    );
+    if (threat && u.movesLeft > 0) {
+      const sov = Object.values(s.units).find((o) => o.owner === me && unitDef(o).sovereign);
+      const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
+      const home = sov?.pos ?? hall?.pos;
+      if (home && dist(home, u.pos) > 60) return stepToward(s, u, home, 40);
+    }
     const want = nextBuild(s, me);
     if (!want) return null;
     const d = BUILDING_DEFS[want]!;
@@ -304,8 +329,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
           t + (DAMAGE_TABLE[d.attackType][armor as keyof (typeof DAMAGE_TABLE)['melee']] * n) / total,
         0,
       );
-      // Prefer strong units (cost) that can actually hurt what the enemy fields.
-      return d.cost * (0.25 + vsArmy);
+      // Prefer strong units (cost) that can actually hurt what the enemy fields, and a mixed army:
+      // each one of a kind we already have makes the next a little less tempting.
+      const have = units.filter((u) => u.defId === id).length;
+      return (d.cost * (0.25 + vsArmy)) / (1 + diversity * have);
     };
     const builders = units.filter((u) => unitDef(u).builder).length;
     // Save for the next building when an idle builder is waiting on it.
@@ -323,7 +350,20 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       !underThreat
         ? RITE_COST
         : 0;
-    const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve;
+    // Save up for the best unit on offer (a Leviathan, a Brute, a Griffon) rather than frittering
+    // the mana on cheap ones every turn, unless enemies are at the door.
+    const offered = [
+      ...Object.values(s.buildings)
+        .filter((b) => b.owner === me && b.remaining === 0)
+        .flatMap((b) => buildingDef(b).trains),
+      ...units.flatMap((t) => unitDef(t).trains ?? []),
+    ].filter((id) => !UNIT_DEFS[id]?.builder && !(UNIT_DEFS[id]?.trains ?? []).length);
+    const best = [...new Set(offered)].sort((a, c) => value(c) - value(a))[0];
+    const bestCost = best ? (UNIT_DEFS[best]?.cost ?? 0) : 0;
+    const army = units.filter((u) => !unitDef(u).builder && !unitDef(u).sovereign).length;
+    const saveFor =
+      saveUp && best && bestCost > (s.mana[me] ?? 0) && army >= 3 && !underThreat ? bestCost : 0;
+    const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor;
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
@@ -469,11 +509,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const value = (us: OwUnit[]) => us.reduce((t, o) => t + unitDef(o).cost * (o.hp / unitDef(o).hp), 0);
     const enemyArmy = enemies.filter((o) => !unitDef(o).sovereign && !unitDef(o).builder);
     const ahead = army.length >= 3 && value(army) >= 1.5 * value(enemyArmy) + 6;
+    const late = s.turn >= LATE_ROUND && army.length >= 2;
     // Camouflaged in a forest: lie in ambush until the army marches or the enemy comes to us.
     if (camouflaged(s, u) && threats.length === 0 && army.length < attackAt && !ahead) return null;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
-    else if (army.length >= attackAt || ahead) {
+    else if (army.length >= attackAt || ahead || late) {
       const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
       goal = (near.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0] ?? enemySov)?.pos;
     } else if (factionOf(s.factions?.[me]).claimsRifts && !d.air) {
