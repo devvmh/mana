@@ -27,6 +27,9 @@ import {
   HEAL_AMOUNT,
   healTargets,
   buildingDef,
+  buildableBy,
+  buildCost,
+  HALL_REBUILD,
   canTrain,
   type CostField,
   dist,
@@ -619,7 +622,7 @@ export class OwController {
 
   startPlacing(defId: string) {
     const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
-    if (!sel || !unitDef(sel).builder) return;
+    if (!sel || buildableBy(this.state, sel).length === 0) return;
     this.placing = this.placing === defId ? null : defId;
     this.update();
   }
@@ -871,13 +874,17 @@ export class OwController {
         const n = convertTargets(s, sel).length;
         buttons += `<button type="button" data-act="convert" aria-pressed="${this.converting}" ${n === 0 ? 'disabled title="No enemy in range at 40% HP or less"' : 'title="Choose a badly wounded enemy to take over"'}>Convert${n ? ` (${n})` : ''}</button>`;
       }
-      if (d.builder && this.host) {
-        buttons += Object.values(BUILDING_DEFS)
-          .filter((bd) => bd.buildTurns > 0 && bd.faction === (s.factions?.[me] ?? 'generic'))
-          .map(
-            (bd) =>
-              `<button type="button" data-build="${bd.id}" aria-pressed="${this.placing === bd.id}" ${mana < bd.cost || sel.hasAttacked ? 'disabled' : ''} title="${bd.blurb}">${bd.name} <span class="cost">${bd.cost}</span></button>`,
-          )
+      if (this.host && sel.owner === me) {
+        buttons += buildableBy(s, sel)
+          .map((bd) => {
+            const cost = buildCost(bd);
+            const label = bd.role === 'hall' ? `Rebuild ${bd.name}` : bd.name;
+            const title =
+              bd.role === 'hall'
+                ? `Your Hall is gone: raise it again here (${HALL_REBUILD.turns} turns).`
+                : bd.blurb;
+            return `<button type="button" data-build="${bd.id}" aria-pressed="${this.placing === bd.id}" ${mana < cost || sel.hasAttacked ? 'disabled' : ''} title="${title}">${label} <span class="cost">${cost}</span></button>`;
+          })
           .join('');
       }
     } else if (b) {

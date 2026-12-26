@@ -62,6 +62,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `escape`     | After attacking, gets a fresh half move.                                                                                 |
 | `fortify`    | Takes ⅔ damage if it didn't move last turn.                                                                              |
 | `stiff`      | Never retaliates.                                                                                                        |
+| `swarm`      | Strikes back at it deal at most 1 damage (a horde unit survives the counter-blow).                                       |
 | `splash`     | Half damage to enemies within 70 of the target.                                                                          |
 | `persist`    | A kill earns another attack.                                                                                             |
 | `ambush`     | Its attacks never draw retaliation.                                                                                      |

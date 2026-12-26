@@ -25,6 +25,7 @@ export const KEYWORD_TEXT: Record<string, string> = {
   escape: 'Escape: after attacking, gets a fresh half move',
   fortify: 'Fortify: takes less damage if it held still last turn',
   stiff: 'Stiff: never strikes back',
+  swarm: 'Swarm: strikes back at it deal at most 1',
   splash: 'Splash: half damage to enemies near the target',
   persist: 'Persist: attacks again after a kill',
   ambush: 'Ambush: its attacks never draw retaliation',
