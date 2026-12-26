@@ -39,7 +39,7 @@ import {
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
-import { OwRenderer, PLAYER_NAMES } from './render.ts';
+import { OwRenderer, PAINTED_BUILDING, PLAYER_NAMES } from './render.ts';
 import { OwAnimator } from './anim.ts';
 import { isPainted } from '../art.ts';
 
@@ -299,7 +299,19 @@ export class OwController {
   }
 
   buildingAt(p: Vec) {
-    return Object.values(this.state.buildings).find((b) => dist(b.pos, p) <= buildingDef(b).radius + 2);
+    return Object.values(this.state.buildings).find((b) => {
+      const r = buildingDef(b).radius;
+      if (dist(b.pos, p) <= r + 2) return true;
+      // A painted building also takes clicks on the part that rises above its footprint.
+      const dy = p.y - b.pos.y;
+      return (
+        isPainted(b.defId) &&
+        !b.span &&
+        Math.abs(p.x - b.pos.x) <= r &&
+        dy < 0 &&
+        dy >= -r * (PAINTED_BUILDING * 0.9 - 0.6)
+      );
+    });
   }
 
   tap(p: Vec, pointerType: string) {

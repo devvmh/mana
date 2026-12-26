@@ -78,6 +78,9 @@ const label = (text: string, size: number, fill: number) => {
   return t;
 };
 
+/** A painted building's frame size, in multiples of its footprint radius. */
+export const PAINTED_BUILDING = 3.2;
+
 /** Draws the Overworld: terrain, rings and outlines, units and last-action marks. Coordinates are world units. */
 export class OwRenderer {
   readonly root = new Container({ label: 'overworld' });
@@ -386,6 +389,27 @@ export class OwRenderer {
     if (b.id === ui.selectedBuildingId) g.circle(x, y, r + 6).stroke({ width: 3, color: 0xffffff });
     if (ui.attackable.includes(b.id)) g.circle(x, y, r + 6).stroke({ width: 3, color: C.bad });
     const tex = artTexture(b.defId);
+    if (tex && isPainted(b.defId)) {
+      // Painted buildings stand on an owner-coloured footprint and rise above it.
+      if (d.anchor && !building) g.circle(x, y, r + 10).stroke({ width: 2, color: 0xff5a2a, alpha: 0.7 });
+      g.ellipse(x, y + r * 0.3, r * 1.1, r * 0.62)
+        .fill({ color: 0x000000, alpha: 0.35 })
+        .stroke({ width: 3, color, alpha: building ? 0.5 : 0.9 });
+      const size = r * PAINTED_BUILDING;
+      this.sprite(tex, x, y + r * 0.6, size, building ? 0.45 : 1, { anchorY: 1 });
+      if (building) {
+        const t = label(`${b.remaining}`, Math.max(14, r * 0.7), 0xffffff);
+        t.position.set(x, y - r * 0.4);
+        this.texts.addChild(t);
+      }
+      const top = y + r * 0.6 - size * 0.97 - 8;
+      const w = r * 2;
+      g.rect(x - r, top, w, 4).fill({ color: 0x000000, alpha: 0.6 });
+      g.rect(x - r, top, (w * Math.max(0, b.hp)) / d.hp, 4).fill({
+        color: b.hp / d.hp > 0.5 ? C.good : C.bad,
+      });
+      return;
+    }
     g.roundRect(x - r, y - r, r * 2, r * 2, r * 0.3)
       .fill({ color: tex ? 0x231c19 : building ? 0x2a2a2a : 0x3a3530, alpha: building ? 0.6 : tex ? 0.9 : 1 })
       .stroke({ width: 4, color, alpha: building ? 0.5 : 1 });

@@ -96,11 +96,13 @@ async function start(hook: ManaTestHook): Promise<void> {
     renderCodex(document.getElementById('codex')!);
     return;
   }
+  // The menu needs no sprites: wire it up before (and without) loading the art.
+  if (mode === 'menu') void initMenu();
 
   const app = new Application();
   await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
   stage.appendChild(app.canvas);
-  await loadArt();
+  if (mode !== 'menu') await loadArt();
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
   const camera = new Camera(world, app.canvas);
@@ -165,8 +167,6 @@ async function start(hook: ManaTestHook): Promise<void> {
       st.connected ? `connected · ${st.rttMs ?? '?'} ms` : 'reconnecting…',
     );
   };
-
-  if (mode === 'menu') void initMenu();
 
   if (mode === 'match' || mode === 'online') {
     const owRenderer = new OwRenderer();
