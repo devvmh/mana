@@ -602,7 +602,14 @@ export class OwRenderer {
     }
     const w = d.radius * 2;
     // Above the token, or above a painted figure's head.
-    const barY = tex && isPainted(u.defId) && !d.air ? y - d.radius * 3.2 : y - d.radius - 8;
+    // A painted figure's height depends on its size class (docs/sprites.md); fliers are centred.
+    const figure = d.radius >= 18 ? 0.97 : d.radius >= 14 ? 0.88 : d.radius >= 12 ? 0.8 : 0.7;
+    const barY =
+      tex && isPainted(u.defId)
+        ? d.air
+          ? y - d.radius * 2.1 * figure - 6
+          : y + d.radius * 0.55 - d.radius * 4.4 * figure - 2
+        : y - d.radius - 8;
     g.rect(x - w / 2, barY, w, 4).fill({ color: 0x000000, alpha: 0.6 });
     g.rect(x - w / 2, barY, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
       color: u.hp / d.hp > 0.5 ? C.good : u.hp / d.hp > 0.25 ? 0xffd76a : C.bad,
