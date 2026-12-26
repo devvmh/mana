@@ -59,6 +59,8 @@ export type MatchParts = {
  * camera per world, and puts up the pass-the-device screen between players.
  */
 /** How long the camera takes to glide to the computer's next action. */
+/** The opening view never zooms in further than this. */
+const MAX_START_ZOOM = 1.6;
 const PAN_MS = 550;
 /** How long the computer's next action is pointed out before it happens. */
 const CUE_MS = 650;
@@ -430,6 +432,52 @@ export class MatchController {
    * Glide the camera to these world points, zooming in if the view is too far out to make out the
    * pieces. False if they're already comfortably in view.
    */
+  /**
+   * The opening Overworld view: your starting force fills about half the screen, and the other
+   * half is the ground in front of it, toward the enemy. (Hell always opens showing all of Hell.)
+   */
+  private frameStart() {
+    const { owRenderer, camera, screen } = this.parts;
+    const s = this.state.ow;
+    const me = this.viewer ?? activePlayer(this.state);
+    const mine = [...Object.values(s.units), ...Object.values(s.buildings)].filter((u) => u.owner === me);
+    if (mine.length === 0) return;
+    const sc = screen();
+    const from = camera.state;
+    const local = mine
+      .map((u) => owRenderer.root.toGlobal(new Point(u.pos.x, u.pos.y)))
+      .map((p) => ({ x: (p.x - from.x) / from.scale, y: (p.y - from.y) / from.scale }));
+    const pad = 70 / from.scale;
+    let x0 = Math.min(...local.map((p) => p.x)) - pad;
+    let x1 = Math.max(...local.map((p) => p.x)) + pad;
+    let y0 = Math.min(...local.map((p) => p.y)) - pad;
+    let y1 = Math.max(...local.map((p) => p.y)) + pad;
+    // Toward the enemy's start (or the middle of the map): extend the box by its own size that way.
+    const ownIdx = me === 'p2' ? 1 : 0;
+    const foe = s.map.starts[1 - ownIdx] ?? { x: s.map.width / 2, y: s.map.height / 2 };
+    const fg = owRenderer.root.toGlobal(new Point(foe.x, foe.y));
+    const f = { x: (fg.x - from.x) / from.scale, y: (fg.y - from.y) / from.scale };
+    const cx = (x0 + x1) / 2;
+    const cy = (y0 + y1) / 2;
+    const dx = f.x - cx;
+    const dy = f.y - cy;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len;
+    const uy = dy / len;
+    const reach = Math.abs(ux) * (x1 - x0) + Math.abs(uy) * (y1 - y0);
+    const ax = ux * reach;
+    const ay = uy * reach;
+    x0 = Math.min(x0, x0 + ax);
+    x1 = Math.max(x1, x1 + ax);
+    y0 = Math.min(y0, y0 + ay);
+    y1 = Math.max(y1, y1 + ay);
+    const scale = Math.min(MAX_START_ZOOM, sc.width / (x1 - x0), sc.height / (y1 - y0));
+    if (scale <= from.scale) return;
+    const mx = (x0 + x1) / 2;
+    const my = (y0 + y1) / 2;
+    camera.restore({ x: sc.width / 2 - mx * scale, y: sc.height / 2 - my * scale, scale });
+  }
+
   private glideTo(pts: { x: number; y: number }[], home = false): boolean {
     const { owRenderer, camera, screen } = this.parts;
     const sc = screen();
@@ -613,9 +661,10 @@ export class MatchController {
     const saved = this.cameras[view];
     const sc = screen();
     if (saved) camera.restore(saved);
-    else if (view === 'overworld')
+    else if (view === 'overworld') {
       camera.fit(this.state.ow.map.width, this.state.ow.map.height, sc.width, sc.height, 20);
-    else {
+      this.frameStart();
+    } else {
       const { width, height } = hellRenderer.extent(this.state.hell);
       camera.fit(width, height, sc.width, sc.height, 60);
     }

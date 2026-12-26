@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Closer opening camera.** A match opens zoomed in on your starting force, filling about half the screen, with the other half showing the ground ahead toward the enemy. Hell still opens showing all of Hell.
 - **Treewalkers really hide.** A camouflaged unit in a forest is now invisible to its enemy: it isn't drawn, can't be hovered or clicked, doesn't show in threat zones, and the computer's moves with it get no camera cue ("moves in the woods"). Online, the server doesn't even send it. It shows up when an enemy unit comes within 80, when it strikes (an ambush gives it away until it next moves), or when it leaves the trees.
   - Fix: the animation clock (from Reduce motion) started at zero, which broke two animation unit tests. It now matches the wall clock at normal speed.
 - **Easier to follow, and a stuck-turn fix.**
