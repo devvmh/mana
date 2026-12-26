@@ -1,5 +1,6 @@
 import {
   activePlayer,
+  canPact,
   applyMatchCommand,
   type MatchApplyResult,
   type MatchCommand,
@@ -132,6 +133,15 @@ export class MatchController {
         return r.ok ? { ok: true, state: r.state.ow, events: r.owEvents } : r;
       },
       onChanged: () => this.afterChange(),
+      pact: {
+        why: () => {
+          const r = canPact(this.state, activePlayer(this.state));
+          return typeof r === 'string' ? r : null;
+        },
+        run: () => {
+          this.dispatch({ type: 'pact' });
+        },
+      },
     });
     parts.hellRenderer.setFactions(this.state.ow.factions);
     this.hell = new HellController(seed, parts.hellRenderer, {
@@ -311,6 +321,7 @@ export class MatchController {
   private captionOf(cmd: MatchCommand): string | null {
     if (cmd.type === 'enterHell') return 'goes down to Hell';
     if (cmd.type === 'endTurn') return 'ends its turn';
+    if (cmd.type === 'pact') return 'makes the Pact of Embers: a demon is dragged out of Hell';
     if (cmd.type === 'ow') {
       const s = this.state.ow;
       const c = cmd.cmd;
@@ -343,6 +354,7 @@ export class MatchController {
           return null;
       }
     }
+    if (cmd.type !== 'hell') return null;
     const s = this.state.hell;
     const c = cmd.cmd;
     const piece = (id: string) => (s.units[id]?.kind === 'warden' ? 'Warden' : 'Delver');

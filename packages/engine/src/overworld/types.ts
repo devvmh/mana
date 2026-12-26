@@ -142,6 +142,13 @@ export type OwUnit = {
    * arrives; an Elder walks to `pos` and calls up `defId` there. Waits if mana is short.
    */
   queued?: { defId: string; pos: Vec };
+  /**
+   * Overworld demons: whose turn it acts after (the player whose gate fell, or whose Pact ran
+   * out), and the Hell lair it returns to if killed (only demons dragged out of Hell have one).
+   */
+  demon?: { releasedBy: string; lair?: { q: number; r: number } };
+  /** Pact of Embers: commanded by its owner until the start of their turn `until`, then it breaks free. */
+  pact?: { until: number };
   /** Carriers (the carry keyword): the one unit riding along, off the map until it lands. */
   cargo?: OwUnit;
 };
@@ -206,6 +213,9 @@ export type OwEvent =
   | { t: 'orderDone'; unitId: string }
   | { t: 'orderBlocked'; unitId: string }
   | { t: 'queued'; unitId: string; defId: string; pos: Vec }
+  | { t: 'demonRisen'; unitId: string; pos: Vec; releasedBy: string; pact: boolean }
+  | { t: 'demonFree'; unitId: string; from: string }
+  | { t: 'demonSlain'; unitId: string; lair?: { q: number; r: number } }
   | { t: 'queueDropped'; unitId: string; defId: string; reason: string }
   | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }

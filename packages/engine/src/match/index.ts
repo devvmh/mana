@@ -1,7 +1,17 @@
 import { addGate, applyHellCommand, cloneHellState, newHellGame, removeGate } from '../hell/game.ts';
 import type { DeepPartial, HellTuning } from '../hell/tuning.ts';
 import type { HellCommand, HellEvent, HellState } from '../hell/types.ts';
-import { applyOwCommand, cloneOwState, economyOf, newMatchOverworld, runOrders } from '../overworld/game.ts';
+import { newId } from '../hell/demons.ts';
+import { hexDistance, hexEquals } from '../hex.ts';
+import {
+  applyOwCommand,
+  buildingDef,
+  cloneOwState,
+  economyOf,
+  newMatchOverworld,
+  runOrders,
+  summonDemon,
+} from '../overworld/game.ts';
 import type { OwCommand, OwEvent, OwMap, OwState } from '../overworld/types.ts';
 import { factionOf } from '../factions/index.ts';
 
@@ -30,7 +40,9 @@ export type MatchCommand =
   | { type: 'ow'; cmd: Exclude<OwCommand, { type: 'endTurn' }> }
   | { type: 'enterHell' }
   | { type: 'hell'; cmd: Exclude<HellCommand, { type: 'endTurn' }> }
-  | { type: 'endTurn' };
+  | { type: 'endTurn' }
+  /** Cinder's Pact of Embers: drag a demon near one of your gates up to your Rift Anchor. */
+  | { type: 'pact' };
 
 export type MatchApplyResult =
   | { ok: true; state: MatchState; owEvents: OwEvent[]; hellEvents: HellEvent[] }
@@ -131,6 +143,66 @@ function checkEnd(s: MatchState) {
 
 const fail = (error: string): MatchApplyResult => ({ ok: false, error });
 
+/** Pact of Embers: its mana cost, and how many of your turns you command the demon. */
+export const PACT_COST = 30;
+export const PACT_TURNS = 3;
+/** How close (in hexes) to one of your open gates a Hell demon must be to drag it up. */
+export const PACT_REACH = 2;
+
+/** Why this player can't perform the Pact of Embers now, or null if they can (and which demon). */
+export function canPact(s: MatchState, pid: string): { demonId: string; anchorId: string } | string {
+  if (!factionOf(s.ow.factions?.[pid]).pact) return 'only the Cinder Throne can make the Pact';
+  if (s.phase !== 'overworld') return 'only in the Overworld phase';
+  const anchor = Object.values(s.ow.buildings).find(
+    (b) => b.owner === pid && buildingDef(b).anchor && b.remaining === 0,
+  );
+  if (!anchor) return 'needs a finished Rift Anchor';
+  if (Object.values(s.ow.units).some((u) => u.owner === pid && u.pact)) return 'you already command a demon';
+  if ((s.ow.mana[pid] ?? 0) < PACT_COST) return `needs ${PACT_COST} mana`;
+  const gates = s.hell.gates.filter((g) => g.owner === pid && g.reopenTurn === null);
+  const demon = s.hell.demons
+    .map((d) => ({ d, k: Math.min(...gates.map((g) => hexDistance(g.hex, d.hex))) }))
+    .filter((x) => x.k <= PACT_REACH)
+    .sort((a, b) => a.k - b.k || (a.d.id < b.d.id ? -1 : 1))[0];
+  if (!demon) return `needs a demon within ${PACT_REACH} hexes of one of your gates`;
+  return { demonId: demon.d.id, anchorId: anchor.id };
+}
+
+/**
+ * Gates that fell in this demon phase let a demon loose in the Overworld: by the Rift Anchor for
+ * a second gate, or on the way out from the owner's start for a main gate. It acts after the
+ * turns of the player whose gate fell.
+ */
+function overrunsRaiseDemons(s: MatchState, hellEvents: HellEvent[], owEvents: OwEvent[]) {
+  for (const e of hellEvents) {
+    if (e.t !== 'gateOverrun') continue;
+    const g = s.hell.gates.find((x) => x.id === e.gateId);
+    if (!g) continue;
+    const seat = s.ow.playerOrder.indexOf(g.owner);
+    const anchorHex = s.hell.map.anchorHexes[seat];
+    const anchor = Object.values(s.ow.buildings).find((b) => b.owner === g.owner && buildingDef(b).anchor);
+    let at;
+    if (anchorHex && hexEquals(anchorHex, g.hex) && anchor) at = anchor.pos;
+    else {
+      const start = s.ow.map.starts[seat];
+      if (!start) continue;
+      const cx = s.ow.map.width / 2 - start.x;
+      const cy = s.ow.map.height / 2 - start.y;
+      const k = 260 / Math.max(1, Math.hypot(cx, cy));
+      at = { x: start.x + cx * k, y: start.y + cy * k };
+    }
+    summonDemon(s.ow, at, g.owner, owEvents);
+  }
+}
+
+/** A demon that came out of Hell (the Pact) and was killed goes home to its lair. */
+function slainDemonsGoHome(s: MatchState, owEvents: OwEvent[]) {
+  for (const e of owEvents) {
+    if (e.t !== 'demonSlain' || !e.lair) continue;
+    s.hell.demons.push({ id: newId(s.hell, 'd'), kind: 'resident', hex: e.lair, lair: e.lair, exit: null });
+  }
+}
+
 export function applyMatchCommand(
   input: MatchState,
   cmd: MatchCommand,
@@ -155,8 +227,28 @@ export function applyMatchCommand(
           hp.food = Math.min(Math.max(cap, hp.food), hp.food + e.food);
         }
       }
+      slainDemonsGoHome(s, owEvents);
       // Destroying a Rift Anchor (or breaking a Rite) closes its gate at once.
       syncHell(s);
+      break;
+    }
+    case 'pact': {
+      const pid = activePlayer(s);
+      const why = canPact(s, pid);
+      if (typeof why === 'string') return fail(why);
+      const demon = s.hell.demons.find((d) => d.id === why.demonId)!;
+      const anchor = s.ow.buildings[why.anchorId]!;
+      s.hell.demons = s.hell.demons.filter((d) => d !== demon);
+      s.ow.mana[pid] = (s.ow.mana[pid] ?? 0) - PACT_COST;
+      const events: OwEvent[] = [];
+      summonDemon(s.ow, anchor.pos, pid, events, {
+        owner: pid,
+        until: s.ow.turn + PACT_TURNS,
+        ...(demon.lair ? { lair: demon.lair } : {}),
+      });
+      owEvents = events;
+      hellEvents = [{ t: 'demonPulled', demonId: demon.id, hex: demon.hex }];
+      s.ow.version++;
       break;
     }
     case 'enterHell': {
@@ -194,6 +286,8 @@ export function applyMatchCommand(
       if (!hell.ok) return hell;
       hellEvents = hell.events;
       bankHellMana(s, before);
+      slainDemonsGoHome(s, owEvents);
+      overrunsRaiseDemons(s, hellEvents, owEvents);
       s.phase = 'overworld';
       s.history[pid]?.push(s.earned[pid] ?? 0);
       break;

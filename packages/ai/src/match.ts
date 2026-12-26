@@ -1,5 +1,6 @@
 import {
   activePlayer,
+  canPact,
   attackableTargets,
   buildingDef,
   canTrain,
@@ -451,6 +452,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       doneKey = key;
       done = new Set();
     }
+    // Cinder: a demon by the gate and the mana to spare? Drag it up and send it at the enemy.
+    if (typeof canPact(s, me) !== 'string') return { type: 'pact' };
     const train = trainCommand(ow, me);
     if (train) return { type: 'ow', cmd: train };
     const mine = Object.values(ow.units).filter((u) => u.owner === me && !done.has(u.id));

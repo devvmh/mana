@@ -20,8 +20,8 @@ import { artTexture, isPainted } from '../art.ts';
 import { CUE, type OwAnimator } from './anim.ts';
 import { drawShot } from './shots.ts';
 
-export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f };
-export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red' };
+export const PLAYER_COLORS: Record<string, number> = { p1: 0x8fc8ff, p2: 0xff8a5f, demon: 0xb455ff };
+export const PLAYER_NAMES: Record<string, string> = { p1: 'Blue', p2: 'Red', demon: 'Demon' };
 
 const C = {
   ground: 0x3d4a2b,
@@ -690,6 +690,12 @@ export class OwRenderer {
     else if (mine && !spent)
       g.circle(x, y, d.radius + 3).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
     if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
+    if (u.demon) {
+      // A demon: a ring of violet spikes (ember gold while a Pact still binds it).
+      g.star(x, y, 14, d.radius + 12, d.radius + 2)
+        .fill({ color: u.pact ? 0xffb347 : 0xb455ff, alpha: 0.55 })
+        .stroke({ width: 2, color: 0x1a0612 });
+    }
     if (d.sovereign) {
       g.star(x, y, 8, d.radius + 6, d.radius)
         .fill({ color, alpha: spent ? 0.5 : 1 })

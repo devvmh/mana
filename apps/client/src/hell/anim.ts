@@ -138,6 +138,10 @@ export class HellAnimator {
         case 'demonPhase':
           if (e.index > 1) t += 0.25;
           break;
+        case 'demonPulled':
+          this.fx.push({ kind: 'ring', at: this.px(e.hex), t0: t, dur: STRIKE, color: RED });
+          t += STRIKE;
+          break;
         default:
           break;
       }
