@@ -12,6 +12,8 @@ export type ServerConfig = {
   basePath: string;
   publicDir: string;
   dbPath: string;
+  /** Milliseconds between the computer's commands in online games (MANA_AI_DELAY). */
+  aiDelay: number;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
@@ -24,5 +26,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): ServerConfig {
       env.MANA_DB === ':memory:'
         ? ':memory:'
         : resolve(env.MANA_DB ?? resolve(import.meta.dirname, '../../../data/mana.sqlite')),
+    aiDelay: Number(env.MANA_AI_DELAY ?? 600),
   };
 }

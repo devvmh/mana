@@ -89,7 +89,13 @@ export async function initMenu(): Promise<void> {
   $('online-new').addEventListener('click', async () => {
     try {
       const id = await ensureIdentity(nameInput.value.trim() || undefined);
-      const g = await createGame(id, mine.value, $<HTMLSelectElement>('online-map').value);
+      const opp = $<HTMLSelectElement>('online-opp').value;
+      const g = await createGame(
+        id,
+        mine.value,
+        $<HTMLSelectElement>('online-map').value,
+        opp === 'easy' || opp === 'normal' ? opp : undefined,
+      );
       location.href = gameLink(g.gameId);
     } catch (err) {
       toast(`Couldn't create a game: ${err instanceof Error ? err.message : String(err)}`);

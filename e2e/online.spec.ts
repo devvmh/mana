@@ -69,3 +69,31 @@ test('My games lists your matches with whose turn it is', async ({ page }) => {
   await expect(page.locator('#my-games li')).toHaveCount(1);
   await expect(page.locator('#my-games li')).toContainText('waiting for an opponent');
 });
+
+test('play the computer online: it takes its turn on the server', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#online-name').fill('Di');
+  await page.locator('#online-opp').selectOption('easy');
+  await page.locator('#online-new').click();
+  await page.waitForURL(/\?game=/);
+  await ready(page);
+  expect(await page.evaluate(() => window.__mana!.game())).toMatchObject({
+    seat: 'p1',
+    status: 'playing',
+    invite: null,
+  });
+  await expect(page.locator('#copy-invite')).toBeHidden();
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'enterHell' }));
+  await page.evaluate(() => window.__mana!.dispatch({ type: 'endTurn' }));
+  // The computer plays Red's turn and hands back.
+  await expect
+    .poll(
+      async () =>
+        page.evaluate(() => (window.__mana!.state() as { ow: { turn: number; activePlayer: string } }).ow),
+      {
+        timeout: 30_000,
+      },
+    )
+    .toMatchObject({ turn: 2, activePlayer: 'p1' });
+  await expect(page.locator('#phase-player')).toContainText('Di');
+});
