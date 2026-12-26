@@ -3,7 +3,9 @@ import { nextFloat, nextInt, type RngState } from '../rng.ts';
 import { reflect } from './map.ts';
 import {
   edgeHexes,
+  heatAt,
   hexAttraction,
+  huskAt,
   inMap,
   isDemonWalkable,
   isGateOpen,
@@ -28,7 +30,45 @@ export type DemonIntent = {
   tie: boolean;
   /** Nothing sensed: random drift around the lair (only known after the phase runs). */
   drifting: boolean;
+  /** Drawn from afar by a greedy harvest (a Delver on a deep well). */
+  lured?: boolean;
 };
+
+/**
+ * Is this demon held by Heat or Sin it already senses (so a far-off harvest won't draw it)? The
+ * Sin on a greedy well itself doesn't count: that's the harvest it's answering.
+ */
+function distracted(s: HellState, demon: Demon, greedy: Set<string>): boolean {
+  return hexesInRange(demon.hex, s.tuning.demon.sense).some(
+    (h) =>
+      inMap(s, h) &&
+      !greedy.has(hexKey(h)) &&
+      (!demon.lair || hexDistance(h, demon.lair) <= s.tuning.demon.huntRange) &&
+      (heatAt(s, h) > 0 || (s.sin[hexKey(h)] ?? 0) > 0),
+  );
+}
+
+/**
+ * Greedy harvests and the demon each one draws: for every Delver on a well paying at least
+ * greed.yield (and not Husked), the nearest free resident within greed.range that isn't distracted.
+ * Deterministic: ties go to the lower demon id; harvests are taken in unit-id order.
+ */
+export function greedLures(s: HellState): Map<string, Hex> {
+  const { yield: min, range } = s.tuning.greed;
+  const lures = Object.values(s.units)
+    .filter((u) => u.kind === 'delver' && (wellAt(s, u.hex)?.yield ?? 0) >= min && !huskAt(s, u.hex))
+    .sort((a, b) => a.id.localeCompare(b.id));
+  const greedy = new Set(lures.map((u) => hexKey(u.hex)));
+  const free = s.demons.filter((d) => d.kind !== 'wanderer' && !distracted(s, d, greedy));
+  const out = new Map<string, Hex>();
+  for (const u of lures) {
+    const pick = free
+      .filter((d) => !out.has(d.id) && hexDistance(d.hex, u.hex) <= range)
+      .sort((a, b) => hexDistance(a.hex, u.hex) - hexDistance(b.hex, u.hex) || a.id.localeCompare(b.id))[0];
+    if (pick) out.set(pick.id, u.hex);
+  }
+  return out;
+}
 
 /** One step from `from` toward `target`, strictly closer, first in fixed direction order. */
 function stepToward(from: Hex, target: Hex, walkable: (h: Hex) => boolean): Hex | null {
@@ -71,6 +111,13 @@ export function planDemon(s: HellState, demon: Demon, rng?: RngState): DemonInte
 
   if (demon.kind === 'wanderer' && demon.exit) {
     return finish(demon.exit, walkToward(s, demon, demon.exit, false), false, false);
+  }
+
+  // A greedy harvest draws it from afar, past its territory and leash.
+  const lure = greedLures(s).get(demon.id);
+  if (lure) {
+    const end = finish(lure, walkToward(s, demon, lure, true), false, false);
+    return { ...end, lured: true };
   }
 
   const sensed = hexesInRange(demon.hex, s.tuning.demon.sense)
