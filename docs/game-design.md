@@ -154,7 +154,7 @@ Koster's four needs, applied:
   - The cap on Hell units is **5 per open gate**.
 - **Spawning:** at any of your open gates during your Hell phase. A unit spawned this turn can't act.
 - **Combat:** Wardens attack adjacent enemy units (including Husks and Larvae). Deterministic. No retaliation in Hell. Keep it simple.
-- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, _closer to the deep wells_, with its own +2 Food ration and +5 unit cap. If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
+- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, _closer to the deep wells_, with its own +1 Food a turn, +2 Food cap and +5 unit cap, the same as the main gate. (Food: a flat cap of 6, then +1 a turn and +2 cap per gate held, plus Granaries.) If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
 
 #### Heat (attraction, per hex and per unit)
 

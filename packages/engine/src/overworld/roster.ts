@@ -220,7 +220,8 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     onRift: true,
     upgradeOf: 'riftStone',
     anchor: true,
-    blurb: 'Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap) while it stands.',
+    blurb:
+      'Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap, +1 Food a turn, +2 Food cap) while it stands.',
   }),
 };
 
