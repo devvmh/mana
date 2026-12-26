@@ -43,5 +43,5 @@ packages/sim      headless simulator (from M1)
 apps/client       Vite + PixiJS
 apps/server       Fastify: static client, REST, WebSocket
 e2e/              Playwright tests
-deploy/           nginx and systemd examples
+deploy/           nginx and systemd: dev on medusa, production (deploy/code) on code.devinhoward.ca
 ```

@@ -1,0 +1,6 @@
+[Unit]
+Description=Restart Mana after a deploy
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/systemctl restart mana.service
