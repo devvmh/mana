@@ -3,6 +3,8 @@ import {
   canPact,
   attackableTargets,
   buildingDef,
+  buildableBy,
+  buildCost,
   canTrain,
   CELL,
   dist,
@@ -310,6 +312,23 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return u.movesLeft > 0 ? stepToward(s, u, goal, d.radius + unitDef(u).radius + 10) : null;
   }
 
+  function rebuildHall(s: OwState, me: string): OwAction | null {
+    const sov = Object.values(s.units).find((u) => u.owner === me && unitDef(u).sovereign);
+    if (!sov || sov.hasAttacked) return null;
+    const hall = buildableBy(s, sov)[0];
+    if (!hall || (s.mana[me] ?? 0) < buildCost(hall)) return null;
+    for (let ring = 50; ring <= 170; ring += 40)
+      for (let k = 0; k < 12; k++) {
+        const p = roundVec({
+          x: sov.pos.x + ring * Math.cos((k * Math.PI) / 6),
+          y: sov.pos.y + ring * Math.sin((k * Math.PI) / 6),
+        });
+        if (planBuild(s, sov.id, hall.id, p).ok)
+          return { type: 'build', unitId: sov.id, defId: hall.id, pos: p };
+      }
+    return null;
+  }
+
   function trainCommand(s: OwState, me: string): OwAction | null {
     const units = Object.values(s.units).filter((u) => u.owner === me);
     // Counter-buy: weigh each option by how well it hurts the enemy's current army, per mana.
@@ -609,6 +628,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     // Cinder: a demon by the gate and the mana to spare? Drag it up and send it at the enemy.
     if (typeof canPact(s, me) !== 'string') return { type: 'pact' };
+    // Hall razed? The Sovereign raises it again first thing, right where it stands.
+    const rebuild = rebuildHall(ow, me);
+    if (rebuild) return { type: 'ow', cmd: rebuild };
     const train = trainCommand(ow, me);
     if (train) return { type: 'ow', cmd: train };
     const mine = Object.values(ow.units).filter((u) => u.owner === me && !done.has(u.id));

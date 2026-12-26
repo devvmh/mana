@@ -10,6 +10,8 @@ export const DAMAGE_TABLE: Record<AttackType, Record<ArmorType, number>> = {
 };
 
 export const RETALIATION_FACTOR = 0.5;
+/** A Sovereign can rebuild its faction's Hall once it has been destroyed: this cost and time. */
+export const HALL_REBUILD = { cost: 10, turns: 2 };
 export const FORTIFY_FACTOR = 1 / 1.5;
 export const SPLASH_RADIUS = 70;
 export const SPLASH_FACTOR = 0.5;

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   applyHellCommand,
   applyOwCommand,
+  buildableBy,
+  HALL_REBUILD,
+  previewAttack,
   CINDER,
   CONCORD,
   FACTIONS,
@@ -149,6 +152,47 @@ describe('new keywords', () => {
     const r = applyOwCommand(s, { type: 'attack', unitId: imp.id, targetId: bow.id });
     if (!r.ok) throw new Error(r.error);
     expect(r.state.units[imp.id]!.hp).toBe(UNIT_DEFS['cin-imp']!.hp);
+  });
+
+  it('Swarm: a strike back at a Thrall deals at most 1, so it survives the counter-blow', () => {
+    const s = blank();
+    s.activePlayer = 'p2';
+    const thrall = put(s, 'cin-thrall', 'p2', 400, 400);
+    const spear = put(s, 'sky-spearman', 'p1', 425, 400);
+    const p = previewAttack(s, thrall, spear.id)!;
+    expect(p.retaliation).toBe(1);
+    expect(p.attackerDies).toBe(false);
+    const r = applyOwCommand(s, { type: 'attack', unitId: thrall.id, targetId: spear.id });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[thrall.id]!.hp).toBe(UNIT_DEFS['cin-thrall']!.hp - 1);
+  });
+
+  it('a Sovereign rebuilds a destroyed Hall; Builders cannot, and nobody can while one stands', () => {
+    const m = newMatch({ seed: 'hall', factions: { p1: 'concord', p2: 'cinder' } });
+    const s = m.ow;
+    const sov = Object.values(s.units).find((u) => u.owner === 'p1' && UNIT_DEFS[u.defId]!.sovereign)!;
+    const builder = Object.values(s.units).find((u) => u.owner === 'p1' && UNIT_DEFS[u.defId]!.builder)!;
+    const hall = Object.values(s.buildings).find((b) => b.owner === 'p1')!;
+    const at = { x: sov.pos.x, y: sov.pos.y - 90 };
+    expect(buildableBy(s, sov)).toEqual([]);
+    expect(planBuild(s, sov.id, 'sky-hall', at).ok).toBe(false);
+    delete s.buildings[hall.id];
+    s.mana.p1 = 20;
+    expect(buildableBy(s, sov).map((d) => d.id)).toEqual(['sky-hall']);
+    expect(buildableBy(s, builder).some((d) => d.id === 'sky-hall')).toBe(false);
+    const spots = [50, 70, 90].flatMap((r) =>
+      Array.from({ length: 12 }, (_, k) => ({
+        x: Math.round(sov.pos.x + r * Math.cos((k * Math.PI) / 6)),
+        y: Math.round(sov.pos.y + r * Math.sin((k * Math.PI) / 6)),
+      })),
+    );
+    const spot = spots.find((p) => planBuild(s, sov.id, 'sky-hall', p).ok)!;
+    expect(spot).toBeDefined();
+    const r = applyOwCommand(s, { type: 'build', unitId: sov.id, defId: 'sky-hall', pos: spot });
+    if (!r.ok) throw new Error(r.error);
+    const rebuilt = Object.values(r.state.buildings).find((b) => b.owner === 'p1' && b.defId === 'sky-hall')!;
+    expect(rebuilt.remaining).toBe(HALL_REBUILD.turns);
+    expect(r.state.mana.p1).toBe(20 - HALL_REBUILD.cost);
   });
 
   it('Persist: a kill earns another attack', () => {

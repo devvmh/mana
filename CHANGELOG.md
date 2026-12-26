@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Thralls become a horde unit:** 1 mana, 2 HP, attack 4 (was 3 mana, 12 HP, attack 5). The new **Swarm** keyword caps any strike back at a Thrall at 1 damage, so one survives the counter-blow. It keeps Persist.
+- **Starting forces nearer 15 mana:**
+  - Skyhold: Builder and 2 Spearmen.
+  - Cinder: Builder, Imp and 6 Thralls.
+  - Thornwild: a Stormcrow replaces the Spitter.
+  - Tidecourt is unchanged.
+- **A Sovereign can rebuild a destroyed Hall** for 10 mana over 2 turns. The computer does this too.
+- Fixed: a loose Overworld demon stood still when the army it was after was packed tightly. It now heads for open ground beside it.
 - **Hell demons feel a gentle pull home.** A target's pull fades the farther it lies from where the demon started, and an idle demon drifts back toward its start. A deep-well harvest still draws one from anywhere, and the demon tutor shows how much a pull has faded. In the solo Hell sim, harvest recovers from 16 to about 23 and gate overruns drop from 0.6 to 0.13 a game.
 - **Hell demons, reworked.**
   - **Move or strike:** each phase a demon moves or strikes, never both, and it can't strike in the same turn it walks up. A demon that approaches a unit always gives it a turn to get away, so a Warden or Delver can slip past one.

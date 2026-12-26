@@ -14,6 +14,7 @@ const Keyword = z.enum([
   'escape',
   'fortify',
   'stiff',
+  'swarm',
   'splash',
   'persist',
   'ambush',
