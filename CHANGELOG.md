@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Painted bridges.** Concord, Cinder Throne and Tidecourt bridges now use their own painted deck textures. Each is laid across the deck and repeated along it, with a thin owner-coloured edge. Textures live in each faction's art folder as `<prefix>-bridge.webp`. The art tests now expect them.
 - **Thornwild's Thresher.** A pike-shark of the rivers, called up by an Elder or the Sovereign standing near water (12 mana).
   - Water only, fast (move 300), with a heavy bite (attack 7, melee) against ships and anything on the shore.
   - **Carry:** one ground unit can climb aboard, either by tapping the Thresher with the unit selected or with the Board button. It rides off the map and comes ashore beside the Thresher with Unload, then a tap on a green landing spot. Landing uses up the rider's move, but it can still strike from the beach.
