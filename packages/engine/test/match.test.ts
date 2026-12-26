@@ -88,7 +88,7 @@ describe('overworld economy', () => {
   it('rift stones must sit on rifts, pay nothing (mana comes from Hell), and anchors upgrade them', () => {
     let s = newMatchOverworld({ seed: 'eco' });
     const b = mine(s, 'builder');
-    const rift = s.map.rifts[1]!;
+    const rift = s.map.rifts[0]!;
     s.units[b.id]!.pos = { x: rift.x - 60, y: rift.y };
     expect(planBuild(s, b.id, 'riftStone', { x: rift.x - 200, y: rift.y }).ok).toBe(false);
     s = ow(s, { type: 'build', unitId: b.id, defId: 'riftStone', pos: { x: rift.x + 10, y: rift.y } });
@@ -164,7 +164,7 @@ describe('match', () => {
 
   it('a finished Rift Anchor opens a second gate; Granaries add Food', () => {
     let s = newMatch({ seed: 'anchor' });
-    const rift = s.ow.map.rifts[1]!;
+    const rift = s.ow.map.rifts[0]!;
     s.ow.buildings.ra = {
       id: 'ra',
       owner: 'p1',

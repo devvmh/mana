@@ -140,7 +140,7 @@ Koster's four needs, applied:
 - **Buildings** (all factions except Thornwild): placed anywhere valid with a circular footprint. A builder starts them, and they take N turns to complete (the builder must stay within range). They train units (cost mana, appear next turn) and give passive bonuses. Key economic buildings:
   - **Granary** (faction-flavoured name): +1 Food per turn to your Hell ration and +2 to your Food cap. You can have at most 3.
   - **Rift Anchor:** see §6.2 (second Hellgate).
-- **Rift Stones:** fixed points on the map. A player who has a unit within the stone's radius at the start of their turn, with no enemy present, controls it. Rift Stones give **no mana**: **all mana comes from Hell**. A Rift Stone is the only place a **Rift Anchor** (second Hellgate) can be built.
+- **Rift Stones:** usually **one per map, in the contested middle**, so the second Hellgate is a king-of-the-hill fight (River Delta carries it on a causeway between two lagoons). A player who has a unit within the stone's radius at the start of their turn, with no enemy present, controls it. Rift Stones give **no mana**: **all mana comes from Hell**. A Rift Stone is the only place a **Rift Anchor** (second Hellgate) can be built.
 - **Sovereign:** a strong but irreplaceable unit that also builds. Losing it means losing the match. It gives no income: all mana comes from Hell.
 
 ### 6.2 Hell

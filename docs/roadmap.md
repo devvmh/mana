@@ -121,6 +121,7 @@ Every milestone also gets: engine tests, at least one Playwright test of its dem
 
 ### Long-term / backlog
 
+- **Improve latency and resilient socket connectivity** for online play.
 - **Repel or banish demons:** very expensive, faction-specific abilities that push a demon away or remove it for a round.
 - Overworld fog of war (with the Hide keyword). Move–act–move split movement.
 - More demon types. Hell rule variants (a shrinking Hell, demons that hunt Bloodied units).
