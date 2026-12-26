@@ -43,8 +43,20 @@ const TERRAIN = Object.entries(
 const textures = new Map<string, Texture>();
 let loading: Promise<void> | null = null;
 
+/**
+ * Automated browsers (the e2e tests) play with placeholder pieces: loading a few megabytes of
+ * pictures per page made them slow and flaky. `?art=1` turns the art back on (the art tests),
+ * `?art=0` turns it off anywhere.
+ */
+export function artEnabled(): boolean {
+  const p = new URLSearchParams(location.search).get('art');
+  if (p !== null) return p !== '0';
+  return !navigator.webdriver;
+}
+
 /** Load every picture once (SVGs rasterised at 4x, crisp enough for close zoom). */
 export function loadArt(): Promise<void> {
+  if (!artEnabled()) return Promise.resolve();
   loading ??= Promise.all(
     Object.entries(URLS).map(async ([id, src]) => {
       try {
@@ -73,3 +85,6 @@ export function loadArt(): Promise<void> {
 }
 
 export const artTexture = (defId: string): Texture | undefined => textures.get(defId);
+
+/** Ids of the pictures that loaded (for the art tests). */
+export const loadedArt = (): string[] => [...textures.keys()];
