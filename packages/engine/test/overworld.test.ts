@@ -235,3 +235,52 @@ describe('closing to melee', () => {
     expect(s.units[wolf.id]!.pos).toEqual({ x: 860, y: 800 });
   });
 });
+
+describe('standing move orders (multi-turn)', () => {
+  const setup = () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const u = put(s, 'thorn-wolfkin', 'p1', 300, 800);
+    return { s, u };
+  };
+
+  it('walk on at the end of each turn until they arrive, then clear', () => {
+    const { s, u } = setup();
+    const to = { x: 300 + 3 * unitDef(u).move, y: 800 };
+    let { state } = run(s, { type: 'order', unitId: u.id, to });
+    expect(state.units[u.id]!.order).toEqual(to);
+    expect(state.units[u.id]!.pos).toEqual({ x: 300, y: 800 }); // nothing moves until the turn ends
+    let arrived = false;
+    for (let turn = 0; turn < 8 && !arrived; turn++) {
+      const before = state.units[u.id]!.pos.x;
+      const r = run(state, { type: 'endTurn' }, { type: 'endTurn' }); // p1's end, then p2's
+      state = r.state;
+      arrived = r.events.some((e) => e.t === 'orderDone' && e.unitId === u.id);
+      if (!arrived) expect(state.units[u.id]!.pos.x).toBeGreaterThan(before);
+    }
+    expect(arrived).toBe(true);
+    expect(state.units[u.id]!.pos).toEqual(to);
+    expect(state.units[u.id]!.order).toBeUndefined();
+  });
+
+  it('can be cancelled, and moving by hand replaces them', () => {
+    const { s, u } = setup();
+    const to = { x: 1100, y: 800 };
+    let { state } = run(s, { type: 'order', unitId: u.id, to }, { type: 'cancelOrder', unitId: u.id });
+    expect(state.units[u.id]!.order).toBeUndefined();
+    state = run(
+      state,
+      { type: 'order', unitId: u.id, to },
+      { type: 'move', unitId: u.id, to: { x: 340, y: 800 } },
+    ).state;
+    expect(state.units[u.id]!.order).toBeUndefined();
+    const r = run(state, { type: 'endTurn' });
+    expect(r.state.units[u.id]!.pos).toEqual({ x: 340, y: 800 });
+  });
+
+  it('refuses a destination there is no way to reach', () => {
+    const { s, u } = setup();
+    const r = applyOwCommand(s, { type: 'order', unitId: u.id, to: { x: -50, y: 800 } });
+    expect(r.ok).toBe(false);
+  });
+});

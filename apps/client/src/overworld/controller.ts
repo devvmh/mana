@@ -1,6 +1,7 @@
 import {
   applyOwCommand,
   approachSpot,
+  orderRoute,
   CAMO_REVEAL,
   camouflaged,
   attackableTargets,
@@ -80,6 +81,8 @@ export class OwController {
   private hoverPath: PathResult | null = null;
   private hoverTargetId: string | null = null;
   private hoverApproach: Vec | null = null;
+  private hoverOrder: PathResult | null = null;
+  private readonly routes = new Map<string, PathResult | null>();
   private approachCache: { key: string; at: Vec | null } | null = null;
   private pendingTouch: Vec | null = null;
   private showThreats = false;
@@ -199,6 +202,12 @@ export class OwController {
         return `<b class="gold">${who(e.owner)} performs the Rite: a second Gate-Shade rises in Hell.</b>`;
       case 'riteBroken':
         return `<b class="red">${who(e.owner)}'s Rite is broken; the Gate-Shade fades.</b>`;
+      case 'orderSet':
+        return `${name(e.unitId)} has its orders: it will march at the end of each turn.`;
+      case 'orderDone':
+        return `${name(e.unitId)} reaches its flag.`;
+      case 'orderBlocked':
+        return `${name(e.unitId)} can't get any further toward its flag this turn.`;
       case 'riftClaimed':
         return `${who(e.owner)} claims a rift site.`;
       case 'claimBroken':
@@ -306,6 +315,16 @@ export class OwController {
         this.dispatch({ type: 'move', unitId: sel.id, to: p });
         return;
       }
+      // Beyond this turn's reach: a standing order, walked at the end of each turn until it arrives.
+      if (orderRoute(s, sel, p)) {
+        if (pointerType === 'touch' && (!this.pendingTouch || dist(this.pendingTouch, p) > 20)) {
+          this.pendingTouch = p;
+          this.setHover(p, true);
+          return;
+        }
+        this.dispatch({ type: 'order', unitId: sel.id, to: p });
+        return;
+      }
       if (sel.movesLeft > 0) {
         toast("Can't reach there.");
         return;
@@ -330,6 +349,12 @@ export class OwController {
     this.hoverTargetId = enemyId;
     // An enemy out of reach of a strike: preview the approach (move, then strike in one click).
     this.hoverApproach = sel && enemyId ? this.approachFor(sel, enemyId) : null;
+    const inReach = (q: Vec) =>
+      !!sel && sel.movesLeft > 0 && !!planMove(this.state, sel, q, this.fieldFor(sel)?.field);
+    this.hoverOrder =
+      sel && p && !hit && !hitB && !this.placing && !this.hoverApproach && !inReach(p)
+        ? this.routeFor(sel, p)
+        : null;
     this.hoverPath =
       sel && this.hoverApproach
         ? planMove(this.state, sel, this.hoverApproach, this.fieldFor(sel)?.field)
@@ -337,6 +362,18 @@ export class OwController {
           ? planMove(this.state, sel, p, this.fieldFor(sel)?.field)
           : null;
     this.update();
+  }
+
+  /** A standing order's whole route (cached per state version, unit and target cell). */
+  private routeFor(u: OwUnit, to: Vec): PathResult | null {
+    const key = `${this.state.version}:${u.id}:${Math.round(to.x / 10)},${Math.round(to.y / 10)}`;
+    let r = this.routes.get(key);
+    if (r === undefined) {
+      if (this.routes.size > 200) this.routes.clear();
+      r = orderRoute(this.state, u, to);
+      this.routes.set(key, r);
+    }
+    return r;
   }
 
   private approachFor(u: OwUnit, targetId: string): Vec | null {
@@ -421,6 +458,10 @@ export class OwController {
       hoverPoint: this.hoverPoint,
       hoverTargetId: this.hoverTargetId,
       hoverApproach: this.hoverApproach,
+      hoverOrder: this.hoverOrder,
+      orders: Object.values(this.state.units)
+        .filter((u) => u.owner === this.state.activePlayer && u.order)
+        .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
       showThreats: this.showThreats,
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,
@@ -462,6 +503,9 @@ export class OwController {
             return `<button type="button" data-call="${id}" ${why ? `disabled title="${why}"` : `title="${ud.blurb}"`}>${ud.name} <span class="cost">${calledCost(id)}</span></button>`;
           })
           .join('');
+      }
+      if (sel.order) {
+        buttons += `<button type="button" data-act="cancel-order" title="Stop walking to the flag">Cancel order</button>`;
       }
       if (d.keywords.includes('forage')) {
         buttons += `<button type="button" data-act="forage" ${canForage(s, sel) ? 'title="+1 Hell Food this turn"' : 'disabled title="Stand in a forest, before acting"'}>Forage</button>`;
@@ -536,6 +580,7 @@ export class OwController {
       const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
       if (btn.dataset.act === 'heal' && sel) this.dispatch({ type: 'heal', unitId: sel.id });
       if (btn.dataset.act === 'forage' && sel) this.dispatch({ type: 'forage', unitId: sel.id });
+      if (btn.dataset.act === 'cancel-order' && sel) this.dispatch({ type: 'cancelOrder', unitId: sel.id });
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
       if (btn.dataset.call && sel)
         this.dispatch({ type: 'trainFrom', unitId: sel.id, defId: btn.dataset.call });

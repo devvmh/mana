@@ -9,6 +9,7 @@ import {
   findPath,
   inForest,
   type MoveQuery,
+  pathCost,
   type PathResult,
 } from './nav.ts';
 import { BUILDING_DEFS, factionOf, UNIT_DEFS } from '../factions/index.ts';
@@ -703,6 +704,72 @@ export function planRite(s: OwState, u: OwUnit): { ok: true; pos: Vec } | { ok: 
   return { ok: true, pos: rift };
 }
 
+/** The whole route for a standing order, ignoring this turn's movement budget (null if none). */
+export function orderRoute(s: OwState, u: OwUnit, to: Vec): PathResult | null {
+  if (u.owner !== s.activePlayer) return null;
+  return findPath(s.map, moveQuery(s, u, 1e9), roundVec(to));
+}
+
+/** How far along its order `u` gets this turn: the furthest legal stop on the route, or null. */
+export function orderStep(s: OwState, u: OwUnit): Vec | null {
+  if (!u.order || u.movesLeft <= 0) return null;
+  const route = orderRoute(s, u, u.order);
+  if (!route) return null;
+  const field = unitCostField(s, u);
+  if (planMove(s, u, u.order, field)) return u.order;
+  // Walk the route up to the budget, then back off until the stop is legal (not on a friend).
+  const air = unitDef(u).air;
+  const pts = route.path;
+  let spent = 0;
+  let stop: Vec = u.pos;
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const seg = pathCost(s.map, [a, b], air);
+    if (spent + seg <= u.movesLeft - 1) {
+      spent += seg;
+      stop = b;
+      continue;
+    }
+    const t = Math.max(0, (u.movesLeft - 1 - spent) / seg);
+    stop = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
+    break;
+  }
+  // Back off toward the unit in small steps until the stop is legal.
+  for (let k = 0; k < 40; k++) {
+    const p = roundVec(stop);
+    if (dist(p, u.pos) < 1) return null;
+    if (planMove(s, u, p, field)) return p;
+    const d = dist(stop, u.pos);
+    stop = { x: stop.x + ((u.pos.x - stop.x) * 10) / d, y: stop.y + ((u.pos.y - stop.y) * 10) / d };
+  }
+  return null;
+}
+
+/** Carry out the active player's standing orders (end of their Overworld phase). Mutates `s`. */
+export function runOrders(s: OwState, events: OwEvent[]): void {
+  for (const u of Object.values(s.units)) {
+    // (Under 2 movement left there's nowhere to go: e.g. orders already ran on entering Hell.)
+    if (u.owner !== s.activePlayer || !u.order || u.movesLeft < 2) continue;
+    const to = orderStep(s, u);
+    if (!to) {
+      events.push({ t: 'orderBlocked', unitId: u.id });
+      continue;
+    }
+    const plan = planMove(s, u, to)!;
+    const order = u.order;
+    u.pos = to;
+    u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
+    u.movedThisTurn = true;
+    u.fortified = false;
+    events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+    if (dist(to, order) < 1) {
+      delete u.order;
+      events.push({ t: 'orderDone', unitId: u.id });
+    }
+  }
+}
+
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
 
 export function applyOwCommand(
@@ -742,6 +809,7 @@ export function applyOwCommand(
       if (u.movesLeft <= 0) return fail('no movement left');
       const plan = planMove(s, u, roundVec(cmd.to));
       if (!plan) return fail('cannot reach there');
+      delete u.order; // moving by hand replaces any standing order
       u.pos = roundVec(cmd.to);
       u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
       u.movedThisTurn = true;
@@ -894,7 +962,24 @@ export function applyOwCommand(
       events.push({ t: 'converted', unitId: u.id, targetId: target.id, from, to: u.owner });
       break;
     }
+    case 'order': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== s.activePlayer) return fail('not your unit');
+      if (!orderRoute(s, u, cmd.to)) return fail('no way to get there');
+      u.order = roundVec(cmd.to);
+      events.push({ t: 'orderSet', unitId: u.id, to: u.order });
+      break;
+    }
+    case 'cancelOrder': {
+      const u = s.units[cmd.unitId];
+      if (!u || u.owner !== s.activePlayer) return fail('not your unit');
+      if (!u.order) return fail('no order to cancel');
+      delete u.order;
+      break;
+    }
     case 'endTurn': {
+      // Standing orders run first (if the match didn't already run them on entering Hell).
+      runOrders(s, events);
       for (const u of Object.values(s.units)) {
         if (u.owner !== s.activePlayer) continue;
         u.fortified = !u.movedThisTurn;
