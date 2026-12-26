@@ -11,6 +11,8 @@ const FOREST_COST = 2;
 /** Beaches: land within this distance of water. */
 export const BEACH_WIDTH = 40;
 const BEACH_COST = 1.5;
+/** Water stride (Tidecourt): double speed afloat. */
+const SWIM_COST = 0.5;
 
 /**
  * How terrain treats a unit's feet: what slows it and what stops it. Most land units pay double in
@@ -39,6 +41,7 @@ export function onBeach(map: OwMap, p: Vec): boolean {
 
 /** The movement cost multiplier at a point for this gait. */
 export function terrainMult(map: OwMap, p: Vec, g: Gait): number {
+  if (g.stride.includes('water') && inWater(map, p)) return SWIM_COST;
   if (inForest(map, p)) return g.stride.includes('forest') ? 1 : FOREST_COST;
   if (!g.stride.includes('beach') && onBeach(map, p)) return BEACH_COST;
   return 1;
@@ -76,7 +79,7 @@ export function navField(map: OwMap, domain: Domain = 'ground', gait: Gait = FRE
     for (let c = 0; c < cols; c++) {
       const p = { x: (c + 0.5) * CELL, y: (r + 0.5) * CELL };
       clearance[r * cols + c] = exactClearance(map, p, domain, gait);
-      mult[r * cols + c] = domain === 'naval' ? 1 : terrainMult(map, p, gait);
+      mult[r * cols + c] = terrainMult(map, p, gait);
     }
   }
   const field = { cols, rows, clearance, mult };
@@ -128,6 +131,10 @@ function deckClearance(p: Vec, b: Bridge): number {
   const lateral = Math.abs((p.x - b.a.x) * dy - (p.y - b.a.y) * dx) / Math.sqrt(len2);
   return b.halfWidth - lateral;
 }
+
+export const inWater = (map: OwMap, p: Vec): boolean =>
+  map.terrain.some((t) => t.kind === 'water' && pointInPolygon(p, t.points)) &&
+  !(map.bridges ?? []).some((b) => distToSegment(p, b.a, b.b) <= b.halfWidth);
 
 export const inForest = (map: OwMap, p: Vec): boolean =>
   map.terrain.some((t) => t.kind === 'forest' && pointInPolygon(p, t.points));

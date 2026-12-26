@@ -42,7 +42,7 @@ export type Keyword =
   | 'carry';
 
 /** Terrain a faction's units cross at full speed (most units are slowed there). */
-export type Stride = 'forest' | 'beach';
+export type Stride = 'forest' | 'beach' | 'water';
 
 export type UnitDef = {
   id: string;

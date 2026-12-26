@@ -397,3 +397,22 @@ describe('Pyromancer fire', () => {
       if (BUILDING_DEFS[id]) expect(BUILDING_DEFS[id]!.hp).toBe(2);
   });
 });
+
+describe('Tidecourt in the water', () => {
+  it('swims at double speed; others (and land) are unchanged', () => {
+    const lake = RIVER_CROSSING.terrain.find((t) => t.kind === 'water')!;
+    const c = {
+      x: lake.points.reduce((a, p) => a + p.x, 0) / lake.points.length,
+      y: lake.points.reduce((a, p) => a + p.y, 0) / lake.points.length,
+    };
+    const tide = gaitOf(UNIT_DEFS['tide-reefguard']!);
+    expect(terrainMult(RIVER_CROSSING, c, tide)).toBe(0.5);
+    expect(terrainMult(RIVER_CROSSING, c, gaitOf(UNIT_DEFS['thorn-thresher']!))).toBe(1);
+    expect(terrainMult(RIVER_CROSSING, { x: 300, y: 300 }, tide)).toBe(1);
+    const row = [
+      { x: c.x - 10, y: c.y },
+      { x: c.x + 10, y: c.y },
+    ];
+    expect(pathCost(RIVER_CROSSING, row, false, tide, 'amphibious')).toBeCloseTo(10, 0);
+  });
+});

@@ -124,11 +124,14 @@ export function unitStats(d: UnitDef): string {
 
 /** Terrain rules for a unit, in the same "Name: rule" form as keywords. */
 export function terrainTraits(d: UnitDef): string[] {
-  if (d.air || d.domain === 'naval') return [];
+  if (d.air) return [];
+  if (d.domain === 'naval')
+    return d.stride?.includes('water') ? ['Swift swimmer: double speed in water'] : [];
   const out: string[] = [];
   if (d.bulky) out.push('Bulky: too big to enter forests');
   if (d.stride?.includes('forest')) out.push('Woodland stride: full speed in forests (others pay double)');
   if (d.stride?.includes('beach')) out.push('Shore stride: full speed on beaches (others pay half again)');
+  if (d.stride?.includes('water') && d.domain !== 'ground') out.push('Swift swimmer: double speed in water');
   return out;
 }
 

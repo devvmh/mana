@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Tidecourt swims fast.** Tidecourt units (ships included) move at double speed in water, through a new `water` stride. Bridge decks don't count as water.
 - **Home ground.** Tidecourt now starts afloat in the nearest lake on its half, with its Hall on the shore, and Thornwild starts in the nearest forest. Skyhold and Cinder start as before. Faction files gain `start.home` (`land`, `water` or `forest`). The mirror test now has each seat play against a passing opponent, because forward starts let the first moves meet.
 - **Pyromancers set fires.**
   - "Set fire" attacks open ground within range (using the attack and ending the move), leaving burning ground for two turns, so several Pyromancers can lay a wall of fire.
