@@ -22,6 +22,7 @@ import {
   unitDanger,
   type UnitKind,
   hexToPixel,
+  wellIncome,
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
 import { HellAnimator } from './anim.ts';
@@ -75,6 +76,8 @@ export class HellController {
   private readonly host: HellHost | null;
   private readonly anim = new HellAnimator((h) => hexToPixel(h, HEX));
   private ui: RenderUi | null = null;
+  private shownIncome: number | null = null;
+  private shownFor = '';
 
   constructor(seed: string, renderer: HellRenderer, host: HellHost | null = null) {
     this.renderer = renderer;
@@ -315,6 +318,17 @@ export class HellController {
     const cap = ration > 0 ? s.tuning.food.cap + (p.foodCapBonus ?? 0) : null;
     $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
     $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
+    // Next turn's harvest, live: it follows a hovered move's preview, then the move itself.
+    const income = wellIncome(this.ui?.preview ?? s, s.activePlayer);
+    const el = $('stat-income');
+    el.textContent = `+${income} / turn`;
+    if (this.shownIncome !== null && income !== this.shownIncome && this.shownFor === s.activePlayer) {
+      el.classList.remove('up', 'down');
+      void el.offsetWidth; // restart the flash
+      el.classList.add(income > this.shownIncome ? 'up' : 'down');
+    }
+    this.shownIncome = income;
+    this.shownFor = s.activePlayer;
     const who = document.getElementById('stat-player');
     if (who) {
       who.textContent = s.activePlayer === 'p2' ? 'Red' : 'Blue';

@@ -2,6 +2,9 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Camera returns home:** after the computer's turn, the Overworld camera glides back to your army. If the army is too spread out to fit at a readable zoom, it frames your Sovereign instead.
+- **Hell income:** a new HUD stat shows next turn's harvest (Delvers on clean wells). It previews a hovered move and flashes green or red when a move changes it.
+- **Online loading:** for online games, the art waits until after the join step, so the game lookup isn't queued behind the image requests.
 - **Watching the computer play.**
   - **Hell animates:** pieces walk hex by hex, spawns fade in, strikes and bites flash, and harvests float up. A demon phase plays one demon at a time. Demon plans and danger marks come back once the playback ends.
   - **Marker first:** before each computer action, a gold marker pulses on the piece, with a line to where it's going or what it's hitting.

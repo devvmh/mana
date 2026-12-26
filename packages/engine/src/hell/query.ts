@@ -12,6 +12,13 @@ export const unitAt = (s: HellState, h: Hex): HellUnit | undefined =>
   Object.values(s.units).find((u) => hexEquals(u.hex, h));
 export const huskAt = (s: HellState, h: Hex): Husk | undefined =>
   Object.values(s.husks).find((x) => hexEquals(x.hex, h));
+
+/** Mana a player's Delvers will harvest at the start of their next turn (each on a clean well). */
+export const wellIncome = (s: HellState, pid: string): number =>
+  Object.values(s.units).reduce((sum, u) => {
+    if (u.owner !== pid || u.kind !== 'delver' || huskAt(s, u.hex)) return sum;
+    return sum + (wellAt(s, u.hex)?.yield ?? 0);
+  }, 0);
 export const larvaAt = (s: HellState, h: Hex): Larva | undefined =>
   Object.values(s.larvae).find((x) => hexEquals(x.hex, h));
 export const demonAt = (s: HellState, h: Hex): Demon | undefined => s.demons.find((d) => hexEquals(d.hex, h));

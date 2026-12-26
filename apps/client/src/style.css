@@ -743,3 +743,32 @@ body[data-match] .solo-only {
   border-radius: 50%;
   padding: 4px;
 }
+
+/* Hell income: flash green when a move adds to it, red when it drops. */
+#stat-income.up {
+  animation: income-up 0.9s ease-out;
+}
+#stat-income.down {
+  animation: income-down 0.9s ease-out;
+}
+@keyframes income-up {
+  0% {
+    color: #7fd58a;
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+@keyframes income-down {
+  0% {
+    color: #ff6a55;
+    transform: scale(1.35);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+#stat-income {
+  display: inline-block;
+}
