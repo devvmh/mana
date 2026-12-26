@@ -2,6 +2,10 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Demon gaze and the demon tutor.**
+  - In Hell, each hunting demon shows its gaze: a dotted red line to what it's after, ringed, with the strength of the pull.
+  - Hover a demon (or tap it on a phone) and the panel explains its next move in plain words: what it's going for and how far away, the pull piece by piece (a unit +1, harvesting a 4-mana well +3, Bloodied, Heat, Hellsworn), and how far that pull carries. It also covers drifting, heading home, and wanderers passing through.
+  - Engine: `attractionParts`, `noticeRange` and `explainDemon`.
 - **The computer plays fairer and uses more of its kit.**
   - It no longer sees your hidden Treewalkers: it plans on what it can see, and drops a plan that bumps into an unseen one.
   - Pyromancers with nothing to hit set the ground alight between them and enemies closing in, or once they've moved.

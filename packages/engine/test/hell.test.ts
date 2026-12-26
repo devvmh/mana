@@ -15,6 +15,8 @@ import {
   reflect,
   planAllDemons,
   runDemonPhase,
+  noticeRange,
+  explainDemon,
   hexNeighbors,
   seedRng,
   unitAttraction,
@@ -382,5 +384,24 @@ describe('scent: rich harvests carry far', () => {
     const d = addDemon(s, { q: 7, r: 0 });
     s.heat['6,0'] = 4;
     expect(planOf(s, d).target).toEqual(hex(6, 0));
+  });
+});
+
+describe('the demon tutor', () => {
+  it('explains a hunt piece by piece, and a demon with nothing to chase', () => {
+    const s = blank();
+    s.map.wells['0,0'] = { hex: hex(0, 0), yield: 4 };
+    addUnit(s, 'delver', { q: 0, r: 0 });
+    const id = addDemon(s, { q: 5, r: 0 });
+    const d = s.demons.find((x) => x.id === id)!;
+    const why = explainDemon(s, d);
+    expect(why.kind).toBe('hunt');
+    if (why.kind !== 'hunt') return;
+    expect(why.scent.total).toBe(4);
+    expect(why.scent.parts.map((p) => p.value)).toEqual([1, 3]);
+    expect(why.reach).toBe(noticeRange(s, 4));
+    expect(why.distance).toBe(5);
+    s.units = {};
+    expect(explainDemon(s, d).kind).toBe('drift');
   });
 });
