@@ -772,3 +772,47 @@ body[data-match] .solo-only {
 #stat-income {
   display: inline-block;
 }
+
+/* Settings dialog: above everything, menu included. */
+#settings {
+  z-index: 10;
+}
+.settings fieldset {
+  border: 1px solid rgb(255 255 255 / 0.15);
+  border-radius: 6px;
+  margin: 0 0 12px;
+  padding: 8px 12px 10px;
+}
+.settings legend {
+  padding: 0 4px;
+  color: var(--muted);
+}
+.settings label.check,
+.settings label.range,
+.settings label.select {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.settings label.range input {
+  flex: 1;
+}
+.settings label.range,
+.settings label.select {
+  justify-content: space-between;
+}
+#settings-open {
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.menu-settings {
+  display: block;
+  margin: -4px 0 10px auto;
+}
+.panel.dialog.settings {
+  background: #1d1210;
+}
+.settings label.range input {
+  max-width: 220px;
+}

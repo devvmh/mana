@@ -46,6 +46,7 @@ import {
 } from '@mana/engine';
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
+import { playOwEvents } from '../sounds.ts';
 import { buildingCard, esc, KEYWORD_TEXT, unitCard } from '../codex.ts';
 import {
   FEET,
@@ -245,6 +246,7 @@ export class OwController {
   }
 
   private logEvents(events: OwEvent[], before: OwState) {
+    playOwEvents(events, before);
     for (const e of events) {
       const line = this.describe(e, before);
       if (line) this.log.unshift(line);

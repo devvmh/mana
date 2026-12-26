@@ -62,3 +62,30 @@ test('wheel zooms the camera around the cursor', async ({ page }) => {
   await page.mouse.wheel(0, 1200);
   await expect.poll(async () => (await camera(page)).scale).toBeLessThan(before.scale);
 });
+
+test('settings: sound sliders persist; sound plays without errors when on', async ({ page }) => {
+  const errors = trackErrors(page);
+  await page.goto('./?mode=match&seed=e2e-sound&sound=1');
+  await page.evaluate(() => window.__mana!.ready);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#settings')).toBeVisible();
+  await page.locator('#set-muted').check();
+  await page.locator('#set-music').fill('20');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#settings')).toBeHidden();
+  // Unmute again and play a turn: every event makes a sound.
+  await page.locator('#settings-open').click();
+  await page.locator('#set-muted').uncheck();
+  await page.locator('#settings-close').click();
+  await page.evaluate(() => {
+    window.__mana!.dispatch({ type: 'enterHell' });
+    window.__mana!.dispatch({ type: 'endTurn' });
+  });
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.evaluate(() => window.__mana!.ready);
+  await page.locator('#settings-open').click();
+  await expect(page.locator('#set-music')).toHaveValue('20');
+  await expect(page.locator('#set-muted')).not.toBeChecked();
+  expect(errors).toEqual([]);
+});
