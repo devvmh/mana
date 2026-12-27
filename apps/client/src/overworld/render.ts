@@ -20,6 +20,7 @@ import {
   unitDef,
   UNIT_DEFS,
   BURN_RADIUS,
+  BURN_REACH,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -292,6 +293,8 @@ export class OwRenderer {
         .circle(ui.scorchAt.pos.x, ui.scorchAt.pos.y, BURN_RADIUS)
         .fill({ color, alpha: 0.25 })
         .stroke({ width: 2, color });
+      // Fire is unruly: this is as far as it might reach. Keep your own units outside it.
+      this.dashedCircle(ui.scorchAt.pos, BURN_REACH, color);
     }
     if (ui.placeUnit) {
       const pu = ui.placeUnit;

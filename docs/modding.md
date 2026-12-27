@@ -56,22 +56,22 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 
 ### Keywords (`keywords: [...]`)
 
-| Keyword      | Effect                                                                                                                   |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------ |
-| `dash`       | May attack, then keep moving with the movement it has left.                                                              |
-| `escape`     | After attacking, gets a fresh half move.                                                                                 |
-| `fortify`    | Takes ⅔ damage if it didn't move last turn.                                                                              |
-| `stiff`      | Never retaliates.                                                                                                        |
-| `swarm`      | Strikes back at it deal at most 1 damage (a horde unit survives the counter-blow).                                       |
-| `splash`     | Half damage to enemies within 70 of the target.                                                                          |
-| `persist`    | A kill earns another attack.                                                                                             |
-| `ambush`     | Its attacks never draw retaliation.                                                                                      |
-| `camouflage` | In a forest: only enemies within 80 can attack it, and its attacks draw no retaliation.                                  |
-| `burn`       | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage.                                        |
-| `heal`       | An action instead of attacking: +4 HP to wounded friends within 110.                                                     |
-| `convert`    | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                            |
-| `forage`     | An action in a forest: +0.5 Hell Food this turn.                                                                         |
-| `rite`       | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it. |
+| Keyword      | Effect                                                                                                                                         |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `dash`       | May attack, then keep moving with the movement it has left.                                                                                    |
+| `escape`     | After attacking, gets a fresh half move.                                                                                                       |
+| `fortify`    | Takes ⅔ damage if it didn't move last turn.                                                                                                    |
+| `stiff`      | Never retaliates.                                                                                                                              |
+| `swarm`      | Strikes back at it deal at most 1 damage (a horde unit survives the counter-blow).                                                             |
+| `splash`     | Half damage to enemies within 70 of the target.                                                                                                |
+| `persist`    | A kill earns another attack.                                                                                                                   |
+| `ambush`     | Its attacks never draw retaliation.                                                                                                            |
+| `camouflage` | In a forest: only enemies within 80 can attack it, and its attacks draw no retaliation.                                                        |
+| `burn`       | Leaves fire for two turns: any ground unit ending a turn inside takes 2 damage, friend or foe. A fire lands up to 30 from its aim, 45–75 wide. |
+| `heal`       | An action instead of attacking: +4 HP to wounded friends within 110.                                                                           |
+| `convert`    | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                                                  |
+| `forage`     | An action in a forest: +0.5 Hell Food this turn.                                                                                               |
+| `rite`       | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it.                       |
 
 ### Buildings
 
