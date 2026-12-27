@@ -144,11 +144,11 @@
       "hp": 15,
       "cost": 6,
       "buildTurns": 2,
-      "foodBonus": 1,
-      "foodCap": 2,
+      "foodBonus": 0.5,
+      "foodCap": 1,
       "nearWater": 150,
       "nearForest": 150,
-      "blurb": "+1 Food per turn and +2 Food cap in Hell: more units through the gate. Needs a lake and a forest close by."
+      "blurb": "+0.5 Food per turn and +1 Food cap in Hell: more units through the gate. Needs a lake and a forest close by."
     },
     {
       "id": "cin-riftStone",
@@ -174,7 +174,7 @@
       "onRift": true,
       "upgradeOf": "cin-riftStone",
       "anchor": true,
-      "blurb": "Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap, +1 Food a turn, +2 Food cap) while it stands."
+      "blurb": "Upgrade a Rift Stone: opens a second Hellgate (+5 unit cap, +0.5 Food a turn, +1 Food cap) while it stands."
     },
     {
       "id": "cin-bridge",

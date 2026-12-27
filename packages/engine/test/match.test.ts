@@ -192,8 +192,8 @@ describe('match', () => {
     s = m(s, { type: 'endTurn' }, { type: 'endTurn' });
     expect(s.hell.gates.filter((g) => g.owner === 'p1')).toHaveLength(2);
     expect(unitCap(s.hell, 'p1')).toBe(10);
-    expect(s.hell.players.p1!.foodBonus).toBe(1);
-    expect(s.hell.players.p1!.foodCapBonus).toBe(2);
+    expect(s.hell.players.p1!.foodBonus).toBe(0.5);
+    expect(s.hell.players.p1!.foodCapBonus).toBe(1);
     // Destroy the anchor: the gate closes.
     delete s.ow.buildings.ra;
     s = m(s, { type: 'endTurn' });
@@ -265,11 +265,11 @@ describe('views and replays', () => {
 });
 
 describe('match Food', () => {
-  it('starts at 2, grows by 1 a turn, and stops at a cap of 8', () => {
+  it('starts at 2, grows by 0.5 a turn, and stops at a cap of 4', () => {
     const s = newMatch({ seed: 'food' });
     expect(s.hell.players.p1!.food).toBe(2);
     let m = s;
-    // Each full round gives p1 one more Food; it never passes 8.
+    // Each full round gives p1 half a Food more; it never passes 4.
     for (let i = 0; i < 12; i++) {
       for (let k = 0; k < 2; k++) {
         const r = applyMatchCommand(m, { type: 'endTurn' });
@@ -277,7 +277,7 @@ describe('match Food', () => {
         m = r.state;
       }
     }
-    expect(m.hell.players.p1!.food).toBe(8);
+    expect(m.hell.players.p1!.food).toBe(4);
   });
 });
 
@@ -320,13 +320,20 @@ describe('replays', () => {
 });
 
 describe('Hell Food per gate', () => {
-  it('a flat cap of 6, then +1 Food a turn and +2 cap for each gate held', () => {
+  it('a flat cap of 3, then +0.5 Food a turn and +1 cap for each gate held', () => {
     const s = newMatch({ seed: 'food' });
-    expect(foodRation(s.hell, 'p1')).toBe(1);
-    expect(foodCap(s.hell, 'p1')).toBe(8);
+    expect(foodRation(s.hell, 'p1')).toBe(0.5);
+    expect(foodCap(s.hell, 'p1')).toBe(4);
     addGate(s.hell, 'p1', s.hell.map.anchorHexes[0]!);
-    expect(foodRation(s.hell, 'p1')).toBe(2);
-    expect(foodCap(s.hell, 'p1')).toBe(10);
-    expect(foodRation(s.hell, 'p2')).toBe(1);
+    expect(foodRation(s.hell, 'p1')).toBe(1);
+    expect(foodCap(s.hell, 'p1')).toBe(5);
+    expect(foodRation(s.hell, 'p2')).toBe(0.5);
+  });
+
+  it('each Thornwild Elder adds +0.5 Food cap', () => {
+    const s = newMatch({ seed: 'food', factions: { p1: 'thornwild', p2: 'concord' } });
+    const elders = Object.values(s.ow.units).filter((u) => u.owner === 'p1' && u.defId === 'thorn-elder');
+    expect(elders.length).toBe(1);
+    expect(foodCap(s.hell, 'p1')).toBe(4.5);
   });
 });

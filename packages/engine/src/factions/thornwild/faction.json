@@ -3,7 +3,7 @@
   "schema": 1,
   "id": "thornwild",
   "name": "Thornwild",
-  "blurb": "The wild itself, gone to war. No buildings: Elders call up beasts and treefolk wherever they walk, the clans live off the rifts they hold, and the woods shield them (−1 damage per hit). In Hell, their gate is a Gate-Shade that wanders after the good wells.",
+  "blurb": "The wild itself, gone to war. No buildings: Elders call up beasts and treefolk wherever they walk, the clans live off the rifts they hold, and the woods shield them (\u22121 damage per hit). In Hell, their gate is a Gate-Shade that wanders after the good wells.",
   "units": [
     {
       "id": "thorn-sovereign",
@@ -43,7 +43,8 @@
       "keywords": ["forage"],
       "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-thresher"],
       "cost": 8,
-      "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food. Losing one hurts."
+      "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food, and adds +0.5 Food cap while it lives. Losing one hurts.",
+      "foodCap": 0.5
     },
     {
       "id": "thorn-wolfkin",

@@ -70,7 +70,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `burn`       | Leaves fire for two turns: enemy ground units ending a turn inside take 2 damage.                                        |
 | `heal`       | An action instead of attacking: +4 HP to wounded friends within 110.                                                     |
 | `convert`    | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                            |
-| `forage`     | An action in a forest: +1 Hell Food this turn.                                                                           |
+| `forage`     | An action in a forest: +0.5 Hell Food this turn.                                                                         |
 | `rite`       | An action on a claimed rift site (15 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it. |
 
 ### Buildings
@@ -80,7 +80,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `role`                          | `hall`, `barracks`, `aerie`, `granary`, `riftStone`, `riftAnchor`, `harbor` or `bridge`. Bots plan their build order by role, so give each role at most one building. |
 | `buildTurns`                    | Owner turns to finish. `0` means start-only, like the Hall.                                                                                                           |
 | `trains`                        | Unit ids it can train, one per turn.                                                                                                                                  |
-| `foodBonus`, `foodCap`          | Extra Hell Food per turn, and extra Food cap (a Granary is +1 and +2).                                                                                                |
+| `foodBonus`, `foodCap`          | Extra Hell Food per turn, and extra Food cap in steps of 0.5 (a Granary is +0.5 and +1).                                                                              |
 | `onRift`, `upgradeOf`, `anchor` | Rift Stone and Rift Anchor mechanics: built on a rift site, built as an in-place upgrade, opens a second Hellgate.                                                    |
 | `onWater`                       | Must be built on open water, the whole footprint afloat. Needs an amphibious builder.                                                                                 |
 | `coastal`                       | Must be on the shore. Needed to launch `naval` units.                                                                                                                 |

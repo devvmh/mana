@@ -331,8 +331,8 @@ describe('Fishing Boat', () => {
     const boat = Object.values(r.state.units).find((u) => u.defId === 'tide-fishingBoat')!;
     expect(exactClearance(r.state.map, boat.pos, 'naval')).toBeGreaterThan(0);
     const after = economyOf(r.state, 'p1');
-    expect(after.foodBonus).toBe(before.foodBonus + 1);
-    expect(after.foodCap).toBe(before.foodCap + 2);
+    expect(after.foodBonus).toBe(before.foodBonus + 0.5);
+    expect(after.foodCap).toBe(before.foodCap + 1);
     const foe = put(r.state, 'cin-thrall', 'p2', boat.pos.x + 20, boat.pos.y);
     boat.movesLeft = 200;
     boat.hasAttacked = false;
