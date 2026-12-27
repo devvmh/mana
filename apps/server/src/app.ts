@@ -204,7 +204,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       app.log.error({ gameId, error: r.error }, 'computer is stuck');
       return;
     }
-    if (cmd.type === 'endTurn') b.steps = 0;
+    if (cmd.type === 'endTurn' || r.owEvents.some((e) => e.t === 'turnStarted')) b.steps = 0;
     if (r.state.status === 'ended') bots.delete(gameId);
     broadcastUpdate(gameId, r, cmd);
     kickAi(gameId);

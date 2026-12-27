@@ -320,6 +320,13 @@ export class OwAnimator {
     this.ghosts = this.ghosts.filter((g) => t - g.t0 < DEATH);
     this.shots = this.shots.filter((s) => t - s.t0 < s.dur + IMPACT);
     this.cues = this.cues.filter((c) => t - c.t0 < CUE);
+    // Per-unit motions are dropped as the unit is drawn; one that isn't drawn any more (killed,
+    // carried aboard, out of sight) would otherwise keep the scene busy for ever, and the
+    // computer's turn waiting on it.
+    for (const [id, w] of this.walks) if (t - w.t0 >= w.dur) this.walks.delete(id);
+    for (const [id, l] of this.lunges) if (t - l.t0 >= LUNGE) this.lunges.delete(id);
+    for (const [id, h] of this.hits) if (t - h >= HIT) this.hits.delete(id);
+    for (const [id, sp] of this.spawns) if (t - sp >= SPAWN) this.spawns.delete(id);
     return (
       this.walks.size +
         this.lunges.size +

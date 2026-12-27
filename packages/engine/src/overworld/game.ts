@@ -1231,20 +1231,30 @@ function biggestArmy(s: OwState, from: Vec): Vec | null {
 }
 
 export function runOrders(s: OwState, events: OwEvent[]): void {
-  for (const u of Object.values(s.units)) {
-    if (u.owner !== s.activePlayer) continue;
+  // First given, first to walk, so a column ordered front to back doesn't jam itself; anyone
+  // still boxed in by a unit that hadn't moved yet tries once more after the rest have walked.
+  const last = Number.MAX_SAFE_INTEGER;
+  const units = Object.values(s.units)
+    .filter((u) => u.owner === s.activePlayer && (u.order || u.queued))
+    .sort((a, b) => (a.orderedAt ?? last) - (b.orderedAt ?? last));
+  const blocked: OwUnit[] = [];
+  for (const u of units) {
+    if (!s.units[u.id]) continue;
     // (Under 2 movement left there's nowhere to go: e.g. orders already ran on entering Hell.)
-    if (u.order && u.movesLeft >= 2) walkOrder(s, u, events);
+    if (u.order && u.movesLeft >= 2 && !walkOrder(s, u, events)) blocked.push(u);
+    if (u.queued && s.units[u.id]) runQueued(s, u, events);
+  }
+  for (const u of blocked) {
+    if (!s.units[u.id] || !u.order) continue;
+    if (!walkOrder(s, u, events)) events.push({ t: 'orderBlocked', unitId: u.id });
     if (u.queued && s.units[u.id]) runQueued(s, u, events);
   }
 }
 
-function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]) {
+/** One turn's walk along a standing order; false if there was no step to take. */
+function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]): boolean {
   const to = orderStep(s, u);
-  if (!to) {
-    events.push({ t: 'orderBlocked', unitId: u.id });
-    return;
-  }
+  if (!to) return false;
   const plan = planMove(s, u, to)!;
   const order = u.order!;
   u.pos = to;
@@ -1257,6 +1267,7 @@ function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]) {
     delete u.order;
     events.push({ t: 'orderDone', unitId: u.id });
   }
+  return true;
 }
 
 /** Put up a building (the build command, or a queued build arriving). */
@@ -1597,6 +1608,7 @@ export function applyOwCommand(
       const why = canQueue(s, u, cmd.defId, cmd.pos);
       if (typeof why === 'string') return fail(why);
       u.queued = { defId: cmd.defId, pos: why.pos };
+      u.orderedAt = s.orders = (s.orders ?? 0) + 1;
       if (dist(why.approach, u.pos) >= 1) u.order = why.approach;
       else delete u.order;
       events.push({ t: 'queued', unitId: u.id, defId: cmd.defId, pos: why.pos });
@@ -1691,6 +1703,7 @@ export function applyOwCommand(
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');
       if (!orderRoute(s, u, cmd.to)) return fail('no way to get there');
       u.order = roundVec(cmd.to);
+      u.orderedAt = s.orders = (s.orders ?? 0) + 1;
       events.push({ t: 'orderSet', unitId: u.id, to: u.order });
       break;
     }

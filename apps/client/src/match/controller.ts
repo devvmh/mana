@@ -401,7 +401,9 @@ export class MatchController {
         return;
       }
     }
-    if (cmd.type === 'endTurn') {
+    // A new turn (an End turn, or a skirmish's turn ending as it leaves the Overworld) starts the
+    // safety count again.
+    if (cmd.type === 'endTurn' || r.owEvents.some((e) => e.t === 'turnStarted')) {
       this.aiSteps = 0;
       this.aiCaption = null;
     }

@@ -294,6 +294,26 @@ describe('standing move orders (multi-turn)', () => {
     expect(r.state.units[u.id]!.pos).toEqual({ x: 340, y: 800 });
   });
 
+  it('walk in the order they were given, so a column ordered front first does not jam', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    // Rear unit created first: by id it would walk first and bump into the front one.
+    const rear = put(s, 'thorn-wolfkin', 'p1', 300, 800);
+    const front = put(s, 'thorn-wolfkin', 'p1', 340, 800);
+    const far = { x: 300 + 3 * unitDef(rear).move, y: 800 };
+    const { state } = run(
+      s,
+      { type: 'order', unitId: front.id, to: { x: far.x + 40, y: 800 } },
+      { type: 'order', unitId: rear.id, to: far },
+    );
+    const r = run(state, { type: 'endTurn' });
+    const moved = r.events.filter((e) => e.t === 'moved').map((e) => (e as { unitId: string }).unitId);
+    expect(moved).toEqual([front.id, rear.id]);
+    // Both made a full turn's walk: nobody was left boxed in.
+    expect(r.state.units[front.id]!.pos.x).toBeGreaterThan(340 + unitDef(front).move * 0.8);
+    expect(r.state.units[rear.id]!.pos.x).toBeGreaterThan(300 + unitDef(rear).move * 0.8);
+  });
+
   it('refuses a destination there is no way to reach', () => {
     const { s, u } = setup();
     const r = applyOwCommand(s, { type: 'order', unitId: u.id, to: { x: -50, y: 800 } });

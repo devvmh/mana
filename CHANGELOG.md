@@ -2,6 +2,8 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Standing orders walk in the order you gave them**, so a column ordered front first no longer jams itself; a unit still boxed in tries again after the rest have moved.
+- **Skirmishes against the computer no longer slow to a crawl** after a few turns: a killed or hidden unit's last animation never finished, so every computer move waited out an 8-second watchdog. The computer also ends a skirmish turn directly instead of asking for Hell.
 - **The computer uses its boats.** When its walkers are cut off (or the rift is out at sea, as on Twin Isles), it buys a boat before anything else and saves up for one, rather than spending the mana on cheaper units; an empty boat fetches a builder to the rift and lands it there, so the rock gets a Rift Stone. Six-map draws fell (Twin Isles 15 in 64, was about half).
 - **Skirmish, with real factions.** The menu's on-device section now offers a Skirmish (battle only) beside the Full match: pick the opponent (a friend or any computer), both factions and the map, and each side gets its Sovereign and a ready-made army worth 60 mana of its own fighters, with full art. No Hell, no building, no mana: End turn hands straight over. Twin Isles is left out (no boats in a skirmish). The old M2 skirmish with generic units is gone from the menu.
 - **Smaller maps.** Every map is a third smaller (1600 × 1080, was 2400 × 1600), with unit speeds unchanged: armies meet sooner and there is less walking. Trails, creeks and River Delta's causeway keep their real width so the big units still fit; Twin Isles' islands and starts were re-spaced so its central rock stays out of bridge reach.

@@ -171,6 +171,8 @@ export type OwUnit = {
    * arrives; an Elder walks to `pos` and calls up `defId` there. Waits if mana is short.
    */
   queued?: { defId: string; pos: Vec };
+  /** When its standing order or job was given (from OwState.orders): orders walk first-given first. */
+  orderedAt?: number | undefined;
   /**
    * Overworld demons: whose turn it acts after (the player whose gate fell, or whose Pact ran
    * out), and the Hell lair it returns to if killed (only demons dragged out of Hell have one).
@@ -188,6 +190,8 @@ export type Rite = { id: string; owner: string; pos: Vec };
 
 export type OwState = {
   version: number;
+  /** A count of standing orders and jobs given, to walk them in the order they were given. */
+  orders?: number | undefined;
   seed: string;
   rng: RngState;
   map: OwMap;
