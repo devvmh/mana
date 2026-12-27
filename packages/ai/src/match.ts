@@ -271,18 +271,33 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return core.length > 0 && core.every((id) => !defReaches(s, me, id));
   }
 
-  /** Rift sites still free that our builders can get to. */
+  /** Rift sites still free that our builders can get to: on foot, or by boat if we have one. */
   function freeRiftsFor(s: OwState, me: string): Vec[] {
+    const boat = Object.values(s.units).some((c) => c.owner === me && capacityOf(unitDef(c)) > 0);
+    return riftsFor(s, me).filter((r) => boat || walkableRift(s, me, r));
+  }
+  /** Free rift sites (no building on them yet). */
+  function riftsFor(s: OwState, _me: string): Vec[] {
     const taken = Object.values(s.buildings).map((b) => b.pos);
+    return s.map.rifts.filter((r) => taken.every((t) => dist(t, r) > 1));
+  }
+  /** Can our builders walk (or wade) from home to this rift? */
+  function walkableRift(s: OwState, me: string, r: Vec): boolean {
     const builder = Object.values(factionOf(s.factions?.[me]).units).find((u) => u.builder);
-    const home = homes(s, me).mine;
-    return s.map.rifts.filter(
-      (r) =>
-        taken.every((t) => dist(t, r) > 1) &&
-        (!builder ||
-          canReach(s, UNIT_DEFS[builder.id] ?? (builder as UnitDef), home, r, BUILD_REACH + builder.radius)),
+    return (
+      !builder ||
+      canReach(
+        s,
+        UNIT_DEFS[builder.id] ?? (builder as UnitDef),
+        homes(s, me).mine,
+        r,
+        BUILD_REACH + builder.radius,
+      )
     );
   }
+  /** A free rift our builders can only get to by boat (a rock in the sea). */
+  const seaRift = (s: OwState, me: string): Vec | undefined =>
+    riftsFor(s, me).find((r) => !walkableRift(s, me, r));
 
   /** Can this building go up anywhere on this map near home? (No harbours in a desert.) */
   const placeCache = new Map<string, boolean>();
@@ -586,6 +601,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     if (!goal) return null;
     if (planBuild(s, u.id, want, goal).ok) return { type: 'build', unitId: u.id, defId: want, pos: goal };
+    // A rift out at sea: ride a boat there.
+    if (d.onRift && !canReach(s, unitDef(u), u.pos, goal, BUILD_REACH + unitDef(u).radius)) {
+      const ride = ferryFor(s, me, u, goal);
+      if (ride) return ride;
+    }
     return u.movesLeft > 0 ? stepToward(s, u, goal, d.radius + unitDef(u).radius + 10) : null;
   }
 
@@ -678,6 +698,32 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         ? bestCost
         : 0;
     const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor;
+    // Cut off with fighters stuck at home who can't get there: a boat for them comes before saving.
+    const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
+    const wantCarriers = isCutOff ? 3 : 1;
+    const stuck = units.filter((u) => {
+      const ud = unitDef(u);
+      return !ud.builder && !ud.sovereign && !ud.air && ud.attack > 0 && !unitReaches(s, me, u);
+    }).length;
+    // A rift only a boat can reach, and a builder to take there: one boat is enough for that.
+    const riftBoat = carriers === 0 && builders > 0 && !!seaRift(s, me);
+    const boatFirst = (isCutOff && carriers < wantCarriers && stuck >= 3 * (carriers + 1)) || riftBoat;
+    // Buy it before anything else takes the mana.
+    if (boatFirst)
+      for (const b of Object.values(s.buildings)) {
+        if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
+        const id = buildingDef(b).trains.find((t) => UNIT_DEFS[t]?.keywords.includes('carry'));
+        if (id && (s.mana[me] ?? 0) >= (UNIT_DEFS[id]?.cost ?? 0) && !canTrain(s, b.id, id))
+          return { type: 'train', buildingId: b.id, defId: id };
+      }
+    // Can launch one but can't afford it yet: save up (unless the enemy is at the door).
+    const launcher = Object.values(s.buildings).some(
+      (b) =>
+        b.owner === me &&
+        b.remaining === 0 &&
+        buildingDef(b).trains.some((t) => UNIT_DEFS[t]?.keywords.includes('carry')),
+    );
+    if (boatFirst && launcher && !underThreat) return null;
     // Cut off and saved up enough for a unit that can get there? Train it now, before a cheaper one
     // elsewhere takes the mana. (Only when cut off: saving for the dearest unit is no good in general.)
     if (mustSave && best && bestCost <= (s.mana[me] ?? 0) - reserve + saveFor) {
@@ -691,14 +737,6 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       );
       if (at) return { type: 'train', buildingId: at.id, defId: best };
     }
-    // Cut off with fighters stuck at home who can't get there: a boat for them comes before saving.
-    const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
-    const wantCarriers = isCutOff ? 3 : 1;
-    const stuck = units.filter((u) => {
-      const ud = unitDef(u);
-      return !ud.builder && !ud.sovereign && !ud.air && ud.attack > 0 && !unitReaches(s, me, u);
-    }).length;
-    const boatFirst = isCutOff && carriers < wantCarriers && stuck >= 3 * (carriers + 1);
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
@@ -978,7 +1016,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const enemySov = Object.values(s.units).find((o) => o.owner !== me && unitDef(o).sovereign);
     const riders = aboard(u);
     // Room for more and friends close by who'd ride? Wait one turn for them to climb aboard.
-    if (riders.length && riders.length < capacityOf(unitDef(u)) && waited.get(u.id) !== riders.length) {
+    if (
+      riders.length &&
+      !riders.some((r) => unitDef(r).builder) &&
+      riders.length < capacityOf(unitDef(u)) &&
+      waited.get(u.id) !== riders.length
+    ) {
       const room = unitDef(u).radius + 140;
       const more = Object.values(s.units).some((o) => {
         const od = unitDef(o);
@@ -996,6 +1039,15 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         waited.set(u.id, riders.length);
         return null;
       }
+    }
+    // A builder aboard: take it to the rift out at sea and land it beside it.
+    const mason = riders.find((r) => unitDef(r).builder);
+    const rock = mason ? seaRift(s, me) : undefined;
+    if (mason && rock) {
+      const spot = unloadSpots(s, u.id, mason.id).sort((a, b) => dist(a, rock) - dist(b, rock))[0];
+      if (spot && dist(spot, rock) < BUILD_REACH + unitDef(mason).radius + 40)
+        return { type: 'unload', carrierId: u.id, to: spot, riderId: mason.id };
+      return u.movesLeft > 0 ? stepToward(s, u, rock, 0) : null;
     }
     if (riders.length) {
       // Carry the riders to the nearest enemy on land (or their Sovereign), and land them one by one.
@@ -1016,7 +1068,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     if (!goal) return null;
     const walker = Object.values(s.units)
       .filter((o) => o.owner === me && !unitDef(o).air && (unitDef(o).domain ?? 'ground') === 'ground')
-      .filter((o) => !unitDef(o).builder && !unitDef(o).sovereign)
+      // Builders too, when there's a rift out at sea for them.
+      .filter((o) => (!unitDef(o).builder || !!seaRift(s, me)) && !unitDef(o).sovereign)
       .filter((o) => {
         const walk = goalDistance(s, o, goal)(o.pos);
         return walk > dist(o.pos, goal) * 1.6 && walk - dist(o.pos, goal) > 250;
