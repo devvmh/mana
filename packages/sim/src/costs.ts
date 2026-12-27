@@ -408,6 +408,13 @@ export type CostFormula = {
   skirmishes: number;
   features: string[];
   beta: number[];
+  /** How it was made, beyond the skirmish fit (e.g. a match calibration). */
+  note?: string | undefined;
+  /**
+   * Generated (Chimera) fighters cost this many times the formula. Random stat and keyword mixes
+   * are worth less than designed ones, so this is calibrated in matches until Chimeras break even.
+   */
+  chimeraScale?: number | undefined;
 };
 
 /** A unit's formula price (unrounded). Features the formula doesn't know count as 0. */
