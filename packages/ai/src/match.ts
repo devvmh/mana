@@ -33,6 +33,7 @@ import {
   convertTargets,
   healTargets,
   DAMAGE_TABLE,
+  damageMult,
   factionOf,
   friendsInFire,
   UNIT_DEFS,
@@ -584,8 +585,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       // Food units (Tidecourt's Fishing Boats) stand in for granaries: as many as it wants granaries.
       if (d.foodBonus) return units.filter((u) => u.defId === id).length < wantGranaries ? 900 : -Infinity;
       const vsArmy = Object.entries(armorMix).reduce(
-        (t, [armor, n]) =>
-          t + (DAMAGE_TABLE[d.attackType][armor as keyof (typeof DAMAGE_TABLE)['melee']] * n) / total,
+        (t, [armor, n]) => t + (damageMult(d, armor as keyof (typeof DAMAGE_TABLE)['melee']) * n) / total,
         0,
       );
       // Prefer strong units (cost) that can actually hurt what the enemy fields, and a mixed army:

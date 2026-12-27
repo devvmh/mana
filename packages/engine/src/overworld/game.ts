@@ -356,8 +356,11 @@ export const gap = (a: OwUnit, b: Target | OwUnit): number => {
   return dist(a.pos, b.pos) - unitDef(a).radius - rb;
 };
 
-export const canHit = (attacker: UnitDef, armor: ArmorType): boolean =>
-  DAMAGE_TABLE[attacker.attackType][armor] > 0;
+/** An attacker's damage multiplier against an armor: the attack type's, or its own against fliers (flak). */
+export const damageMult = (attacker: UnitDef, armor: ArmorType): number =>
+  armor === 'air' && attacker.vsAir !== undefined ? attacker.vsAir : DAMAGE_TABLE[attacker.attackType][armor];
+
+export const canHit = (attacker: UnitDef, armor: ArmorType): boolean => damageMult(attacker, armor) > 0;
 
 export function inRange(a: OwUnit, b: Target): boolean {
   return gap(a, b) <= unitDef(a).range + 0.01;
@@ -407,7 +410,7 @@ export function canScorch(s: OwState, u: OwUnit, pos: Vec): string | null {
 
 /** Damage unit `a` deals to target `b`, before any retaliation. Deterministic. */
 export function damage(a: OwUnit, b: Target, factor = 1): number {
-  const mult = DAMAGE_TABLE[unitDef(a).attackType][b.armor];
+  const mult = damageMult(unitDef(a), b.armor);
   if (mult <= 0) return 0;
   const fort = b.fortified ? FORTIFY_FACTOR : 1;
   const fire = b.flammable && unitDef(a).keywords.includes('burn') ? FIRE_MULT : 1;

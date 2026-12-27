@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **The Leviathan has flak.** It can now hit fliers, at 0.8 of its attack (6 damage), with its usual range of 260. Siege attacks couldn't touch fliers before. Tidecourt still has no flier of its own. New unit field: `vsAir`.
 - **Siege power** (`vsBuildings`, a unit's damage multiplier against buildings and bridges):
   - Skyhold's units hit buildings 1.5× as hard (a Spearman does 5 to a Hall, was 3).
   - Skyhold Builders hit them 4× as hard (5, was 1), and the computer's Builders knock down enemy buildings within reach.

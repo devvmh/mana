@@ -129,6 +129,12 @@
             "minimum": 0,
             "maximum": 10
           },
+          "vsAir": {
+            "description": "Flak: hits fliers at this multiplier, whatever the attack type (default: the attack type's).",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3
+          },
           "sovereign": {
             "default": false,
             "description": "Exactly one per faction. If it dies, you lose.",

@@ -127,6 +127,7 @@ export function unitStats(d: UnitDef): string {
 export function terrainTraits(d: UnitDef): string[] {
   const siege = d.vsBuildings ?? 1;
   const out: string[] = siege !== 1 ? [`Siege: ×${siege} damage to buildings and bridges`] : [];
+  if (d.vsAir !== undefined) out.push(`Flak: can hit fliers (×${d.vsAir} damage)`);
   if (d.air) return out;
   if (d.domain === 'naval')
     return d.stride?.includes('water') ? [...out, 'Swift swimmer: double speed in water'] : out;

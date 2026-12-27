@@ -59,6 +59,8 @@ export type UnitDef = {
   bulky?: boolean;
   /** Damage multiplier against buildings and bridges (siege power), on top of the attack type's. */
   vsBuildings?: number | undefined;
+  /** Can hit fliers at this multiplier whatever its attack type (the Leviathan's flak). */
+  vsAir?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
   name: string;
