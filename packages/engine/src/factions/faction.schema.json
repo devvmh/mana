@@ -122,6 +122,13 @@
             "description": "Too big to enter forests.",
             "type": "boolean"
           },
+          "vsBuildings": {
+            "default": 1,
+            "description": "Siege power: damage against buildings and bridges is multiplied by this, on top of the attack type.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
           "sovereign": {
             "default": false,
             "description": "Exactly one per faction. If it dies, you lose.",

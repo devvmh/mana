@@ -63,6 +63,7 @@
       "attackType": "magic",
       "armor": "light",
       "keywords": ["splash", "stiff", "burn"],
+      "vsBuildings": 2,
       "cost": 8,
       "blurb": "Hurls fire that splashes and leaves the ground burning for two turns."
     },

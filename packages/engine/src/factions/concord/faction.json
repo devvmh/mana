@@ -18,6 +18,7 @@
       "armor": "heavy",
       "keywords": ["fortify"],
       "sovereign": true,
+      "vsBuildings": 1.5,
       "cost": 0,
       "blurb": "The Concord’s sovereign. If it falls, you lose."
     },
@@ -33,6 +34,7 @@
       "attackType": "melee",
       "armor": "light",
       "builder": true,
+      "vsBuildings": 4,
       "cost": 4,
       "blurb": "Raises buildings: select it, pick a building, tap the ground nearby."
     },
@@ -48,6 +50,7 @@
       "attackType": "melee",
       "armor": "heavy",
       "keywords": ["fortify"],
+      "vsBuildings": 1.5,
       "cost": 5,
       "blurb": "Reliable line infantry that holds its ground."
     },
@@ -62,6 +65,7 @@
       "attack": 4,
       "attackType": "ranged",
       "armor": "light",
+      "vsBuildings": 1.5,
       "cost": 7,
       "blurb": "Long-range archers. Good against fliers."
     },
@@ -77,6 +81,7 @@
       "attackType": "antiair",
       "armor": "light",
       "keywords": ["stiff"],
+      "vsBuildings": 1.5,
       "cost": 7,
       "blurb": "Whips up gales that tear fliers from the sky. Weak against ground troops."
     },
@@ -93,6 +98,7 @@
       "armor": "air",
       "air": true,
       "keywords": ["dash", "escape"],
+      "vsBuildings": 1.5,
       "cost": 11,
       "blurb": "The Concord’s pride: fast fliers that strike and keep moving."
     }
