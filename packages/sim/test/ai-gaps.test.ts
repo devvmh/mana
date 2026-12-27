@@ -47,7 +47,7 @@ describe('computer opponent', () => {
     const find = (owner: string, defId: string) =>
       Object.values(s.ow.units).find((u) => u.owner === owner && u.defId === defId)!;
     const sov = find('p1', 'thorn-sovereign');
-    const wolf = find('p1', 'thorn-wolfkin');
+    const wolf = find('p1', 'thorn-spitter');
     const foeSov = find('p2', 'sky-sovereign');
     const spear = find('p2', 'sky-spearman');
     sov.pos = { x: 700, y: 900 };
