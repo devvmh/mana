@@ -146,8 +146,8 @@ const pair = (kind: TerrainPoly['kind'], points: Vec[]): TerrainPoly[] => [
 ];
 
 /**
- * Dry Highlands: no water at all. Ridges of forest break up open ground; two rifts on the
- * flanks and one in the middle. Tidecourt has no harbours or boats here, only its land army.
+ * Dry Highlands: no water at all. Ridges of forest break up open ground, with the one rift in
+ * the middle. Tidecourt has no harbours or boats here, only its land army.
  */
 export const DRY_HIGHLANDS: OwMap = {
   id: 'dry-highlands',
@@ -164,16 +164,13 @@ export const DRY_HIGHLANDS: OwMap = {
     { x: 510, y: 830 },
     { x: W - 510, y: H - 830 },
   ],
-  rifts: [
-    { x: W / 2, y: H / 2 },
-    { x: 1200, y: 170 },
-    { x: 1200, y: H - 170 },
-  ],
+  rifts: [{ x: W / 2, y: H / 2 }],
 };
 
 /**
  * Twin Isles: two small islands in open sea, far too far apart to bridge: the war is fought by
- * fliers and ships (and whatever can swim or be ferried). Each island has its own rift.
+ * fliers and ships (and whatever can swim or be ferried). The one rift sits on a rock in the
+ * middle, out of bridge reach from either island (about 340 of open water each side).
  */
 export const TWIN_ISLES: OwMap = {
   id: 'twin-isles',
@@ -182,7 +179,8 @@ export const TWIN_ISLES: OwMap = {
   height: H,
   terrain: [
     { kind: 'water', points: poly(0, 0, W, 0, W, H, 0, H) },
-    ...pair('land', blob(520, 800, 330, 420, 0.04)),
+    ...pair('land', blob(520, 800, 290, 420, 0.04)),
+    { kind: 'land', points: blob(W / 2, H / 2, 50, 50, 0.02, 16) },
     ...pair('forest', blob(470, 500, 90, 70)),
     ...pair('forest', blob(560, 1110, 80, 70)),
   ],
@@ -190,10 +188,7 @@ export const TWIN_ISLES: OwMap = {
     { x: 410, y: 810 },
     { x: W - 410, y: H - 810 },
   ],
-  rifts: [
-    { x: 680, y: 620 },
-    { x: W - 680, y: H - 620 },
-  ],
+  rifts: [{ x: W / 2, y: H / 2 }],
 };
 
 /**
@@ -263,7 +258,7 @@ export const DEEPWOOD: OwMap = {
     { x: 410, y: 810 },
     { x: W - 410, y: H - 810 },
   ],
-  rifts: [mid, { x: sideGlade.x, y: sideGlade.y }, { x: W - sideGlade.x, y: H - sideGlade.y }],
+  rifts: [mid],
 };
 
 export const OW_MAPS: Record<string, OwMap> = {

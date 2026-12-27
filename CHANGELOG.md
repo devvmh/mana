@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **One rift per map again.** Dry Highlands and Deepwood had grown side rifts and Twin Isles one per island; every map now has its single rift in the middle (king of the hill). On Twin Isles it sits on a small rock in open sea, out of bridge reach, and the islands are a little narrower to keep it so.
 - **Resign.** A Resign button beside the turn banner (press twice) gives the game to the other side, at any time, even on their turn online or before anyone has joined. The game-over screen says who resigned, and finished games fold into their own list in the online menu.
 - **Boats.** Carriers can now hold several units (`capacity`). If a carrier sinks, everyone aboard drowns.
   - **Cinder Raft:** naval, a weak fixed attack (3), carries 5.
