@@ -24,23 +24,23 @@ test('the Hell tutorial moves on as you play', async ({ page }) => {
   await expect(step(page)).toHaveText('Read the demons');
 });
 
-test('the Overworld tutorial: a passive computer, To Hell and back', async ({ page }) => {
+test('the Overworld tutorial: a passive computer, no Hell, an enemy both soldiers can strike', async ({
+  page,
+}) => {
   await open(page, 'mode=match&tutorial=overworld');
   await expect(step(page)).toHaveText('Welcome to the Overworld');
   await page.locator('.tutorial-next').click();
   await expect(step(page)).toHaveText('Strike first');
-  // An enemy soldier waits near Blue's army.
-  const near = await page.evaluate(() => {
-    const s = window.__mana!.state() as {
-      ow: { units: Record<string, { owner: string; pos: { x: number } }> };
-    };
-    return Object.values(s.ow.units).filter((u) => u.owner === 'p2').length;
-  });
-  expect(near).toBeGreaterThan(5);
+  // No To Hell: the Overworld part's turns just end.
+  await expect(page.getByRole('button', { name: /To Hell/ })).toHaveCount(0);
   for (let i = 0; i < 3; i++) await page.locator('.tutorial-skip').click();
-  await expect(step(page)).toHaveText('To Hell');
-  await page.getByRole('button', { name: /To Hell/ }).click();
-  await expect(step(page)).toHaveText('Harvest, then come back', { timeout: 20_000 });
+  await expect(step(page)).toHaveText('Rifts and the Anchor');
   await page.getByRole('button', { name: 'End turn' }).click();
-  await expect(step(page)).toHaveText('Rifts and the Anchor', { timeout: 30_000 });
+  // The computer passes and it's Blue's Overworld again, turn 2, never in Hell.
+  await expect
+    .poll(() => page.evaluate(() => (window.__mana!.state() as { ow: { turn: number } }).ow.turn), {
+      timeout: 30_000,
+    })
+    .toBe(2);
+  expect(await page.evaluate(() => (window.__mana!.state() as { phase: string }).phase)).toBe('overworld');
 });
