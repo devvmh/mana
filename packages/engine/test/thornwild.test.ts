@@ -21,6 +21,7 @@ import {
   type OwState,
   type OwUnit,
   UNIT_DEFS,
+  fromSheet,
 } from '../src/index.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
@@ -112,7 +113,7 @@ describe('Thornwild in the Overworld', () => {
   it('Forage: an Elder in a forest adds half a Hell Food this turn', () => {
     let m = match();
     const elder = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
-    elder.pos = { x: 740, y: 360 }; // inside River Crossing's west forest
+    elder.pos = fromSheet(740, 360); // inside River Crossing's west forest
     const food = m.hell.players.p1!.food;
     m = ow(m, { type: 'forage', unitId: elder.id }).state;
     expect(m.hell.players.p1!.food).toBe(food + 0.5);

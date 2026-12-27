@@ -19,7 +19,14 @@ import {
   trainSpot,
   UNIT_DEFS,
   hexKey,
+  fromSheet,
 } from '../src/index.ts';
+
+/** Sheet coordinates (maps are drawn at 2400 × 1600) as an x, y pair at real size. */
+const xy = (x: number, y: number): [number, number] => {
+  const p = fromSheet(x, y);
+  return [p.x, p.y];
+};
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number, extra: Partial<OwUnit> = {}) => {
   const d = UNIT_DEFS[defId]!;
@@ -52,11 +59,11 @@ const cellCost = (f: ReturnType<typeof costField>, p: { x: number; y: number }) 
 describe('water and movement domains', () => {
   it('ships stay in water, ground stays on land, amphibious goes anywhere', () => {
     const m = RIVER_DELTA;
-    const lagoon = { x: 1200, y: 670 };
-    const land = { x: 300, y: 300 };
-    expect(exactClearance(m, lagoon, 'naval')).toBeGreaterThan(60);
+    const lagoon = fromSheet(1200, 670);
+    const land = fromSheet(300, 300);
+    expect(exactClearance(m, lagoon, 'naval')).toBeGreaterThan(40);
     expect(exactClearance(m, lagoon, 'ground')).toBeLessThan(0);
-    expect(exactClearance(m, lagoon, 'amphibious')).toBeGreaterThan(60);
+    expect(exactClearance(m, lagoon, 'amphibious')).toBeGreaterThan(40);
     // The causeway between the two lagoons, where the rift is, is dry land.
     expect(exactClearance(m, m.rifts[0]!, 'ground')).toBeGreaterThan(30);
     expect(exactClearance(m, land, 'naval')).toBeLessThan(0);
@@ -77,41 +84,41 @@ describe('water and movement domains', () => {
     expect(cellCost(q('ground', RIVER_DELTA.starts[0]!), RIVER_DELTA.starts[1]!)).toBeLessThan(Infinity);
     // Ships: from the west inlet into the south lagoon and down its channel, but not over the
     // causeway into the north lagoon (the east inlet's), nor out to the north edge.
-    const ships = q('naval', { x: 560, y: 1150 });
-    expect(cellCost(ships, { x: 1200, y: 930 })).toBeLessThan(Infinity);
-    expect(cellCost(ships, { x: 1200, y: 1100 })).toBeLessThan(Infinity);
-    expect(cellCost(ships, { x: 1840, y: 450 })).toBe(Infinity);
-    expect(cellCost(ships, { x: 1200, y: 60 })).toBe(Infinity);
+    const ships = q('naval', fromSheet(560, 1150));
+    expect(cellCost(ships, fromSheet(1200, 930))).toBeLessThan(Infinity);
+    expect(cellCost(ships, fromSheet(1200, 1100))).toBeLessThan(Infinity);
+    expect(cellCost(ships, fromSheet(1840, 450))).toBe(Infinity);
+    expect(cellCost(ships, fromSheet(1200, 60))).toBe(Infinity);
   });
 
   it('a Tide Queen wades across the lagoon; a Cinder Thrall cannot', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const queen = put(s, 'tide-sovereign', 'p1', 1520, 670, { movesLeft: 600 });
-    const r = applyOwCommand(s, { type: 'move', unitId: queen.id, to: { x: 1200, y: 670 } });
+    const queen = put(s, 'tide-sovereign', 'p1', ...xy(1520, 670), { movesLeft: 600 });
+    const r = applyOwCommand(s, { type: 'move', unitId: queen.id, to: fromSheet(1200, 670) });
     expect(r.ok).toBe(true);
     s.activePlayer = 'p2';
-    const thrall = put(s, 'cin-thrall', 'p2', 1520, 670, { movesLeft: 600 });
-    expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: { x: 1200, y: 670 } }).ok).toBe(false);
+    const thrall = put(s, 'cin-thrall', 'p2', ...xy(1520, 670), { movesLeft: 600 });
+    expect(applyOwCommand(s, { type: 'move', unitId: thrall.id, to: fromSheet(1200, 670) }).ok).toBe(false);
   });
 
   it('the Harbor must be built afloat, and launches leviathans onto the water', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const shaper = put(s, 'tide-builder', 'p1', 590, 1080); // wading in the west inlet
-    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 590, y: 1150 })).toMatchObject({ ok: true });
-    s.units[shaper.id]!.pos = { x: 300, y: 330 };
-    expect(planBuild(s, shaper.id, 'tide-harbor', { x: 320, y: 400 })).toMatchObject({
+    const shaper = put(s, 'tide-builder', 'p1', ...xy(590, 1080)); // wading in the west inlet
+    expect(planBuild(s, shaper.id, 'tide-harbor', fromSheet(590, 1150))).toMatchObject({ ok: true });
+    s.units[shaper.id]!.pos = fromSheet(300, 330);
+    expect(planBuild(s, shaper.id, 'tide-harbor', fromSheet(320, 400))).toMatchObject({
       ok: false,
       error: 'must be built on open water',
     });
     s.mana.p1 = 100;
-    s.units[shaper.id]!.pos = { x: 590, y: 1080 };
+    s.units[shaper.id]!.pos = fromSheet(590, 1080);
     let r = applyOwCommand(s, {
       type: 'build',
       unitId: shaper.id,
       defId: 'tide-harbor',
-      pos: { x: 590, y: 1150 },
+      pos: fromSheet(590, 1150),
     });
     if (!r.ok) throw new Error(r.error);
     const harbor = Object.values(r.state.buildings)[0]!;
@@ -131,13 +138,13 @@ describe('Tide Temple', () => {
     let s = blank();
     s.activePlayer = 'p1';
     s.mana.p1 = 100;
-    const shaper = put(s, 'tide-builder', 'p1', 590, 1080);
-    expect(planBuild(s, shaper.id, 'tide-temple', { x: 300, y: 300 })).toMatchObject({ ok: false });
+    const shaper = put(s, 'tide-builder', 'p1', ...xy(590, 1080));
+    expect(planBuild(s, shaper.id, 'tide-temple', fromSheet(300, 300))).toMatchObject({ ok: false });
     let r = applyOwCommand(s, {
       type: 'build',
       unitId: shaper.id,
       defId: 'tide-temple',
-      pos: { x: 590, y: 1150 },
+      pos: fromSheet(590, 1150),
     });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
@@ -153,10 +160,10 @@ describe('Heal and Convert', () => {
   it('a Tide-Priest heals wounded friends nearby, capped at full HP', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const priest = put(s, 'tide-priest', 'p1', 300, 300);
-    const a = put(s, 'tide-reefguard', 'p1', 350, 300, { hp: 5 });
-    const b = put(s, 'tide-reefguard', 'p1', 300, 360, { hp: 14 });
-    const far = put(s, 'tide-reefguard', 'p1', 700, 300, { hp: 5 });
+    const priest = put(s, 'tide-priest', 'p1', ...xy(300, 300));
+    const a = put(s, 'tide-reefguard', 'p1', ...xy(350, 300), { hp: 5 });
+    const b = put(s, 'tide-reefguard', 'p1', ...xy(300, 360), { hp: 14 });
+    const far = put(s, 'tide-reefguard', 'p1', ...xy(700, 300), { hp: 5 });
     const r = applyOwCommand(s, { type: 'heal', unitId: priest.id });
     if (!r.ok) throw new Error(r.error);
     expect(r.state.units[a.id]!.hp).toBe(9);
@@ -168,10 +175,10 @@ describe('Heal and Convert', () => {
   it('a Siren converts a badly wounded enemy, but never a Sovereign', () => {
     const s = blank();
     s.activePlayer = 'p1';
-    const siren = put(s, 'tide-siren', 'p1', 300, 300);
-    const healthy = put(s, 'cin-brute', 'p2', 380, 300);
+    const siren = put(s, 'tide-siren', 'p1', ...xy(300, 300));
+    const healthy = put(s, 'cin-brute', 'p2', ...xy(380, 300));
     expect(applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: healthy.id }).ok).toBe(false);
-    const tyrant = put(s, 'cin-sovereign', 'p2', 300, 380, { hp: 1 });
+    const tyrant = put(s, 'cin-sovereign', 'p2', ...xy(300, 380), { hp: 1 });
     expect(applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: tyrant.id }).ok).toBe(false);
     s.units[healthy.id]!.hp = 4;
     const r = applyOwCommand(s, { type: 'convert', unitId: siren.id, targetId: healthy.id });
@@ -263,30 +270,30 @@ describe('bridges', () => {
 
   it('spans the river at its narrowest through the tap, bank to bank', () => {
     const s = setup();
-    const mason = put(s, 'sky-builder', 'p1', 1080, 560);
-    const plan = planBuild(s, mason.id, 'sky-bridge', { x: 1200, y: 560 });
+    const mason = put(s, 'sky-builder', 'p1', ...xy(1080, 560));
+    const plan = planBuild(s, mason.id, 'sky-bridge', fromSheet(1200, 560));
     if (!plan.ok) throw new Error(plan.error);
-    expect(plan.span!.a.x).toBeLessThan(1140);
-    expect(plan.span!.b.x).toBeGreaterThan(1270);
+    expect(plan.span!.a.x).toBeLessThan(fromSheet(1140, 0).x);
+    expect(plan.span!.b.x).toBeGreaterThan(fromSheet(1270, 0).x);
     expect(Math.abs(plan.span!.a.y - plan.span!.b.y)).toBeLessThan(60);
-    expect(planBuild(s, mason.id, 'sky-bridge', { x: 1000, y: 560 })).toMatchObject({ ok: false });
+    expect(planBuild(s, mason.id, 'sky-bridge', fromSheet(1000, 560))).toMatchObject({ ok: false });
   });
 
   it('once finished, armies cross it, ships cannot pass, and it falls easily, drowning those on it', () => {
     let s = setup();
-    const mason = put(s, 'sky-builder', 'p1', 1080, 560);
-    const spear = put(s, 'sky-spearman', 'p1', 1060, 640, { movesLeft: 400 });
+    const mason = put(s, 'sky-builder', 'p1', ...xy(1080, 560));
+    const spear = put(s, 'sky-spearman', 'p1', ...xy(1060, 640), { movesLeft: 400 });
     let r = applyOwCommand(s, {
       type: 'build',
       unitId: mason.id,
       defId: 'sky-bridge',
-      pos: { x: 1200, y: 560 },
+      pos: fromSheet(1200, 560),
     });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
     const bridgeId = Object.keys(s.buildings)[0]!;
     // Not walkable until finished.
-    expect(applyOwCommand(s, { type: 'move', unitId: spear.id, to: { x: 1340, y: 560 } }).ok).toBe(false);
+    expect(applyOwCommand(s, { type: 'move', unitId: spear.id, to: fromSheet(1340, 560) }).ok).toBe(false);
     for (let i = 0; i < 2; i++) {
       r = applyOwCommand(s, { type: 'endTurn' });
       if (!r.ok) throw new Error(r.error);
@@ -294,17 +301,17 @@ describe('bridges', () => {
     }
     expect(s.map.bridges).toHaveLength(1);
     s.units[spear.id]!.movesLeft = 400;
-    r = applyOwCommand(s, { type: 'move', unitId: spear.id, to: { x: 1205, y: 560 } });
+    r = applyOwCommand(s, { type: 'move', unitId: spear.id, to: fromSheet(1205, 560) });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
-    expect(exactClearance(s.map, { x: 1200, y: 560 }, 'naval')).toBeLessThan(0);
+    expect(exactClearance(s.map, fromSheet(1200, 560), 'naval')).toBeLessThan(0);
     // The shared map constant is untouched.
     expect(newMatch({ seed: 'x' }).ow.map.bridges ?? []).toHaveLength(0);
     // An enemy catapult-equivalent knocks it down: 6 HP.
     s.activePlayer = 'p2';
-    const brute = put(s, 'cin-brute', 'p2', 1390, 520);
+    const brute = put(s, 'cin-brute', 'p2', ...xy(1390, 520));
     s.buildings[bridgeId]!.hp = 1;
-    s.units[brute.id]!.pos = { x: 1330, y: 520 };
+    s.units[brute.id]!.pos = fromSheet(1330, 520);
     r = applyOwCommand(s, { type: 'attack', unitId: brute.id, targetId: bridgeId });
     if (!r.ok) throw new Error(r.error);
     expect(r.state.buildings[bridgeId]).toBeUndefined();

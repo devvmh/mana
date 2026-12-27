@@ -1,6 +1,7 @@
 import { MATCH_BOTS } from '@mana/ai';
 import {
   applyMatchCommand,
+  fromSheet,
   newMatch,
   OW_MAPS,
   seedRng,
@@ -50,10 +51,10 @@ describe('computer opponent', () => {
     const wolf = find('p1', 'thorn-spitter');
     const foeSov = find('p2', 'sky-sovereign');
     const spear = find('p2', 'sky-spearman');
-    sov.pos = { x: 700, y: 900 };
-    wolf.pos = { x: 760, y: 940 };
-    spear.pos = { x: 950, y: 1200 };
-    const thresher = { ...wolf, id: 'thr', defId: 'thorn-thresher', hp: 10, pos: { x: 790, y: 1010 } };
+    sov.pos = fromSheet(700, 900);
+    wolf.pos = fromSheet(760, 940);
+    spear.pos = fromSheet(1000, 1300);
+    const thresher = { ...wolf, id: 'thr', defId: 'thorn-thresher', hp: 10, pos: fromSheet(790, 1010) };
     only(s, [sov, wolf, foeSov, spear, thresher]);
     s.ow.mana.p1 = 0;
     const { cmds } = play(s, 3);
