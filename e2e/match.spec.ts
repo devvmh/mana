@@ -34,7 +34,7 @@ test('a full turn: build in the Overworld, spawn in Hell, hand over to Red', asy
   const b = await toScreen(page, builder.pos);
   await page.mouse.click(b.x, b.y);
   await page.locator('[data-build="barracks"]').click();
-  const site = await toScreen(page, { x: builder.pos.x + 20, y: builder.pos.y - 70 });
+  const site = await toScreen(page, { x: builder.pos.x + 80, y: builder.pos.y - 20 });
   await page.mouse.click(site.x, site.y);
   s = await state(page);
   expect(Object.values(s.ow.buildings).some((x) => x.owner === 'p1' && x.defId === 'barracks')).toBe(true);
@@ -239,7 +239,7 @@ test('queue a build far from the builder: it walks there and builds on arrival',
   await page.locator('[data-build="barracks"]').click();
   // The opening view is close in: zoom out so the far site is on screen.
   for (let i = 0; i < 4; i++) await page.locator('body').press('-');
-  const far = await toScreen(page, { x: builder.pos.x + 20, y: builder.pos.y - 450 });
+  const far = await toScreen(page, { x: builder.pos.x + 300, y: builder.pos.y + 200 });
   await page.mouse.click(far.x, far.y);
   const after = await page.evaluate(
     (id) =>

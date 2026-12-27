@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   inForest,
   BRIDGE_MAX_SPAN,
+  fromSheet,
   inWater,
   newMatchOverworld,
   canScorch,
@@ -117,12 +118,9 @@ describe('pathfinding', () => {
   });
 
   it('charges double inside forests', () => {
-    const forestRow = [
-      { x: 650, y: 350 },
-      { x: 800, y: 350 },
-    ];
-    expect(pathCost(RIVER_CROSSING, forestRow, false)).toBeCloseTo(300, -1);
-    expect(pathCost(RIVER_CROSSING, forestRow, true)).toBeCloseTo(150, 0);
+    const forestRow = [fromSheet(650, 350), fromSheet(800, 350)];
+    expect(pathCost(RIVER_CROSSING, forestRow, false)).toBeCloseTo(200, -1);
+    expect(pathCost(RIVER_CROSSING, forestRow, true)).toBeCloseTo(100, 0);
   });
 
   it('produces a reach outline', () => {
@@ -432,18 +430,20 @@ describe('holes in terrain', () => {
     const isles = OW_MAPS['twin-isles']!;
     const start = isles.starts[0]!;
     expect(inWater(isles, start)).toBe(false);
-    expect(exactClearance(isles, start, 'ground')).toBeGreaterThan(100);
+    expect(exactClearance(isles, start, 'ground')).toBeGreaterThan(80);
     expect(exactClearance(isles, start, 'naval')).toBeLessThan(0);
-    expect(inWater(isles, { x: 1200, y: 60 })).toBe(true);
-    expect(exactClearance(isles, { x: 1200, y: 60 }, 'naval')).toBeGreaterThan(20);
+    expect(inWater(isles, { x: 800, y: 40 })).toBe(true);
+    expect(exactClearance(isles, { x: 800, y: 40 }, 'naval')).toBeGreaterThan(20);
     // The one rift sits on a rock in the middle, with room for a Rift Stone, and the open water
     // between island and rock is wider than any bridge.
-    expect(isles.rifts).toEqual([{ x: 1200, y: 800 }]);
-    expect(exactClearance(isles, { x: 1200, y: 800 }, 'ground')).toBeGreaterThan(30);
+    const mid = { x: isles.width / 2, y: isles.height / 2 };
+    expect(isles.rifts).toEqual([mid]);
+    expect(exactClearance(isles, mid, 'ground')).toBeGreaterThan(30);
     let sea = 0;
-    for (let x = 700; x < 1200; x += 5) if (inWater(isles, { x, y: 800 })) sea += 5;
+    for (let x = mid.x - 10; inWater(isles, { x, y: mid.y }) || sea === 0; x--)
+      if (inWater(isles, { x, y: mid.y })) sea++;
     expect(sea).toBeGreaterThan(BRIDGE_MAX_SPAN);
-    expect(exactClearance(isles, { x: 1000, y: 800 }, 'naval')).toBeGreaterThan(60);
+    expect(exactClearance(isles, { x: mid.x - 150, y: mid.y }, 'naval')).toBeGreaterThan(60);
 
     const wood = OW_MAPS.deepwood!;
     expect(inForest(wood, wood.starts[0]!)).toBe(false);

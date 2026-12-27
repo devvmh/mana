@@ -78,7 +78,7 @@ describe('overworld economy', () => {
   it('builders raise buildings that finish over owner turns', () => {
     let s = newMatchOverworld({ seed: 'eco' });
     const b = mine(s, 'builder');
-    const site = { x: b.pos.x + 30, y: b.pos.y - 60 };
+    const site = { x: b.pos.x + 80, y: b.pos.y - 20 };
     expect(planBuild(s, b.id, 'barracks', site).ok).toBe(true);
     expect(planBuild(s, b.id, 'barracks', { x: b.pos.x + 400, y: b.pos.y }).ok).toBe(false);
     s = ow(s, { type: 'build', unitId: b.id, defId: 'barracks', pos: site });

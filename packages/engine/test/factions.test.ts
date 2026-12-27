@@ -81,7 +81,7 @@ describe('asymmetric matches', () => {
   it("can't build the other faction's buildings", () => {
     const s = match();
     const b = Object.values(s.ow.units).find((u) => u.defId === 'sky-builder')!;
-    const site = { x: b.pos.x + 20, y: b.pos.y - 70 };
+    const site = { x: b.pos.x + 80, y: b.pos.y - 20 };
     expect(planBuild(s.ow, b.id, 'sky-barracks', site).ok).toBe(true);
     expect(planBuild(s.ow, b.id, 'cin-forge', site)).toMatchObject({ ok: false });
   });

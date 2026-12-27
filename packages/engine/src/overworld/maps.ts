@@ -9,8 +9,14 @@ const poly = (...xy: number[]): Vec[] => {
 /** Mirror a polygon through the map centre so both sides get the same terrain. */
 const mirror = (w: number, h: number, pts: Vec[]): Vec[] => pts.map((p) => ({ x: w - p.x, y: h - p.y }));
 
+// The maps are drawn on a 2400 × 1600 sheet and shrunk to a third smaller (1600 × 1080) by
+// `shrink` below: more fighting, less walking. Trail and creek widths are drawn wider on the sheet
+// (÷ SHRINK) so they come out at their real width.
 const W = 2400;
 const H = 1600;
+const SW = 1600;
+const SH = 1080;
+const SHRINK = SW / W;
 
 const westForest = poly(620, 260, 820, 220, 900, 380, 780, 500, 600, 440);
 const westPond = poly(380, 700, 470, 660, 520, 740, 450, 800, 370, 780);
@@ -19,7 +25,7 @@ const westPond = poly(380, 700, 470, 660, 520, 740, 450, 800, 370, 780);
  * River Crossing: a river runs north–south through the middle with three fords. Forests and
  * cliffs shape the approaches. Point-symmetric so neither seat has better ground.
  */
-export const RIVER_CROSSING: OwMap = {
+export const RIVER_CROSSING: OwMap = shrink({
   id: 'river-crossing',
   name: 'River Crossing',
   width: W,
@@ -46,12 +52,12 @@ export const RIVER_CROSSING: OwMap = {
   ],
   // One rift, at the middle ford: king of the hill.
   rifts: [{ x: W / 2, y: H / 2 }],
-};
+});
 
 // Point-symmetric (like the whole map): each corner has its twin at (W - x, H - y).
-// The lagoon is split by a causeway (y 760–840) that carries the one rift at the centre.
-const northLagoon = poly(1010, 590, 1390, 570, 1468, 760, 932, 760);
-const northChannel = poly(1125, 360, 1285, 360, 1290, 740, 1110, 740);
+// The lagoon is split by a causeway (y 741–859 on the sheet, 80 wide at real size) that carries the one rift at the centre.
+const northLagoon = poly(1010, 590, 1390, 570, 1468, 741, 932, 741);
+const northChannel = poly(1125, 360, 1285, 360, 1290, 730, 1110, 730);
 const northMouth = poly(1135, 0, 1275, 0, 1265, 170, 1145, 170);
 const westChannel = poly(640, 1060, 1000, 860, 1060, 980, 700, 1190);
 const westInlet = poly(470, 1060, 650, 1020, 730, 1180, 600, 1290, 460, 1200);
@@ -64,7 +70,7 @@ const deltaForest2 = poly(1500, 1120, 1680, 1080, 1720, 1240, 1560, 1290);
  * of the lagoon joins one player's inlet. The channels have fords: armies cross there, ships
  * can't. Point-symmetric. Water polygons overlap generously so ships sail across the seams.
  */
-export const RIVER_DELTA: OwMap = {
+export const RIVER_DELTA: OwMap = shrink({
   id: 'river-delta',
   name: 'River Delta',
   width: W,
@@ -94,7 +100,7 @@ export const RIVER_DELTA: OwMap = {
   ],
   // One rift, on the causeway between the two lagoons: king of the hill.
   rifts: [{ x: W / 2, y: H / 2 }],
-};
+});
 
 /** A rough ellipse: `wobble` makes the outline less regular (same shape every time). */
 const blob = (cx: number, cy: number, rx: number, ry: number, wobble = 0.06, n = 28): Vec[] =>
@@ -139,6 +145,36 @@ const ribbon = (path: Vec[], w: number): Vec[] => {
   ];
 };
 
+/**
+ * Shrink a map drawn on the 2400 × 1600 sheet to its real size. Point symmetry survives (the
+ * mirror of a scaled point is the scaled mirror), and starts snap to nav-cell centres (CELL = 20),
+ * the second as the exact mirror of the first, so the two seats stay mirrors.
+ */
+function shrink(m: OwMap): OwMap {
+  const kx = SW / W;
+  const ky = SH / H;
+  // Round each half from its own edge, so a point and its mirror image round to exact mirrors.
+  const axis = (v: number, size: number, k: number, real: number) =>
+    v <= size / 2 ? Math.round(v * k) : real - Math.round((size - v) * k);
+  const pt = (p: Vec): Vec => ({ x: axis(p.x, W, kx, SW), y: axis(p.y, H, ky, SH) });
+  const cell = (v: number) => Math.floor(v / 20) * 20 + 10;
+  const first = { x: cell(m.starts[0]!.x * kx), y: cell(m.starts[0]!.y * ky) };
+  return {
+    ...m,
+    width: SW,
+    height: SH,
+    terrain: m.terrain.map((t) => ({ ...t, points: t.points.map(pt) })),
+    starts: [first, { x: SW - first.x, y: SH - first.y }],
+    rifts: m.rifts.map((r) => ({ x: r.x * kx, y: r.y * ky })),
+  };
+}
+
+/** A point on the 2400 × 1600 drawing sheet, at real map size (for tests and tools). */
+export const fromSheet = (x: number, y: number): Vec => ({
+  x: Math.round((x * SW) / W),
+  y: Math.round((y * SH) / H),
+});
+
 /** A terrain polygon and its point-mirrored twin. */
 const pair = (kind: TerrainPoly['kind'], points: Vec[]): TerrainPoly[] => [
   { kind, points },
@@ -149,7 +185,7 @@ const pair = (kind: TerrainPoly['kind'], points: Vec[]): TerrainPoly[] => [
  * Dry Highlands: no water at all. Ridges of forest break up open ground, with the one rift in
  * the middle. Tidecourt has no harbours or boats here, only its land army.
  */
-export const DRY_HIGHLANDS: OwMap = {
+export const DRY_HIGHLANDS: OwMap = shrink({
   id: 'dry-highlands',
   name: 'Dry Highlands',
   width: W,
@@ -165,37 +201,38 @@ export const DRY_HIGHLANDS: OwMap = {
     { x: W - 510, y: H - 830 },
   ],
   rifts: [{ x: W / 2, y: H / 2 }],
-};
+});
 
 /**
  * Twin Isles: two small islands in open sea, far too far apart to bridge: the war is fought by
  * fliers and ships (and whatever can swim or be ferried). The one rift sits on a rock in the
- * middle, out of bridge reach from either island (about 340 of open water each side).
+ * middle, out of bridge reach from either island (about 330 of open water each side, at real
+ * size).
  */
-export const TWIN_ISLES: OwMap = {
+export const TWIN_ISLES: OwMap = shrink({
   id: 'twin-isles',
   name: 'Twin Isles',
   width: W,
   height: H,
   terrain: [
     { kind: 'water', points: poly(0, 0, W, 0, W, H, 0, H) },
-    ...pair('land', blob(520, 800, 290, 420, 0.04)),
-    { kind: 'land', points: blob(W / 2, H / 2, 50, 50, 0.02, 16) },
-    ...pair('forest', blob(470, 500, 90, 70)),
-    ...pair('forest', blob(560, 1110, 80, 70)),
+    ...pair('land', blob(400, 800, 248, 430, 0.04)),
+    { kind: 'land', points: blob(W / 2, H / 2, 64, 64, 0.02, 16) },
+    ...pair('forest', blob(400, 500, 80, 70)),
+    ...pair('forest', blob(470, 1110, 70, 70)),
   ],
   starts: [
-    { x: 410, y: 810 },
-    { x: W - 410, y: H - 810 },
+    { x: 500, y: 810 },
+    { x: W - 500, y: H - 810 },
   ],
   rifts: [{ x: W / 2, y: H / 2 }],
-};
+});
 
 /**
  * Lake Heart: a great lake fills the middle, and the map's one rift sits on an islet at its heart,
- * about 290 from the north and south shores (a bridge reaches). Land runs round the lake.
+ * about 190 from the north and south shores (a bridge reaches). Land runs round the lake.
  */
-export const LAKE_HEART: OwMap = {
+export const LAKE_HEART: OwMap = shrink({
   id: 'lake-heart',
   name: 'Lake Heart',
   width: W,
@@ -208,11 +245,11 @@ export const LAKE_HEART: OwMap = {
     ...pair('forest', blob(1700, 230, 160, 80)),
   ],
   starts: [
-    { x: 290, y: 870 },
-    { x: W - 290, y: H - 870 },
+    { x: 290, y: 900 },
+    { x: W - 290, y: H - 900 },
   ],
   rifts: [{ x: W / 2, y: H / 2 }],
-};
+});
 
 // Deepwood's clearings: a home clearing each, one in the middle with the rift, and a lake glade on
 // each side. Trails join them (Brutes can't go through the trees).
@@ -229,13 +266,13 @@ const creekPath = [
   { x: 1120, y: 250 },
   { x: 1030, y: 300 },
 ];
-const creek = ribbon(creekPath, 34);
+const creek = ribbon(creekPath, 34 / SHRINK);
 
 /**
  * Deepwood: forest everywhere but for a few clearings, two with lakes, joined by trails. Two small
  * ponds sit in the trees, and a thin creek feeds each lake glade.
  */
-export const DEEPWOOD: OwMap = {
+export const DEEPWOOD: OwMap = shrink({
   id: 'deepwood',
   name: 'Deepwood',
   width: W,
@@ -246,10 +283,10 @@ export const DEEPWOOD: OwMap = {
     ...pair('clearing', blob(homeGlade.x, homeGlade.y, 290, 260)),
     ...pair('clearing', blob(lakeGlade.x, lakeGlade.y, 260, 200)),
     ...pair('clearing', blob(sideGlade.x, sideGlade.y, 170, 140)),
-    ...pair('clearing', strip(homeGlade, lakeGlade, 80)),
-    ...pair('clearing', strip(homeGlade, sideGlade, 80)),
-    ...pair('clearing', strip(lakeGlade, mid, 80)),
-    ...pair('clearing', strip(sideGlade, mid, 80)),
+    ...pair('clearing', strip(homeGlade, lakeGlade, 80 / SHRINK)),
+    ...pair('clearing', strip(homeGlade, sideGlade, 80 / SHRINK)),
+    ...pair('clearing', strip(lakeGlade, mid, 80 / SHRINK)),
+    ...pair('clearing', strip(sideGlade, mid, 80 / SHRINK)),
     ...pair('water', blob(lakeGlade.x + 40, lakeGlade.y - 10, 130, 90, 0.05)),
     ...pair('water', blob(620, 230, 70, 50, 0.08)),
     ...pair('water', creek),
@@ -259,7 +296,7 @@ export const DEEPWOOD: OwMap = {
     { x: W - 410, y: H - 810 },
   ],
   rifts: [mid],
-};
+});
 
 export const OW_MAPS: Record<string, OwMap> = {
   [RIVER_CROSSING.id]: RIVER_CROSSING,

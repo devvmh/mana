@@ -15,6 +15,7 @@ import {
   planBridge,
   canTrain,
   dist,
+  fromSheet,
 } from '../src/index.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number) => {
@@ -41,19 +42,19 @@ const ok = (s: OwState, cmd: OwCommand) => {
   return r.state;
 };
 
-/** A boat on the river at y 610, with a spot on the west bank beside it. */
+/** A boat on the river (y 610 on the map sheet), with a spot on the west bank beside it. */
 function river(f1: string, boat: string) {
   const m = newMatch({ seed: 'ferry', factions: { p1: f1, p2: 'thornwild' } });
   const s = m.ow;
   s.units = {};
   s.buildings = {};
   s.activePlayer = 'p1';
-  const y = 610;
-  let x = 900;
-  while (exactClearance(s.map, { x, y }, 'naval') < 20) x += 2;
+  const { y } = fromSheet(0, 610);
+  let x = fromSheet(900, 0).x;
+  while (exactClearance(s.map, { x, y }, 'naval') < 20 && x < s.map.width) x += 2;
   const c = put(s, boat, 'p1', x + 4, y);
   let bx = x - 34;
-  while (exactClearance(s.map, { x: bx, y }, 'ground') < 12) bx -= 2;
+  while (exactClearance(s.map, { x: bx, y }, 'ground') < 12 && bx > 0) bx -= 2;
   return { s, c, bank: { x: bx, y } };
 }
 
@@ -156,7 +157,7 @@ describe('bridges launch boats', () => {
     // Walk west from the builder to the island's shore, then 60 out to sea.
     let x = builder.pos.x;
     const y = builder.pos.y;
-    while (exactClearance(s.map, { x, y }, 'ground') >= 0) x -= 2;
+    while (exactClearance(s.map, { x, y }, 'ground') >= 0 && x > 0) x -= 2;
     const at = { x: x - 60, y };
     const span = planBridge(s.map, at);
     expect(span).not.toBeNull();
