@@ -439,6 +439,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const home = sov?.pos ?? hall?.pos;
       if (home && dist(home, u.pos) > 60) return stepToward(s, u, home, 40);
     }
+    // Builders with siege power (Skyhold's) knock down enemy buildings within reach.
+    if ((unitDef(u).vsBuildings ?? 1) >= 2) {
+      const wreck = attackableTargets(s, u).find((t) => !!s.buildings[t.id]);
+      if (wreck) return { type: 'attack', unitId: u.id, targetId: wreck.id };
+    }
     // A Coral-shaper launches the Fishing Boat (its stand-in for a granary): right here if there's
     // water beside it, else it swims to open water near home first.
     const boat = (unitDef(u).trains ?? []).find((id) => (UNIT_DEFS[id]?.foodBonus ?? 0) > 0);

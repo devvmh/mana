@@ -57,6 +57,8 @@ export type UnitDef = {
   faction: string;
   /** Too big to push through forests at all. */
   bulky?: boolean;
+  /** Damage multiplier against buildings and bridges (siege power), on top of the attack type's. */
+  vsBuildings?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
   name: string;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  damage,
   friendsInFire,
   applyHellCommand,
   applyOwCommand,
@@ -249,5 +250,47 @@ describe('new keywords', () => {
     r = applyOwCommand(r.state, { type: 'endTurn' });
     r = r.ok ? applyOwCommand(r.state, { type: 'endTurn' }) : r;
     expect(r.ok && r.state.burns).toHaveLength(0);
+  });
+});
+
+describe('siege power', () => {
+  const hall = {
+    id: 'h',
+    owner: 'p2',
+    pos: { x: 0, y: 0 },
+    radius: 30,
+    hp: 40,
+    armor: 'structure' as const,
+    fortified: false,
+    building: true,
+  };
+  const unit = (defId: string) =>
+    ({
+      id: 'u',
+      defId,
+      owner: 'p1',
+      pos: { x: 0, y: 0 },
+      hp: 10,
+      movesLeft: 0,
+      hasAttacked: false,
+      movedThisTurn: false,
+    }) as unknown as OwUnit;
+  it('Skyhold hits buildings harder, its Builders hardest; Pyromancers burn them double', () => {
+    // Spearman: 5 melee × 0.6 vs structures × 1.5 = 4.5, rounds to 5 (was 3).
+    expect(damage(unit('sky-spearman'), hall)).toBe(5);
+    // Builder: 2 × 0.6 × 4 = 4.8, rounds to 5 (was 1).
+    expect(damage(unit('sky-builder'), hall)).toBe(5);
+    expect(damage(unit('cin-builder'), hall)).toBe(1);
+    // Pyromancer: 5 magic × 1 × 2 = 10.
+    expect(damage(unit('cin-pyromancer'), hall)).toBe(10);
+    // Thornwild: no siege.
+    expect(damage(unit('thorn-wolfkin'), hall)).toBe(
+      UNIT_DEFS['thorn-wolfkin']!.attack * 0.6 >= 1
+        ? Math.round(UNIT_DEFS['thorn-wolfkin']!.attack * 0.6)
+        : 1,
+    );
+    // Not against units: a Spearman hits a Spearman as before.
+    const spear = { ...hall, armor: 'heavy' as const, building: false };
+    expect(damage(unit('sky-spearman'), spear)).toBe(4);
   });
 });

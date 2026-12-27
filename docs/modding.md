@@ -50,6 +50,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `air`                                             | Flies. Ignores terrain, and only `ranged`, `magic` and `antiair` attacks can hit it.                                                                        |
 | `domain`                                          | `ground` (land only), `naval` (water only) or `amphibious` (both). Nothing blocks amphibious units.                                                         |
 | `bulky`                                           | `true` keeps the unit out of forests entirely.                                                                                                              |
+| `vsBuildings`                                     | Siege power: damage to buildings and bridges is multiplied by this (default 1). Skyhold's units have 1.5, its Builders 4, the Pyromancer 2.                 |
 | `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                             |
 | `builder`                                         | Can raise buildings.                                                                                                                                        |
 | `trains`                                          | A mobile trainer: unit ids it can call up beside itself, as its action, at their plain cost. Thornwild's Elders and Tidecourt's Coral-shaper work this way. |

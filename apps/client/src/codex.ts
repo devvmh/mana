@@ -125,10 +125,11 @@ export function unitStats(d: UnitDef): string {
 
 /** Terrain rules for a unit, in the same "Name: rule" form as keywords. */
 export function terrainTraits(d: UnitDef): string[] {
-  if (d.air) return [];
+  const siege = d.vsBuildings ?? 1;
+  const out: string[] = siege !== 1 ? [`Siege: ×${siege} damage to buildings and bridges`] : [];
+  if (d.air) return out;
   if (d.domain === 'naval')
-    return d.stride?.includes('water') ? ['Swift swimmer: double speed in water'] : [];
-  const out: string[] = [];
+    return d.stride?.includes('water') ? [...out, 'Swift swimmer: double speed in water'] : out;
   if (d.bulky) out.push('Bulky: too big to enter forests');
   if (d.stride?.includes('forest')) out.push('Woodland stride: full speed in forests (others pay double)');
   if (d.stride?.includes('beach')) out.push('Shore stride: full speed on beaches (others pay half again)');

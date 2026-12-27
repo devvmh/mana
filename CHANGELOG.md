@@ -2,6 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Siege power** (`vsBuildings`, a unit's damage multiplier against buildings and bridges):
+  - Skyhold's units hit buildings 1.5× as hard (a Spearman does 5 to a Hall, was 3).
+  - Skyhold Builders hit them 4× as hard (5, was 1), and the computer's Builders knock down enemy buildings within reach.
+  - Pyromancers burn buildings double (10).
+  - Thornwild stays poor against buildings.
 - **The computer adapts to the map.** It works out which of its units can actually get at the enemy (fliers always can; ships, swimmers and walkers depend on the water). When its ground army is cut off, as on Twin Isles:
   - it builds the buildings whose units can get there first;
   - it values units that can't reach at a quarter and buys up to 3 ferries;

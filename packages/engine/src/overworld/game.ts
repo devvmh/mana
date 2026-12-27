@@ -411,7 +411,8 @@ export function damage(a: OwUnit, b: Target, factor = 1): number {
   if (mult <= 0) return 0;
   const fort = b.fortified ? FORTIFY_FACTOR : 1;
   const fire = b.flammable && unitDef(a).keywords.includes('burn') ? FIRE_MULT : 1;
-  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor * fire) - (b.guard ?? 0));
+  const siege = b.armor === 'structure' ? (unitDef(a).vsBuildings ?? 1) : 1;
+  return Math.max(1, Math.round(unitDef(a).attack * mult * fort * factor * fire * siege) - (b.guard ?? 0));
 }
 
 export type AttackPreview = {

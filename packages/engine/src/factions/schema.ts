@@ -51,6 +51,14 @@ const UnitSchema = z.object({
     .describe('Surface movement: land only, water only, or both.'),
   keywords: z.array(Keyword).default([]).describe('Abilities from the shared vocabulary (docs/modding.md).'),
   bulky: z.boolean().default(false).describe('Too big to enter forests.'),
+  vsBuildings: z
+    .number()
+    .min(0)
+    .max(10)
+    .default(1)
+    .describe(
+      'Siege power: damage against buildings and bridges is multiplied by this, on top of the attack type.',
+    ),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
   trains: z
