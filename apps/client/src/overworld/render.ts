@@ -785,7 +785,7 @@ export class OwRenderer {
     const { x, y } = pose?.pos ?? u.pos;
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
     // A carrier with a rider aboard has its own picture (the rider on its back), if painted.
-    const tex = (u.cargo ? artTexture(`${u.defId}-loaded`) : undefined) ?? artTexture(u.defId);
+    const tex = (u.cargo?.length ? artTexture(`${u.defId}-loaded`) : undefined) ?? artTexture(u.defId);
     const camo = camouflaged(s, u);
     const body = tex ? 0x231c19 : color;
     const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };

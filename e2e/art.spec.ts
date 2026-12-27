@@ -13,7 +13,7 @@ const faction = (id: string): Faction =>
   );
 
 /** Units still waiting on a painting (docs/sprites.md). Remove an id once its art lands. */
-const AWAITING_ART = new Set<string>([]);
+const AWAITING_ART = new Set<string>(['cin-galley', 'cin-dock', 'sky-ferry', 'sky-dock']);
 
 const SHARED = [
   'hell-delver',

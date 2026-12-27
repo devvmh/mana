@@ -15,6 +15,9 @@ import {
   calledCost,
   camouflaged,
   unloadSpots,
+  aboard,
+  capacityOf,
+  deckStriker,
   canBoard,
   applyOwCommand,
   canScorch,
@@ -322,7 +325,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // Cut off from the enemy? Buildings whose units can get there (an aerie, a harbour) come first.
     const reaches = (role: string) =>
       (BUILDING_DEFS[forRole(s, me, role) ?? '']?.trains ?? []).some((id) => defReaches(s, me, id));
-    const plan = cutOff(s, me)
+    const isCutOff = cutOff(s, me);
+    const plan = isCutOff
       ? [...order].sort(
           (a, b) => Number(reaches(b) && b !== 'barracks') - Number(reaches(a) && a !== 'barracks'),
         )
@@ -331,6 +335,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const def = forRole(s, me, id);
       if (!def) continue; // this faction has no such building
       if (!placeable(s, me, def)) continue; // nowhere to put it on this map
+      // A dock that only launches ferries is wasted mana while the army can walk there.
+      const trains = BUILDING_DEFS[def]?.trains ?? [];
+      // Cut off, fliers first: a ferry full of infantry is easy to sink.
+      const ferries = trains.length > 0 && trains.every((t) => UNIT_DEFS[t]?.keywords.includes('carry'));
+      if (ferries && (!isCutOff || (forRole(s, me, 'aerie') && count('aerie') === 0))) continue;
       if (id === 'granary' && count('granary') >= wantGranaries) continue;
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
@@ -578,6 +587,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       return m;
     }, {});
     const total = Math.max(1, enemies.length);
+    const offeredNow = Object.values(s.buildings)
+      .filter((b) => b.owner === me && b.remaining === 0)
+      .flatMap((b) => buildingDef(b).trains);
+    const flierOffered = offeredNow.some((o) => UNIT_DEFS[o]?.air && (UNIT_DEFS[o]?.attack ?? 0) > 0);
     const value = (id: string) => {
       const d = UNIT_DEFS[id];
       if (!d) return -Infinity;
@@ -594,7 +607,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       // Cut off from the enemy, units that can't get there only defend: worth a quarter, and a
       // ferry is worth three times as much.
       const reach = !isCutOff || defReaches(s, me, id) ? 1 : 0.25;
-      const ferry = d.keywords.includes('carry') && isCutOff ? 3 : 1;
+      const ferry = d.keywords.includes('carry') && isCutOff && !flierOffered ? 3 : 1;
       return ((prefer[id] ?? 1) * d.cost * (0.25 + vsArmy) * reach * ferry) / (1 + diversity * have);
     };
     const builders = units.filter((u) => unitDef(u).builder).length;
@@ -702,8 +715,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const tu = s.units[t.id] ?? s.buildings[t.id];
       return d.keywords.includes('burn') && !!tu && friendsInFire(s, me, tu.pos, u.id).length > 0;
     };
+    // A Fighting deck strikes with whoever aboard hits hardest; the carrier takes any strike back.
+    const striker = (id: string) => (d.keywords.includes('deck') ? deckStriker(s, u, id) : u) ?? u;
     const targets = attackableTargets(s, u)
-      .map((t) => ({ t, p: previewAttack(s, u, t.id)! }))
+      .map((t) => ({ t, p: previewAttack(s, striker(t.id), t.id, u)! }))
       .filter(({ p }) => !p.attackerDies || p.kills)
       .filter(({ t, p }) => p.kills || !scorchesFriends(t))
       .sort((a, b) => score(b.t, b.p) - score(a.t, a.p));
@@ -902,11 +917,13 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const walk = goalDistance(s, u, goal)(u.pos);
     if (!(walk > straight * 1.6 && walk - straight > 250)) return null;
     const carriers = Object.values(s.units)
-      .filter((c) => c.owner === me && unitDef(c).keywords.includes('carry') && !c.cargo)
+      .filter((c) => c.owner === me && aboard(c).length < capacityOf(unitDef(c)))
       .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos));
     const ready = carriers.find((c) => canBoard(s, u.id, c.id) === null);
     if (ready) return { type: 'board', unitId: u.id, carrierId: ready.id };
-    const near = carriers.find((c) => dist(c.pos, u.pos) < u.movesLeft + 60);
+    // Close by, or no way to walk there at all (an island)? Go and meet it at the water's edge.
+    const cutOff = walk >= 1e5;
+    const near = carriers.find((c) => cutOff || dist(c.pos, u.pos) < u.movesLeft + 60);
     if (!near) return null;
     const step = stepToward(s, u, near.pos, unitDef(near).radius + d.radius + 8);
     return step;
@@ -916,10 +933,33 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
    * A carrier (the Thresher): with a rider aboard, swim toward the enemy and land it on the far
    * shore; empty, keep close to a land unit that has a long walk ahead.
    */
+  /** Carriers that already waited for more riders, with how many were aboard then. */
+  const waited = new Map<string, number>();
   function carrierCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
     const enemySov = Object.values(s.units).find((o) => o.owner !== me && unitDef(o).sovereign);
-    if (u.cargo) {
-      // Carry the rider to the nearest enemy on land (or their Sovereign).
+    const riders = aboard(u);
+    // Room for more and friends close by who'd ride? Wait one turn for them to climb aboard.
+    if (riders.length && riders.length < capacityOf(unitDef(u)) && waited.get(u.id) !== riders.length) {
+      const room = unitDef(u).radius + 140;
+      const more = Object.values(s.units).some((o) => {
+        const od = unitDef(o);
+        return (
+          o.owner === me &&
+          !od.air &&
+          (od.domain ?? 'ground') === 'ground' &&
+          !od.builder &&
+          !od.sovereign &&
+          od.attack > 0 &&
+          dist(o.pos, u.pos) < room
+        );
+      });
+      if (more) {
+        waited.set(u.id, riders.length);
+        return null;
+      }
+    }
+    if (riders.length) {
+      // Carry the riders to the nearest enemy on land (or their Sovereign), and land them one by one.
       const foe = Object.values(s.units)
         .filter((o) => o.owner !== me && !unitDef(o).air && (unitDef(o).domain ?? 'ground') !== 'naval')
         .sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0];
@@ -973,8 +1013,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         unitDef(u).attack > 0,
     );
     for (const u of mine) {
-      // Unarmed food boats stay home, safe on the water where they were launched.
-      if (unitDef(u).attack <= 0) continue;
+      // Unarmed food boats stay home, safe on the water where they were launched. (Unarmed ferries sail.)
+      if (unitDef(u).attack <= 0 && !unitDef(u).keywords.includes('carry')) continue;
       const cmd =
         unitDef(u).builder && !u.hasAttacked ? builderCommand(ow, me, u) : armyCommand(ow, me, u, army);
       // One move per unit per turn (then it may still attack), so a stuck plan can't loop forever.

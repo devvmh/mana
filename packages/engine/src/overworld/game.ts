@@ -426,7 +426,13 @@ export type AttackPreview = {
   splash: number;
 };
 
-export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPreview | null {
+/** `body` takes any strike back: the attacker itself, or the carrier it fights from (a Fighting deck). */
+export function previewAttack(
+  s: OwState,
+  a: OwUnit,
+  targetId: string,
+  body: OwUnit = a,
+): AttackPreview | null {
   const b = targetOf(s, targetId);
   if (!b) return null;
   const dmg = damage(a, b);
@@ -435,7 +441,7 @@ export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPr
   let ret = 0;
   if (bu && !kills) {
     const db = unitDef(bu);
-    const aTarget = targetOf(s, a.id)!;
+    const aTarget = targetOf(s, body.id)!;
     // Ambush, or Camouflage attacking from a forest: the target never sees it coming.
     const ambush = unitDef(a).keywords.includes('ambush') || camouflaged(s, a);
     if (
@@ -450,7 +456,7 @@ export function previewAttack(s: OwState, a: OwUnit, targetId: string): AttackPr
     }
   }
   const splash = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b).length : 0;
-  return { damage: dmg, kills, retaliation: ret, attackerDies: ret >= a.hp, splash };
+  return { damage: dmg, kills, retaliation: ret, attackerDies: ret >= body.hp, splash };
 }
 
 function splashTargets(s: OwState, a: OwUnit, target: Target): Target[] {
@@ -527,12 +533,57 @@ const visibleTo = (s: OwState, a: OwUnit, t: Target): boolean => {
 };
 
 export function attackableTargets(s: OwState, u: OwUnit): Target[] {
-  if (!canActOw(s, u) || u.hasAttacked) return [];
+  if (!canActOw(s, u)) return [];
+  if (unitDef(u).keywords.includes('deck')) {
+    const seen = new Set<string>();
+    return deckRiders(u).flatMap((r) =>
+      riderTargets(s, u, r).filter((t) => !seen.has(t.id) && !!seen.add(t.id)),
+    );
+  }
+  if (u.hasAttacked) return [];
   const d = unitDef(u);
   if (d.attack <= 0) return []; // unarmed (a Fishing Boat)
   return allTargets(s).filter(
     (o) => o.owner !== u.owner && canHit(d, o.armor) && inRange(u, o) && visibleTo(s, u, o),
   );
+}
+
+/** The units aboard a carrier (older saves held a single rider, not a list). */
+export function aboard(u: OwUnit): OwUnit[] {
+  const c = u.cargo as OwUnit[] | OwUnit | undefined;
+  return !c ? [] : Array.isArray(c) ? c : [c];
+}
+
+/** A rider aboard `c`: the one asked for, or the first. */
+const riderOf = (c: OwUnit, riderId?: string): OwUnit | undefined =>
+  aboard(c).find((r) => riderId === undefined || r.id === riderId);
+
+/** How many units fit aboard this kind of carrier. */
+export const capacityOf = (d: UnitDef): number => (d.keywords.includes('carry') ? (d.capacity ?? 1) : 0);
+
+/** A Fighting deck: the armed riders that haven't struck yet this turn. */
+export function deckRiders(c: OwUnit): OwUnit[] {
+  if (!unitDef(c).keywords.includes('deck')) return [];
+  return aboard(c).filter((r) => !r.hasAttacked && unitDef(r).attack > 0);
+}
+
+/** What a rider can hit from the deck: its own range, measured from the carrier's hull. */
+export function riderTargets(s: OwState, c: OwUnit, r: OwUnit): Target[] {
+  const rd = unitDef(r);
+  return allTargets(s).filter(
+    (o) => o.owner !== c.owner && canHit(rd, o.armor) && gap(c, o) <= rd.range + 0.01 && visibleTo(s, c, o),
+  );
+}
+
+/** The rider that strikes `targetId` hardest from the deck (or the one asked for), if any can. */
+export function deckStriker(s: OwState, c: OwUnit, targetId: string, riderId?: string): OwUnit | null {
+  const b = targetOf(s, targetId);
+  if (!b) return null;
+  const able = deckRiders(c).filter(
+    (r) =>
+      (riderId === undefined || r.id === riderId) && riderTargets(s, c, r).some((t) => t.id === targetId),
+  );
+  return able.sort((x, y) => damage(y, b) - damage(x, b))[0] ?? null;
 }
 
 /** Heal: an action that restores HP to wounded friendly units around the healer (not itself). */
@@ -591,9 +642,8 @@ function removeTarget(s: OwState, id: string, events: OwEvent[]) {
       s.winner = winner;
       if (winner) events.push({ t: 'gameEnded', winner });
     }
-    // A carrier's rider goes down with it.
-    const rider = u.cargo;
-    if (rider) {
+    // A carrier's riders go down with it.
+    for (const rider of aboard(u)) {
       s.units[rider.id] = rider;
       events.push({ t: 'drowned', unitId: rider.id });
       removeTarget(s, rider.id, events);
@@ -1257,7 +1307,9 @@ export function canBoard(s: OwState, unitId: string, carrierId: string): string 
   const d = unitDef(u);
   const cd = unitDef(c);
   if (!cd.keywords.includes('carry')) return `${cd.name} can't carry anyone`;
-  if (c.cargo) return `${cd.name} is already carrying someone`;
+  const room = capacityOf(cd);
+  if (aboard(c).length >= room)
+    return room > 1 ? `${cd.name} is full` : `${cd.name} is already carrying someone`;
   if (d.air || d.domain === 'naval' || d.keywords.includes('carry')) return `${d.name} can't ride`;
   if (u.movesLeft <= 0) return 'no movement left';
   if (dist(u.pos, c.pos) - d.radius - cd.radius > BOARD_REACH) return 'too far away to climb aboard';
@@ -1265,11 +1317,11 @@ export function canBoard(s: OwState, unitId: string, carrierId: string): string 
 }
 
 /** Can a carrier put its rider ashore at `to`? Null if so, else why not. */
-export function canUnload(s: OwState, carrierId: string, to: Vec): string | null {
+export function canUnload(s: OwState, carrierId: string, to: Vec, riderId?: string): string | null {
   const c = s.units[carrierId];
   if (!c || !canActOw(s, c)) return 'not your unit';
-  const rider = c.cargo;
-  if (!rider) return 'nobody aboard';
+  const rider = riderOf(c, riderId);
+  if (!rider) return riderId ? 'not aboard' : 'nobody aboard';
   const r = unitDef(rider).radius;
   if (dist(c.pos, to) - unitDef(c).radius - r > BOARD_REACH) return 'too far from the carrier';
   if (!siteClear(s, to, r)) return 'no room to land there';
@@ -1277,18 +1329,56 @@ export function canUnload(s: OwState, carrierId: string, to: Vec): string | null
 }
 
 /** Landing spots for a carrier's rider, around the carrier (for bots and hints). */
-export function unloadSpots(s: OwState, carrierId: string): Vec[] {
+export function unloadSpots(s: OwState, carrierId: string, riderId?: string): Vec[] {
   const c = s.units[carrierId];
-  const rider = c?.cargo;
+  const rider = c && riderOf(c, riderId);
   if (!c || !rider) return [];
   const ring = unitDef(c).radius + unitDef(rider).radius + BOARD_REACH / 2;
   const spots: Vec[] = [];
   for (let i = 0; i < 24; i++) {
     const a = (i / 24) * Math.PI * 2;
     const p = roundVec({ x: c.pos.x + ring * Math.cos(a), y: c.pos.y + ring * Math.sin(a) });
-    if (!canUnload(s, carrierId, p)) spots.push(p);
+    if (!canUnload(s, carrierId, p, rider.id)) spots.push(p);
   }
   return spots;
+}
+
+/** `a` strikes `b`; `body` (a itself, or the carrier it fights from) takes any strike back. */
+function strike(s: OwState, a: OwUnit, body: OwUnit, b: Target, events: OwEvent[]): void {
+  const p = previewAttack(s, a, b.id, body)!;
+  const splashed = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b) : [];
+  // Striking from the trees gives a camouflaged unit away (until it moves again).
+  if (camouflaged(s, a)) a.revealed = true;
+  hurt(s, b.id, p.damage);
+  body.hp -= p.retaliation;
+  a.hasAttacked = true;
+  const kw = unitDef(a).keywords;
+  // Move-then-act: attacking ends movement, unless Dash (keep it) or Escape (a fresh half move).
+  if (kw.includes('escape')) a.movesLeft = Math.round(unitDef(a).move / 2);
+  else if (!kw.includes('dash')) a.movesLeft = 0;
+  events.push({
+    t: 'attacked',
+    attackerId: body.id,
+    targetId: b.id,
+    damage: p.damage,
+    killed: hpOf(s, b.id) <= 0,
+    retaliation: p.retaliation,
+    attackerKilled: body.hp <= 0,
+    ...(body !== a ? { riderId: a.id } : {}),
+  });
+  for (const o of splashed) {
+    const dmg = damage(a, o, SPLASH_FACTOR);
+    hurt(s, o.id, dmg);
+    const killed = hpOf(s, o.id) <= 0;
+    events.push({ t: 'splashed', unitId: o.id, damage: dmg, killed });
+    if (killed) removeTarget(s, o.id, events);
+  }
+  const killedTarget = hpOf(s, b.id) <= 0;
+  if (killedTarget) removeTarget(s, b.id, events);
+  if (body.hp <= 0) removeTarget(s, body.id, events);
+  // Persist: a kill earns another attack.
+  else if (killedTarget && kw.includes('persist')) a.hasAttacked = false;
+  if (kw.includes('burn')) light(s, a.owner, b.pos, events);
 }
 
 const fail = (error: string): OwApplyResult => ({ ok: false, error });
@@ -1345,41 +1435,19 @@ export function applyOwCommand(
       if (!a || a.owner !== s.activePlayer) return fail('not your unit');
       const b = targetOf(s, cmd.targetId);
       if (!b || b.owner === a.owner) return fail('no such enemy');
+      // A Fighting deck: one of the riders strikes, with its own weapon, from the carrier.
+      if (unitDef(a).keywords.includes('deck')) {
+        const r = deckStriker(s, a, b.id, cmd.riderId);
+        if (!r)
+          return fail(deckRiders(a).length ? 'nobody aboard can reach that' : 'nobody aboard can fight now');
+        r.pos = { ...a.pos };
+        strike(s, r, a, b, events);
+        a.movesLeft = 0;
+        break;
+      }
       if (a.hasAttacked) return fail('already attacked this turn');
       if (!attackableTargets(s, a).some((t) => t.id === b.id)) return fail('target out of range');
-      const p = previewAttack(s, a, b.id)!;
-      const splashed = unitDef(a).keywords.includes('splash') ? splashTargets(s, a, b) : [];
-      // Striking from the trees gives a camouflaged unit away (until it moves again).
-      if (camouflaged(s, a)) a.revealed = true;
-      hurt(s, b.id, p.damage);
-      a.hp -= p.retaliation;
-      a.hasAttacked = true;
-      const kw = unitDef(a).keywords;
-      // Move-then-act: attacking ends movement, unless Dash (keep it) or Escape (a fresh half move).
-      if (kw.includes('escape')) a.movesLeft = Math.round(unitDef(a).move / 2);
-      else if (!kw.includes('dash')) a.movesLeft = 0;
-      events.push({
-        t: 'attacked',
-        attackerId: a.id,
-        targetId: b.id,
-        damage: p.damage,
-        killed: hpOf(s, b.id) <= 0,
-        retaliation: p.retaliation,
-        attackerKilled: a.hp <= 0,
-      });
-      for (const o of splashed) {
-        const dmg = damage(a, o, SPLASH_FACTOR);
-        hurt(s, o.id, dmg);
-        const killed = hpOf(s, o.id) <= 0;
-        events.push({ t: 'splashed', unitId: o.id, damage: dmg, killed });
-        if (killed) removeTarget(s, o.id, events);
-      }
-      const killedTarget = hpOf(s, b.id) <= 0;
-      if (killedTarget) removeTarget(s, b.id, events);
-      if (a.hp <= 0) removeTarget(s, a.id, events);
-      // Persist: a kill earns another attack.
-      else if (killedTarget && kw.includes('persist')) a.hasAttacked = false;
-      if (kw.includes('burn')) light(s, a.owner, b.pos, events);
+      strike(s, a, a, b, events);
       break;
     }
     case 'scorch': {
@@ -1491,17 +1559,19 @@ export function applyOwCommand(
       u.movedThisTurn = true;
       u.fortified = false;
       u.pos = { ...c.pos };
-      c.cargo = u;
+      c.cargo = [...aboard(c), u];
       events.push({ t: 'boarded', unitId: u.id, carrierId: c.id });
       break;
     }
     case 'unload': {
       const to = roundVec(cmd.to);
-      const why = canUnload(s, cmd.carrierId, to);
+      const why = canUnload(s, cmd.carrierId, to, cmd.riderId);
       if (why) return fail(why);
       const c = s.units[cmd.carrierId]!;
-      const u = c.cargo!;
-      delete c.cargo;
+      const u = riderOf(c, cmd.riderId)!;
+      const rest = aboard(c).filter((r) => r.id !== u.id);
+      if (rest.length) c.cargo = rest;
+      else delete c.cargo;
       // Landing takes the rest of the rider's move, but it can still strike from the beach.
       u.pos = to;
       u.movesLeft = 0;
@@ -1608,9 +1678,9 @@ export function applyOwCommand(
         u.movesLeft = unitDef(u).move;
         u.hasAttacked = false;
         u.movedThisTurn = false;
-        if (u.cargo) {
-          u.cargo.hasAttacked = false;
-          u.cargo.pos = { ...u.pos };
+        for (const r of aboard(u)) {
+          r.hasAttacked = false;
+          r.pos = { ...u.pos };
         }
       }
       for (const b of Object.values(s.buildings)) {

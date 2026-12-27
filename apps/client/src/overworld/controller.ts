@@ -21,6 +21,8 @@ import {
   friendsInFire,
   roundVec,
   unloadSpots,
+  aboard,
+  capacityOf,
   canTrainFrom,
   planRite,
   RITE_COST,
@@ -111,6 +113,8 @@ export class OwController {
   }
   /** A loaded carrier is choosing where to put its rider ashore. */
   private unloading = false;
+  /** Which rider the Unload is for (a carrier can hold several). */
+  private unloadRider: string | undefined;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
@@ -295,9 +299,14 @@ export class OwController {
       const b = before.buildings[id] ?? this.state.buildings[id];
       return b ? `${who(b.owner)} ${buildingDef(b).name}` : 'unit';
     };
+    const riderName = (carrierId: string, riderId: string) => {
+      const c = before.units[carrierId] ?? this.state.units[carrierId];
+      const r = c && aboard(c).find((o) => o.id === riderId);
+      return r ? unitDef(r).name : 'rider';
+    };
     switch (e.t) {
       case 'attacked':
-        return `${name(e.attackerId)} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}${
+        return `${name(e.attackerId)}${e.riderId ? ` (its ${riderName(e.attackerId, e.riderId)})` : ''} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}${
           e.retaliation
             ? `; takes ${e.retaliation} back${e.attackerKilled ? ' and <b class="red">dies</b>' : ''}`
             : ''
@@ -437,13 +446,15 @@ export class OwController {
     if (sel && this.unloading) {
       this.unloading = false;
       // Snap to the nearest landing spot if the tap was close to one.
-      const spots = unloadSpots(s, sel.id);
+      const spots = unloadSpots(s, sel.id, this.unloadRider);
       const near = spots.reduce<Vec | null>(
         (best, q) => (!best || dist(q, p) < dist(best, p) ? q : best),
         null,
       );
-      const to = canUnload(s, sel.id, roundVec(p)) === null ? p : near && dist(near, p) < 40 ? near : null;
-      if (to) this.dispatch({ type: 'unload', carrierId: sel.id, to });
+      const rider = this.unloadRider;
+      const to =
+        canUnload(s, sel.id, roundVec(p), rider) === null ? p : near && dist(near, p) < 40 ? near : null;
+      if (to) this.dispatch({ type: 'unload', carrierId: sel.id, to, riderId: rider });
       else {
         toast('Land on a green spot: solid ground right beside the carrier.');
         this.update();
@@ -767,7 +778,7 @@ export class OwController {
         .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
       showThreats: this.showThreats,
       viewer: this.viewer,
-      unloadSpots: this.unloading && this.selectedId ? unloadSpots(s, this.selectedId) : [],
+      unloadSpots: this.unloading && this.selectedId ? unloadSpots(s, this.selectedId, this.unloadRider) : [],
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,
     });
@@ -848,10 +859,23 @@ export class OwController {
           })
           .join('');
       }
-      if (sel.cargo) {
-        const rd = unitDef(sel.cargo);
-        info.innerHTML += `<br>Carrying <b>${rd.name}</b> · HP ${sel.cargo.hp}/${rd.hp}`;
-        buttons += `<button type="button" data-act="unload" aria-pressed="${this.unloading}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload</button>`;
+      const riders = aboard(sel);
+      if (riders.length) {
+        const room = capacityOf(d);
+        const deck = d.keywords.includes('deck');
+        info.innerHTML += `<br>Carrying${room > 1 ? ` ${riders.length}/${room}` : ''}: ${riders
+          .map((r) => {
+            const rd = unitDef(r);
+            const ready =
+              deck && rd.attack > 0 && !r.hasAttacked ? ' <span class="gold">ready to fight</span>' : '';
+            return `<b>${rd.name}</b> HP ${r.hp}/${rd.hp}${ready}`;
+          })
+          .join(' · ')}`;
+        for (const r of riders) {
+          const rd = unitDef(r);
+          const on = this.unloading && (this.unloadRider ?? riders[0]!.id) === r.id;
+          buttons += `<button type="button" data-unload="${r.id}" aria-pressed="${on}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload${riders.length > 1 ? ` ${rd.name}` : ''}</button>`;
+        }
       }
       for (const c of Object.values(s.units)) {
         if (c.owner !== me || c.id === sel.id || canBoard(s, sel.id, c.id) !== null) continue;
@@ -974,8 +998,10 @@ export class OwController {
         this.dispatch({ type: 'queue', unitId: sel.id, defId: btn.dataset.callAt, pos: sel.order });
       if (btn.dataset.board && sel)
         this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
-      if (btn.dataset.act === 'unload' && sel) {
-        this.unloading = !this.unloading;
+      if (btn.dataset.unload && sel) {
+        const same = this.unloading && this.unloadRider === btn.dataset.unload;
+        this.unloading = !same;
+        this.unloadRider = btn.dataset.unload;
         this.update();
       }
       if (btn.dataset.act === 'scorch' && sel) {

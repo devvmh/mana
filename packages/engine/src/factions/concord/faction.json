@@ -101,6 +101,23 @@
       "vsBuildings": 1.5,
       "cost": 11,
       "blurb": "The Concord’s pride: fast fliers that strike and keep moving."
+    },
+    {
+      "id": "sky-ferry",
+      "name": "Ferry",
+      "glyph": "Y",
+      "radius": 18,
+      "hp": 22,
+      "move": 200,
+      "range": 0,
+      "attack": 0,
+      "attackType": "ranged",
+      "armor": "heavy",
+      "domain": "naval",
+      "keywords": ["carry", "deck"],
+      "capacity": 3,
+      "cost": 9,
+      "blurb": "A broad-decked river ferry. Water only and unarmed, but it carries three, and those aboard fight from its deck with their own weapons. If it sinks, all aboard drown."
     }
   ],
   "buildings": [
@@ -192,6 +209,19 @@
       "buildTurns": 1,
       "bridge": true,
       "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile (2 HP), and fire burns it at double: if it falls, anyone on it drowns."
+    },
+    {
+      "id": "sky-dock",
+      "name": "Ferry Landing",
+      "glyph": "Ŀ",
+      "role": "harbor",
+      "radius": 22,
+      "hp": 22,
+      "cost": 8,
+      "buildTurns": 2,
+      "trains": ["sky-ferry"],
+      "nearWater": 20,
+      "blurb": "Built on the shore. Launches ferries onto the water beside it."
     }
   ],
   "start": {
@@ -222,7 +252,11 @@
         "dx": 40,
         "dy": 50
       },
-      { "defId": "sky-longbow", "dx": 10, "dy": 0 }
+      {
+        "defId": "sky-longbow",
+        "dx": 10,
+        "dy": 0
+      }
     ]
   },
   "hell": {
