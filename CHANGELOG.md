@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Resign.** A Resign button beside the turn banner (press twice) gives the game to the other side, at any time, even on their turn online or before anyone has joined. The game-over screen says who resigned, and finished games fold into their own list in the online menu.
 - **Boats.** Carriers can now hold several units (`capacity`). If a carrier sinks, everyone aboard drowns.
   - **Cinder Raft:** naval, a weak fixed attack (3), carries 5.
   - **Skyhold Galley:** naval and unarmed itself, carries 3. Its **Fighting deck** lets each unit aboard attack once a turn from it, with its own weapon and range (a Longbowman gives it 240); strikes back hit the Galley.

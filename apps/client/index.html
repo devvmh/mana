@@ -244,6 +244,10 @@
           >
           <button id="online-new" type="button" class="primary">New online match</button>
           <ul id="my-games"></ul>
+          <details id="my-finished" hidden>
+            <summary>Finished games (<span id="my-finished-count"></span>)</summary>
+            <ul id="my-finished-games"></ul>
+          </details>
         </section>
       </div>
     </div>
@@ -294,7 +298,7 @@
     <div id="ow-gameover" class="overlay" data-mode="skirmish" hidden>
       <div class="panel dialog" role="dialog" aria-labelledby="ow-winner">
         <h2 id="ow-winner"></h2>
-        <p class="muted">The enemy Sovereign has fallen.</p>
+        <p id="ow-gameover-why" class="muted">The enemy Sovereign has fallen.</p>
         <div class="actions">
           <button id="ow-again" type="button" class="primary">Play again</button>
           <button id="ow-replay" type="button" class="match-only">Watch the replay</button>
@@ -321,6 +325,7 @@
       </span>
       <button id="copy-invite" type="button" hidden>Copy invite link</button>
       <button id="peek" type="button"></button>
+      <button id="resign" type="button" class="small" hidden>Resign</button>
     </div>
 
     <div id="toast" class="panel" role="status" hidden></div>

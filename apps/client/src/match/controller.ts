@@ -644,6 +644,28 @@ export class MatchController {
     return true;
   }
 
+  /** Give up: the other side wins. Online it goes straight to the server, even out of turn. */
+  resign(): string | null {
+    const s = this.state;
+    if (this.replay || s.status !== 'playing') return 'The game is already over.';
+    const who = this.viewer;
+    if (!who) return 'You have no seat in this game.';
+    if (this.remote) {
+      this.remote.send({ type: 'resign', player: who }, s.version);
+      return null;
+    }
+    if (this.aiTurn) return 'Wait for the computer to finish its turn.';
+    const cmd: MatchCommand = { type: 'resign', player: who };
+    const r = applyMatchCommand(s, cmd);
+    if (!r.ok) return r.error;
+    this.state = r.state;
+    this.record(cmd);
+    this.ow.sync(r.state.ow, r.owEvents);
+    this.hell.sync(r.state.hell, r.hellEvents);
+    this.afterChange();
+    return null;
+  }
+
   /** Apply a match command and keep both controllers in step. */
   private run(cmd: MatchCommand): MatchApplyResult {
     if (this.remote) {
@@ -742,6 +764,12 @@ export class MatchController {
       this.renderBanner();
       const w = s.winner;
       $('ow-winner').textContent = `${w ? this.nameOf(w) : 'Nobody'} wins!`;
+      // No Sovereign fell: the loser gave up.
+      const loser = s.ow.playerOrder.find((p) => p !== w);
+      const sovAlive =
+        loser && Object.values(s.ow.units).some((u) => u.owner === loser && !u.demon && unitDef(u).sovereign);
+      $('ow-gameover-why').textContent =
+        loser && sovAlive ? `${this.nameOf(loser)} resigned.` : 'The enemy Sovereign has fallen.';
       $('ow-gameover').hidden = false;
       return;
     }
@@ -883,9 +911,30 @@ export class MatchController {
     peek.textContent = this.view === 'overworld' ? 'Peek at Hell' : 'Peek at Overworld';
     if (this.view !== s.phase) peek.textContent = `Back to ${s.phase === 'overworld' ? 'Overworld' : 'Hell'}`;
     $('phase-banner').dataset.peeking = String(this.view !== s.phase);
+    $('resign').hidden = !!this.replay || s.status !== 'playing' || (!!this.remote && !this.remote.seat);
   }
 
   private bindUi() {
+    // Resign asks twice: the first press arms it for a few seconds.
+    const resign = $<HTMLButtonElement>('resign');
+    let armed: ReturnType<typeof setTimeout> | null = null;
+    const disarm = () => {
+      if (armed) clearTimeout(armed);
+      armed = null;
+      resign.textContent = 'Resign';
+      resign.classList.remove('danger');
+    };
+    resign.addEventListener('click', () => {
+      if (!armed) {
+        resign.textContent = 'Really resign?';
+        resign.classList.add('danger');
+        armed = setTimeout(disarm, 4000);
+        return;
+      }
+      disarm();
+      const why = this.resign();
+      if (why) toast(why);
+    });
     $('peek').addEventListener('click', () => this.show(this.view === 'overworld' ? 'hell' : 'overworld'));
     $('ow-handoff-go').addEventListener('click', () => ($('ow-handoff').hidden = true));
     const watch = $<HTMLButtonElement>('ow-replay');
