@@ -59,6 +59,12 @@ const UnitSchema = z.object({
     .describe(
       'Siege power: damage against buildings and bridges is multiplied by this, on top of the attack type.',
     ),
+  vsAir: z
+    .number()
+    .min(0)
+    .max(3)
+    .optional()
+    .describe("Flak: hits fliers at this multiplier, whatever the attack type (default: the attack type's)."),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
   trains: z

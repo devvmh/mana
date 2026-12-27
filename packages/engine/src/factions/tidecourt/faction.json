@@ -114,6 +114,7 @@
       "armor": "heavy",
       "domain": "naval",
       "keywords": ["splash", "stiff"],
+      "vsAir": 0.8,
       "cost": 14,
       "blurb": "A war-beast of the deep. Water only: shells shores and buildings from the river."
     },

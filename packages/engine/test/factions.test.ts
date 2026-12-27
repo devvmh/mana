@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  attackableTargets,
+  canHit,
+  targetOf,
   damage,
   friendsInFire,
   applyHellCommand,
@@ -292,5 +295,20 @@ describe('siege power', () => {
     // Not against units: a Spearman hits a Spearman as before.
     const spear = { ...hall, armor: 'heavy' as const, building: false };
     expect(damage(unit('sky-spearman'), spear)).toBe(4);
+  });
+});
+
+describe('flak', () => {
+  it('the Leviathan can hit fliers (siege alone could not), at 0.8', () => {
+    const s = match().ow;
+    s.units = {};
+    s.buildings = {};
+    s.activePlayer = 'p1';
+    const lev = put(s, 'tide-leviathan', 'p1', 400, 400);
+    const griffon = put(s, 'sky-griffon', 'p2', 600, 400);
+    expect(attackableTargets(s, lev).map((t) => t.id)).toContain(griffon.id);
+    expect(damage(lev, targetOf(s, griffon.id)!)).toBe(Math.round(UNIT_DEFS['tide-leviathan']!.attack * 0.8));
+    // Other siege units still can't.
+    expect(canHit({ ...UNIT_DEFS['tide-leviathan']!, vsAir: undefined }, 'air')).toBe(false);
   });
 });
