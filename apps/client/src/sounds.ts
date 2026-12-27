@@ -7,7 +7,9 @@ export function owSound(e: OwEvent, before: OwState): Sfx | null {
     case 'moved':
       return 'move';
     case 'attacked': {
-      const a = before.units[e.attackerId];
+      const c = before.units[e.attackerId];
+      // From a Fighting deck, it sounds like the rider's weapon.
+      const a = (e.riderId ? c?.cargo?.find((r) => r.id === e.riderId) : undefined) ?? c;
       const t = a ? UNIT_DEFS[a.defId]?.attackType : undefined;
       if (e.killed) return 'death';
       return t === 'siege' ? 'siege' : t === 'magic' ? 'magic' : t === 'melee' ? 'melee' : 'ranged';

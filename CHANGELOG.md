@@ -2,6 +2,12 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Ferries.** Carriers can now hold several units (`capacity`).
+  - **Cinder Galley** (9 mana, from the new Ember Wharf, 8): naval, a weak ram (3), carries 3.
+  - **Skyhold Ferry** (9 mana, from the new Ferry Landing, 8): naval and unarmed, carries 3. Its **Fighting deck** lets each unit aboard attack once a turn from the Ferry with its own weapon and range (a Longbowman gives it 240), and strikes back hit the Ferry.
+  - Both docks go on the shore. If a carrier sinks, everyone aboard drowns.
+  - The client lists everyone aboard, with an Unload button for each.
+  - The computer builds a dock only when its army is cut off. Units walk to the boat, it waits a turn to fill, and it fights from the deck.
 - **The Leviathan has flak.** It can now hit fliers, at 0.8 of its attack (6 damage), with its usual range of 260. Siege attacks couldn't touch fliers before. Tidecourt still has no flier of its own. New unit field: `vsAir`.
 - **Siege power** (`vsBuildings`, a unit's damage multiplier against buildings and bridges):
   - Skyhold's units hit buildings 1.5× as hard (a Spearman does 5 to a Hall, was 3).

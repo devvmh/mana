@@ -65,7 +65,7 @@ describe('Thresher (carry)', () => {
     expect(canBoard(s, wolf.id, shark.id)).toBeNull();
     let r = ok(s, { type: 'board', unitId: wolf.id, carrierId: shark.id });
     expect(r.state.units[wolf.id]).toBeUndefined();
-    expect(r.state.units[shark.id]!.cargo?.id).toBe(wolf.id);
+    expect(r.state.units[shark.id]!.cargo?.[0]?.id).toBe(wolf.id);
     expect(r.events).toContainEqual({ t: 'boarded', unitId: wolf.id, carrierId: shark.id });
     // Only one rider at a time.
     const s2 = r.state;

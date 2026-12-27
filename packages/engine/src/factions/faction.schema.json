@@ -113,7 +113,8 @@
                 "convert",
                 "forage",
                 "rite",
-                "carry"
+                "carry",
+                "deck"
               ]
             }
           },
@@ -128,6 +129,13 @@
             "type": "number",
             "minimum": 0,
             "maximum": 10
+          },
+          "capacity": {
+            "default": 1,
+            "description": "Carriers (the carry keyword): how many units fit aboard.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 6
           },
           "vsAir": {
             "description": "Flak: hits fliers at this multiplier, whatever the attack type (default: the attack type's).",

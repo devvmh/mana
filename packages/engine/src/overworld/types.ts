@@ -46,7 +46,8 @@ export type Keyword =
   | 'convert'
   | 'forage'
   | 'rite'
-  | 'carry';
+  | 'carry'
+  | 'deck';
 
 /** Terrain a faction's units cross at full speed (most units are slowed there). */
 export type Stride = 'forest' | 'beach' | 'water';
@@ -61,6 +62,8 @@ export type UnitDef = {
   vsBuildings?: number | undefined;
   /** Can hit fliers at this multiplier whatever its attack type (the Leviathan's flak). */
   vsAir?: number | undefined;
+  /** Carriers: how many units fit aboard (default 1). */
+  capacity?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
   name: string;
@@ -177,8 +180,8 @@ export type OwUnit = {
   revealed?: boolean;
   /** Pact of Embers: commanded by its owner until the start of their turn `until`, then it breaks free. */
   pact?: { until: number };
-  /** Carriers (the carry keyword): the one unit riding along, off the map until it lands. */
-  cargo?: OwUnit;
+  /** Carriers (the carry keyword): the units riding along, off the map until they land. Read it with `aboard`. */
+  cargo?: OwUnit[];
 };
 
 export type Rite = { id: string; owner: string; pos: Vec };
@@ -210,7 +213,8 @@ export type OwState = {
 
 export type OwCommand =
   | { type: 'move'; unitId: string; to: Vec }
-  | { type: 'attack'; unitId: string; targetId: string }
+  /** With a Fighting-deck carrier, `riderId` picks who aboard strikes (default: whoever hits hardest). */
+  | { type: 'attack'; unitId: string; targetId: string; riderId?: string | undefined }
   /** Set a standing move order (multi-turn), or replace one. */
   | { type: 'order'; unitId: string; to: Vec }
   | { type: 'cancelOrder'; unitId: string }
@@ -230,8 +234,8 @@ export type OwCommand =
   | { type: 'convert'; unitId: string; targetId: string }
   /** A ground unit climbs aboard a friendly carrier next to it. */
   | { type: 'board'; unitId: string; carrierId: string }
-  /** A carrier puts its passenger ashore at `to`, on land within reach. */
-  | { type: 'unload'; carrierId: string; to: Vec }
+  /** A carrier puts a passenger (`riderId`, default the first aboard) ashore at `to`, on land within reach. */
+  | { type: 'unload'; carrierId: string; to: Vec; riderId?: string | undefined }
   | { type: 'endTurn' };
 
 export type OwEvent =
@@ -263,6 +267,8 @@ export type OwEvent =
       killed: boolean;
       retaliation: number;
       attackerKilled: boolean;
+      /** A Fighting deck: the unit aboard the attacker (a carrier) that struck. */
+      riderId?: string;
     }
   | { t: 'splashed'; unitId: string; damage: number; killed: boolean }
   | { t: 'buildStarted'; buildingId: string; defId: string; owner: string; cost: number }
