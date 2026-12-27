@@ -17,9 +17,9 @@ const moveRight = (s: OwState, id: string) => {
   throw new Error('nowhere to move');
 };
 
-const setup = () => {
+const setup = (defId = 'thorn-spitter') => {
   const s = newMatchOverworld({ seed: 'anim', factions: { p1: 'thornwild', p2: 'cinder' } }) as OwState;
-  const u = Object.values(s.units).find((x) => x.owner === 'p1' && x.defId === 'thorn-wolfkin')!;
+  const u = Object.values(s.units).find((x) => x.owner === 'p1' && x.defId === defId)!;
   return { s, u };
 };
 
@@ -43,7 +43,7 @@ describe('Overworld animator', () => {
   });
 
   it('leaves a fading ghost for a unit killed in a strike, after the blow lands', () => {
-    const { s, u } = setup();
+    const { s, u } = setup('thorn-treewalker'); // melee, so it lunges
     const foe = Object.values(s.units).find((x) => x.owner === 'p2' && !unitDef(x).sovereign)!;
     const after = structuredClone(s);
     delete after.units[foe.id];
