@@ -15,6 +15,7 @@ import {
   calledCost,
   camouflaged,
   unloadSpots,
+  planBridge,
   aboard,
   capacityOf,
   deckStriker,
@@ -107,7 +108,7 @@ const DIVERSITY = 0.15;
 /** From this round on, march with whatever army there is: no more waiting to mass up (no stalemates). */
 const LATE_ROUND = 25;
 
-const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie', 'harbor'] as const;
+const OW_ORDER = ['barracks', 'riftStone', 'granary', 'riftAnchor', 'aerie', 'harbor', 'bridge'] as const;
 
 /**
  * Greedy heuristics, one command at a time:
@@ -285,11 +286,31 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
   /** Can this building go up anywhere on this map near home? (No harbours in a desert.) */
   const placeCache = new Map<string, boolean>();
+  /** Water near home where a bridge (or pier) would fit, nearest home first. Cached per map and home. */
+  const bridgeCache = new Map<string, Vec[]>();
+  function bridgeSites(s: OwState, me: string): Vec[] {
+    const home = homes(s, me).mine;
+    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${Math.round(home.x / 50)},${Math.round(home.y / 50)}`;
+    const hit = bridgeCache.get(key);
+    if (hit) return hit;
+    const sites: Vec[] = [];
+    for (let y = 20; y < s.map.height; y += 40)
+      for (let x = 20; x < s.map.width; x += 40) {
+        const p = { x, y };
+        if (dist(p, home) < 700 && exactClearance(s.map, p, 'naval') >= 20 && planBridge(s.map, p))
+          sites.push(p);
+      }
+    sites.sort((a, b) => dist(a, home) - dist(b, home) || a.x - b.x || a.y - b.y);
+    bridgeCache.set(key, sites);
+    return sites;
+  }
+
   function placeable(s: OwState, me: string, id: string): boolean {
     const d = BUILDING_DEFS[id];
     if (!d) return false;
     if (d.upgradeOf) return true; // goes on a building we already have (an Anchor on our Rift Stone)
     if (d.onRift) return freeRiftsFor(s, me).length > 0;
+    if (d.bridge) return bridgeSites(s, me).length > 0;
     if (!d.onWater && d.nearWater === undefined && d.nearForest === undefined) return true;
     const home = homes(s, me).mine;
     const key = `${s.map.id}:${id}:${Math.round(home.x / 100)},${Math.round(home.y / 100)}`;
@@ -335,6 +356,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const def = forRole(s, me, id);
       if (!def) continue; // this faction has no such building
       if (!placeable(s, me, def)) continue; // nowhere to put it on this map
+      // Bridges are built only to launch boats (the bots don't bridge rivers).
+      if (id === 'bridge' && !(BUILDING_DEFS[def]?.trains ?? []).length) continue;
       // A dock that only launches ferries is wasted mana while the army can walk there.
       const trains = BUILDING_DEFS[def]?.trains ?? [];
       // Cut off, fliers first: a ferry full of infantry is easy to sink.
@@ -344,7 +367,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
       if (id === 'riftStone' && (count('riftStone') + count('riftAnchor') >= 1 || !freeRift(s, me))) continue;
-      if ((id === 'barracks' || id === 'aerie' || id === 'harbor') && count(id) > 0) continue;
+      if ((id === 'barracks' || id === 'aerie' || id === 'harbor' || id === 'bridge') && count(id) > 0)
+        continue;
       return id;
     }
     return null;
@@ -498,6 +522,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       goal = base?.pos ?? null;
     } else if (d.onRift) {
       goal = freeRiftsFor(s, me).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0] ?? null;
+    } else if (d.bridge) {
+      // A bridge or pier to launch boats from: the nearest spot to home where one fits.
+      const sites = bridgeSites(s, me);
+      for (const p of sites.slice(0, 30))
+        if (planBuild(s, u.id, want, p).ok) return { type: 'build', unitId: u.id, defId: want, pos: p };
+      goal = sites[0] ?? null;
     } else if (d.onWater) {
       // Afloat: the nearest open water to home that's deep enough, within a sensible distance.
       if (unitDef(u).domain !== 'amphibious') return null;
@@ -661,23 +691,32 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       );
       if (at) return { type: 'train', buildingId: at.id, defId: best };
     }
+    // Cut off with fighters stuck at home who can't get there: a boat for them comes before saving.
+    const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
+    const wantCarriers = isCutOff ? 3 : 1;
+    const stuck = units.filter((u) => {
+      const ud = unitDef(u);
+      return !ud.builder && !ud.sovereign && !ud.air && ud.attack > 0 && !unitReaches(s, me, u);
+    }).length;
+    const boatFirst = isCutOff && carriers < wantCarriers && stuck >= 3 * (carriers + 1);
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
         .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
+        .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < wantCarriers)
         .sort((a, c) => value(c) - value(a));
       for (const id of options) {
         if (value(id) === -Infinity) continue;
         const cost = UNIT_DEFS[id]?.cost ?? 0;
-        if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < reserve) continue;
+        const boat = boatFirst && !!UNIT_DEFS[id]?.keywords.includes('carry');
+        if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < (boat ? reserve - saveFor : reserve))
+          continue;
         if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
       }
     }
     // Mobile trainers (Thornwild Elders): keep a couple of Elders, then call up the best unit.
     const elders = units.filter((u) => (unitDef(u).trains ?? []).length > 0 && !unitDef(u).sovereign).length;
     // One carrier (Thresher) for river work; a small fleet of them when our walkers are cut off.
-    const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
-    const wantCarriers = isCutOff ? 3 : 1;
     for (const t of units) {
       const options = (unitDef(t).trains ?? [])
         .filter((id) => ((UNIT_DEFS[id]?.trains ?? []).length > 0 ? elders < 2 : true))

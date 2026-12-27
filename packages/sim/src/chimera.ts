@@ -102,15 +102,24 @@ export function randomUnit(
   };
 }
 
-const fights = (u: UnitData) => u.attack > 0 && !u.builder && !u.sovereign && !(u.trains ?? []).length;
+const fights = (u: UnitData) =>
+  u.attack > 0 &&
+  !u.builder &&
+  !u.sovereign &&
+  !(u.trains ?? []).length &&
+  !(u.keywords ?? []).includes('carry');
 
 /** What a Chimera drew: the regression's inputs. */
 export type ChimeraFeatures = Record<string, number>;
 
 /** A fresh Chimera from a seed: registered as faction 'chimera', ready for newMatch. */
-export function makeChimera(seed: string, f: CostFormula): { data: FactionData; features: ChimeraFeatures } {
+export function makeChimera(
+  seed: string,
+  f: CostFormula,
+  opts: { chassis?: string[]; boats?: boolean } = {},
+): { data: FactionData; features: ChimeraFeatures } {
   const r = rand(seed);
-  const chassisId = pick(r, Object.keys(CHASSIS));
+  const chassisId = pick(r, opts.chassis ?? Object.keys(CHASSIS));
   const base = structuredClone(CHASSIS[chassisId]!) as FactionData;
   const pre = base.units[0]!.id.split('-')[0]!;
   const rename = (id: string) => `chi-${id.slice(pre.length + 1)}`;
@@ -149,6 +158,21 @@ export function makeChimera(seed: string, f: CostFormula): { data: FactionData; 
     offering: r() < 0.25,
     cleansing: r() < 0.25,
   };
+  // Pricing boats: the chassis keeps its carrier (Raft, Galley) at a random price, 3 to 20 mana,
+  // or (one time in four) goes without, so a fit can find the price where it's worth its cost.
+  const boatFeatures: ChimeraFeatures = {};
+  const boat = opts.boats ? units.find((u) => (u.keywords ?? []).includes('carry')) : undefined;
+  if (boat) {
+    if (r() < 0.25) {
+      for (const b of buildings) b.trains = b.trains.filter((t) => t !== boat.id);
+      for (const u of units) u.trains = (u.trains ?? []).filter((t) => t !== boat.id);
+      boatFeatures[`boat:${chassisId}`] = 0;
+    } else {
+      boat.cost = Math.round(Math.exp(Math.log(3) + r() * (Math.log(20) - Math.log(3))));
+      boatFeatures[`boat:${chassisId}`] = 1;
+      boatFeatures[`boatCost:${chassisId}`] = boat.cost;
+    }
+  }
   const sov = units.find((u) => u.sovereign)!;
   if (traits.claimsRifts && !(sov.keywords ?? []).includes('rite'))
     sov.keywords = [...(sov.keywords ?? []), 'rite'];
@@ -195,6 +219,7 @@ export function makeChimera(seed: string, f: CostFormula): { data: FactionData; 
     ),
     ranged: fighters.filter((u) => u.range > 100).length / fighters.length,
     heavy: fighters.filter((u) => u.armor === 'heavy').length / fighters.length,
+    ...boatFeatures,
   };
   return { data, features };
 }

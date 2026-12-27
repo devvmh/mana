@@ -11,6 +11,10 @@ import {
   type OwUnit,
   UNIT_DEFS,
   unloadSpots,
+  OW_MAPS,
+  planBridge,
+  canTrain,
+  dist,
 } from '../src/index.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number) => {
@@ -54,25 +58,26 @@ function river(f1: string, boat: string) {
 }
 
 describe('ferries', () => {
-  it('a Galley carries three, no more, and all drown if it sinks', () => {
-    const { s, c, bank } = river('cinder', 'cin-galley');
+  it('a Raft carries five, no more, and all drown if it sinks', () => {
+    const { s, c, bank } = river('cinder', 'cin-raft');
     let st = s;
     const ids: string[] = [];
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 6; i++) {
       const t = put(st, 'cin-thrall', 'p1', bank.x, bank.y + (i - 1.5) * 4);
-      if (i < 3) {
+      if (i < 5) {
         expect(canBoard(st, t.id, c.id)).toBeNull();
         st = ok(st, { type: 'board', unitId: t.id, carrierId: c.id });
         ids.push(t.id);
-      } else expect(canBoard(st, t.id, c.id)).toBe('Galley is full');
+      } else expect(canBoard(st, t.id, c.id)).toBe('Raft is full');
     }
     expect(aboard(st.units[c.id]!).map((r) => r.id)).toEqual(ids);
     // Unload the second one by name; the others stay aboard.
     const spot = unloadSpots(st, c.id, ids[1]!)[0]!;
     st = ok(st, { type: 'unload', carrierId: c.id, to: spot, riderId: ids[1]! });
     expect(st.units[ids[1]!]).toBeDefined();
-    expect(aboard(st.units[c.id]!).map((r) => r.id)).toEqual([ids[0], ids[2]]);
-    // Sink it: both riders drown.
+    const rest = ids.filter((_, i) => i !== 1);
+    expect(aboard(st.units[c.id]!).map((r) => r.id)).toEqual(rest);
+    // Sink it: everyone still aboard drowns.
     const foe = put(st, 'thorn-thresher', 'p2', st.units[c.id]!.pos.x + 30, st.units[c.id]!.pos.y);
     st.units[c.id]!.hp = 1;
     st.activePlayer = 'p2';
@@ -80,25 +85,25 @@ describe('ferries', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const drowned = r.events.filter((e) => e.t === 'drowned').map((e) => (e as { unitId: string }).unitId);
-    expect(drowned.sort()).toEqual([ids[0], ids[2]].sort());
+    expect(drowned.sort()).toEqual([...rest].sort());
     expect(r.state.units[ids[0]!]).toBeUndefined();
   });
 
-  it("a Ferry's riders fight from its deck, once each, with their own range; strikes back hit the Ferry", () => {
-    const { s, c, bank } = river('concord', 'sky-ferry');
+  it("a Galley's riders fight from its deck, once each, with their own range; strikes back hit the Galley", () => {
+    const { s, c, bank } = river('concord', 'sky-galley');
     let st = s;
     const bow = put(st, 'sky-longbow', 'p1', bank.x, bank.y - 4);
     const spear = put(st, 'sky-spearman', 'p1', bank.x, bank.y + 4);
     st = ok(st, { type: 'board', unitId: bow.id, carrierId: c.id });
     st = ok(st, { type: 'board', unitId: spear.id, carrierId: c.id });
     // The Ferry has no weapon of its own, but the Longbowman reaches 240 from its hull.
-    expect(UNIT_DEFS['sky-ferry']!.attack).toBe(0);
+    expect(UNIT_DEFS['sky-galley']!.attack).toBe(0);
     const ferry = st.units[c.id]!;
     const far = put(
       st,
       'thorn-wolfkin',
       'p2',
-      ferry.pos.x + UNIT_DEFS['sky-ferry']!.radius + 200,
+      ferry.pos.x + UNIT_DEFS['sky-galley']!.radius + 200,
       ferry.pos.y,
     );
     expect(attackableTargets(st, ferry).map((t) => t.id)).toEqual([far.id]);
@@ -119,14 +124,14 @@ describe('ferries', () => {
     const hit2 = r2.events.find((e) => e.t === 'attacked') as { riderId?: string; retaliation: number };
     expect(hit2.riderId).toBe(spear.id);
     expect(hit2.retaliation).toBeGreaterThan(0);
-    expect(r2.state.units[c.id]!.hp).toBe(UNIT_DEFS['sky-ferry']!.hp - hit2.retaliation);
+    expect(r2.state.units[c.id]!.hp).toBe(UNIT_DEFS['sky-galley']!.hp - hit2.retaliation);
     expect(aboard(r2.state.units[c.id]!).find((u) => u.id === spear.id)!.hp).toBe(
       UNIT_DEFS['sky-spearman']!.hp,
     );
   });
 
   it('reads an old save with a single rider', () => {
-    const { s, c, bank } = river('cinder', 'cin-galley');
+    const { s, c, bank } = river('cinder', 'cin-raft');
     const t = put(s, 'cin-thrall', 'p1', bank.x, bank.y);
     delete s.units[t.id];
     (c as unknown as { cargo: OwUnit }).cargo = t;
@@ -134,5 +139,34 @@ describe('ferries', () => {
     const st = ok(s, { type: 'unload', carrierId: c.id, to: bank });
     expect(st.units[t.id]).toBeDefined();
     expect(st.units[c.id]!.cargo).toBeUndefined();
+  });
+});
+
+describe('bridges launch boats', () => {
+  it('with no far bank in reach, a bridge is a pier; once up, it launches a Raft', () => {
+    const m = newMatch({
+      seed: 'pier',
+      factions: { p1: 'cinder', p2: 'concord' },
+      map: OW_MAPS['twin-isles']!,
+    });
+    const s = m.ow;
+    s.activePlayer = 'p1';
+    s.mana.p1 = 50;
+    const builder = Object.values(s.units).find((u) => u.owner === 'p1' && UNIT_DEFS[u.defId]!.builder)!;
+    // Walk west from the builder to the island's shore, then 60 out to sea.
+    let x = builder.pos.x;
+    const y = builder.pos.y;
+    while (exactClearance(s.map, { x, y }, 'ground') >= 0) x -= 2;
+    const at = { x: x - 60, y };
+    const span = planBridge(s.map, at);
+    expect(span).not.toBeNull();
+    expect(dist(span!.b, at)).toBeLessThan(1);
+    builder.pos = { x: x + 20, y };
+    const st = ok(s, { type: 'build', unitId: builder.id, defId: 'cin-bridge', pos: at });
+    const pier = Object.values(st.buildings).find((b) => b.defId === 'cin-bridge')!;
+    pier.remaining = 0;
+    expect(canTrain(st, pier.id, 'cin-raft')).toBeNull();
+    const st2 = ok(st, { type: 'train', buildingId: pier.id, defId: 'cin-raft' });
+    expect(Object.values(st2.units).some((u) => u.defId === 'cin-raft')).toBe(true);
   });
 });

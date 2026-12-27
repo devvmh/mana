@@ -2,16 +2,16 @@
 
 ## Unreleased (M8: AI opponent)
 
-- **Ferries.** Carriers can now hold several units (`capacity`).
-  - **Cinder Galley** (9 mana, from the new Ember Wharf, 8): naval, a weak ram (3), carries 3.
-  - **Skyhold Ferry** (9 mana, from the new Ferry Landing, 8): naval and unarmed, carries 3. Its **Fighting deck** lets each unit aboard attack once a turn from the Ferry with its own weapon and range (a Longbowman gives it 240), and strikes back hit the Ferry.
-  - Both docks go on the shore. If a carrier sinks, everyone aboard drowns.
+- **Boats.** Carriers can now hold several units (`capacity`). If a carrier sinks, everyone aboard drowns.
+  - **Cinder Raft:** naval, a weak fixed attack (3), carries 5.
+  - **Skyhold Galley:** naval and unarmed itself, carries 3. Its **Fighting deck** lets each unit aboard attack once a turn from it, with its own weapon and range (a Longbowman gives it 240); strikes back hit the Galley.
+  - **Bridges launch boats.** There are no separate docks. Where no far bank is within 320, a bridge becomes a pier, 30 to 100 out from the near bank.
   - The client lists everyone aboard, with an Unload button for each.
-  - The computer builds a dock only when its army is cut off. Units walk to the boat, it waits a turn to fill, and it fights from the deck.
+  - The computer builds a bridge or pier only when its army is cut off, after its flier building. It buys a boat once 3 fighters are stuck at home; they walk to it, it waits a turn to fill, and they fight from its deck.
 - **The Leviathan has flak.** It can now hit fliers, at 0.8 of its attack (6 damage), with its usual range of 260. Siege attacks couldn't touch fliers before. Tidecourt still has no flier of its own. New unit field: `vsAir`.
 - **Siege power** (`vsBuildings`, a unit's damage multiplier against buildings and bridges):
   - Skyhold's units hit buildings 1.5× as hard (a Spearman does 5 to a Hall, was 3).
-  - Skyhold Builders hit them 4× as hard (5, was 1), and the computer's Builders knock down enemy buildings within reach.
+  - Builders are very weak fighters now (attack 1, was 2), except Skyhold's against buildings (×8: 5 to a Hall, was 1). The computer's Skyhold Builders knock down enemy buildings within reach.
   - Pyromancers burn buildings double (10).
   - Thornwild stays poor against buildings.
 - **The computer adapts to the map.** It works out which of its units can actually get at the enemy (fliers always can; ships, swimmers and walkers depend on the water). When its ground army is cut off, as on Twin Isles:

@@ -696,11 +696,14 @@ export type BuildPlan =
 export const BRIDGE_MAX_SPAN = 320;
 export const BRIDGE_HALF_WIDTH = 24;
 const BRIDGE_LANDING = 28;
+/** Piers (a bridge with no far bank in reach): how far out from the bank they may go. */
+export const PIER_MAX = 100;
+const PIER_MIN = 30;
 
 /**
  * Where a bridge tapped at `at` would go: the shortest crossing through that point (tried every
- * 10°), from bank to bank, with landings onto solid ground at both ends. Null if there's no water
- * here or no crossing short enough.
+ * 10°), from bank to bank, with landings onto solid ground at both ends. With no crossing short
+ * enough, a pier from the nearest bank out to the tapped point (30 to 100 out). Null if neither.
  */
 export function planBridge(map: OwMap, at: Vec): { a: Vec; b: Vec } | null {
   const ground = (p: Vec) => exactClearance(map, p, 'ground');
@@ -728,7 +731,23 @@ export function planBridge(map: OwMap, at: Vec): { a: Vec; b: Vec } | null {
       len,
     };
   }
-  return best ? { a: best.a, b: best.b } : null;
+  if (best) return { a: best.a, b: best.b };
+  // No far bank in reach: a pier out from the near bank to the tapped point (a dock for boats).
+  let pier: { a: Vec; len: number } | null = null;
+  for (let deg = 0; deg < 360; deg += 10) {
+    const th = (deg * Math.PI) / 180;
+    const dir = { x: Math.cos(th), y: Math.sin(th) };
+    for (let t = 5; t <= PIER_MAX; t += 5) {
+      if (ground({ x: at.x + dir.x * t, y: at.y + dir.y * t }) < 4) continue;
+      if (!pier || t < pier.len)
+        pier = {
+          a: roundVec({ x: at.x + dir.x * (t + BRIDGE_LANDING), y: at.y + dir.y * (t + BRIDGE_LANDING) }),
+          len: t,
+        };
+      break;
+    }
+  }
+  return pier && pier.len >= PIER_MIN ? { a: pier.a, b: roundVec(at) } : null;
 }
 
 /** Validate a build order and resolve where it lands (rift snapping, in-place upgrades). */
@@ -762,7 +781,11 @@ export function planBuild(
     !!opts.anywhere || dist(u.pos, pos) - unitDef(u).radius - r <= BUILD_REACH;
   if (d.bridge) {
     const span = planBridge(s.map, at);
-    if (!span) return { ok: false, error: `bridges go on water, at most ${BRIDGE_MAX_SPAN} across` };
+    if (!span)
+      return {
+        ok: false,
+        error: `bridges go on water, at most ${BRIDGE_MAX_SPAN} across (or ${PIER_MAX} out from a bank)`,
+      };
     if (!reach(span.a, 0) && !reach(span.b, 0)) return { ok: false, error: 'too far from the builder' };
     const pos = roundVec({ x: (span.a.x + span.b.x) / 2, y: (span.a.y + span.b.y) / 2 });
     const crowded = Object.values(s.buildings).some(
