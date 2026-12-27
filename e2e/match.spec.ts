@@ -75,9 +75,9 @@ test('peek at the other world without acting in it', async ({ page }) => {
 
 test('pick factions from the menu: Concord vs Cinder', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#f1').selectOption('concord');
-  await page.locator('#f2').selectOption('cinder');
-  await page.locator('#match-start').click();
+  await page.locator('#your-faction').selectOption('concord');
+  await page.locator('#their-faction').selectOption('cinder');
+  await page.locator('#game-start').click();
   await page.waitForURL(/f1=concord&f2=cinder/);
   await page.evaluate(() => window.__mana!.ready);
   const s = await page.evaluate(
@@ -104,9 +104,9 @@ test('pick factions from the menu: Concord vs Cinder', async ({ page }) => {
 
 test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#f1').selectOption('tidecourt');
-  await page.locator('#match-map').selectOption('river-delta');
-  await page.locator('#match-start').click();
+  await page.locator('#your-faction').selectOption('tidecourt');
+  await page.locator('#game-map').selectOption('river-delta');
+  await page.locator('#game-start').click();
   await page.waitForURL(/map=river-delta/);
   await page.evaluate(() => window.__mana!.ready);
   const s = await page.evaluate(
@@ -131,8 +131,8 @@ test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu'
 
 test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#f1').selectOption('thornwild');
-  await page.locator('#match-start').click();
+  await page.locator('#your-faction').selectOption('thornwild');
+  await page.locator('#game-start').click();
   await page.waitForURL(/f1=thornwild/);
   await page.evaluate(() => window.__mana!.ready);
   const s = await state(page);
@@ -175,8 +175,8 @@ test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ p
 
 test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#match-opp').selectOption('easy');
-  await page.locator('#match-start').click();
+  await page.locator('#opponent').selectOption('easy');
+  await page.locator('#game-start').click();
   await page.waitForURL(/ai=p2&level=easy/);
   // Speed the computer up for the test.
   await page.goto(page.url() + '&aiDelay=5&seed=e2e-ai');
@@ -204,8 +204,8 @@ test('vs the computer: Red plays itself, with no pass-the-device screen', async 
 
 test('hot-seat is still available', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#match-opp').selectOption('hotseat');
-  await page.locator('#match-start').click();
+  await page.locator('#opponent').selectOption('hotseat');
+  await page.locator('#game-start').click();
   await page.waitForURL(/mode=match/);
   expect(page.url()).not.toContain('ai=');
 });
@@ -269,10 +269,10 @@ test('resign against the computer: asks twice, then the computer wins', async ({
 
 test('skirmish from the menu: two ready-made armies, no Hell, against the computer', async ({ page }) => {
   await page.goto('./');
-  await page.locator('#match-kind').selectOption('battle');
-  await expect(page.locator('#match-map option[value="twin-isles"]')).toBeDisabled();
-  await page.locator('#match-opp').selectOption('normal');
-  await page.locator('#match-start').click();
+  await page.locator('#game-kind').selectOption('battle');
+  await expect(page.locator('#game-map option[value="twin-isles"]')).toBeDisabled();
+  await page.locator('#opponent').selectOption('normal');
+  await page.locator('#game-start').click();
   await page.evaluate(() => window.__mana!.ready);
   await expect(page).toHaveURL(/battle=1/);
   const s = (await page.evaluate(() => window.__mana!.state())) as {

@@ -238,7 +238,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 ### Skyhold Concord: good, air-first, with solid support
 
 - **Fantasy:** knights of the high cliffs: griffon riders, wind-callers, sky barges. Their ground and river troops are reliable, if unremarkable.
-- **Overworld:** the best air in the game (fast, long move radius, fragile vs. anti-air). Solid line infantry and archers. River galleys are competent but not specialists.
+- **Overworld:** down to earth, fortified, good builders: solid line infantry and archers behind walls. Air is their element (griffons: fast, long move radius, fragile vs. anti-air), but not their whole story. River galleys are competent but not specialists.
 - **Sample roster:** Sovereign (the High Warden: Fortify, can fly briefly), Spearman (Fortify), Longbow, Griffon Rider (Dash, Escape), Wind-Caller (pushes units back), Galley (naval, unarmed, carries 3, Fighting deck: those aboard attack from it with their own weapons and range; launched from a bridge or pier).
 - **Hell twist (_Light-footed_):** Delvers move 2 instead of 1. Concord can scramble away from demon intent and reach deep wells for a single turn, then retreat.
 

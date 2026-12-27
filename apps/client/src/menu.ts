@@ -43,66 +43,107 @@ export function fillFactionSelect(el: HTMLSelectElement, value: string) {
   el.value = value;
 }
 
-/** The menu: hot-seat faction picks, and online play (name, faction, new match, your games). */
-export async function initMenu(): Promise<void> {
-  // Hot-seat: pick both sides.
-  const f1 = $<HTMLSelectElement>('f1');
-  const f2 = $<HTMLSelectElement>('f2');
-  fillFactionSelect(f1, PLAYABLE_FACTIONS[0]);
-  fillFactionSelect(f2, PLAYABLE_FACTIONS[1] ?? PLAYABLE_FACTIONS[0]);
-  for (const sel of document.querySelectorAll<HTMLSelectElement>('.map-select')) {
-    sel.innerHTML = Object.values(OW_MAPS)
-      .map((m) => `<option value="${m.id}">${esc(m.name)}</option>`)
-      .join('');
-  }
-  // Every computer opponent, after the select's own options (Hot-seat, A friend). Faction bots play
-  // their own faction, so picking one sets Red's faction.
-  const botOptions = PLAY_BOTS.map((b) => `<option value="${b.id}">${esc(b.label)}</option>`).join('');
-  const matchOpp = $<HTMLSelectElement>('match-opp');
-  matchOpp.insertAdjacentHTML(
-    'afterbegin',
-    botOptions.replace('>Computer<', '>Computer, Normal (plays Red)<'),
-  );
-  matchOpp.value = 'normal';
-  $<HTMLSelectElement>('online-opp').insertAdjacentHTML('beforeend', botOptions);
-  const lockRed = () => {
-    const f = playBot(matchOpp.value)?.faction;
-    if (f) f2.value = f;
-    f2.disabled = !!f;
-  };
-  matchOpp.addEventListener('change', lockRed);
-  lockRed();
-  // A skirmish has no boats to build, so maps whose armies can't reach each other are left out.
-  const kind = $<HTMLSelectElement>('match-kind');
-  const matchMap = $<HTMLSelectElement>('match-map');
-  const fitMaps = () => {
-    const battle = kind.value === 'battle';
-    for (const o of matchMap.options) o.disabled = battle && !BATTLE_MAPS.includes(o.value);
-    if (matchMap.selectedOptions[0]?.disabled) matchMap.value = BATTLE_MAPS[0]!;
-  };
-  kind.addEventListener('change', fitMaps);
-  fitMaps();
-  $('match-start').addEventListener('click', () => {
-    const map = matchMap.value;
-    const opp = $<HTMLSelectElement>('match-opp').value;
-    const ai = opp === 'hotseat' ? '' : `&ai=p2&level=${opp}`;
-    const battle = kind.value === 'battle' ? '&battle=1' : '';
-    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}&map=${map}${ai}${battle}`;
-  });
-  // Online: your side.
-  const mine = $<HTMLSelectElement>('online-faction');
-  fillFactionSelect(mine, remembered());
-  const blurb = () => ($('faction-blurb').textContent = FACTIONS[mine.value]?.blurb ?? '');
-  blurb();
-  mine.addEventListener('change', () => {
-    remember(mine.value);
-    blurb();
-  });
+/** What each kind of game is, under the Game picker. */
+const KIND_HELP: Record<string, string> = {
+  full: 'Gather mana in Hell, then build, train and fight in the Overworld. Kill the enemy Sovereign to win.',
+  battle: 'Just the battle: each side gets its Sovereign and a ready-made army. No Hell, no building.',
+  hell: 'Solo practice in Hell: harvest as much mana as you can in 15 turns without being eaten.',
+};
 
+/**
+ * The menu's New game form, top to bottom: the kind of game, your faction, then who you play
+ * (a computer opponent, a friend on this device, or a friend online), their faction and the map.
+ * Below it, your online games.
+ */
+export async function initMenu(): Promise<void> {
+  const kind = $<HTMLSelectElement>('game-kind');
+  const mine = $<HTMLSelectElement>('your-faction');
+  const opp = $<HTMLSelectElement>('opponent');
+  const theirs = $<HTMLSelectElement>('their-faction');
+  const map = $<HTMLSelectElement>('game-map');
   const nameInput = $<HTMLInputElement>('online-name');
+  const playOnline = $<HTMLInputElement>('play-online');
+  fillFactionSelect(mine, remembered());
+  $('opp-bots').innerHTML = PLAY_BOTS.map(
+    (b) => `<option value="${b.id}">${esc(b.id === 'normal' ? 'Computer, Normal' : b.label)}</option>`,
+  ).join('');
+  opp.value = 'normal';
+  map.innerHTML = Object.values(OW_MAPS)
+    .map((m) => `<option value="${m.id}">${esc(m.name)}</option>`)
+    .join('');
   const existing = loadIdentity();
   nameInput.value = existing?.name ?? '';
   nameInput.placeholder = 'Guest';
+
+  /** Their faction defaults to a different one from yours; a faction bot always plays its own. */
+  const fitTheirs = () => {
+    const locked = playBot(opp.value)?.faction;
+    const keep = theirs.value && theirs.value !== mine.value ? theirs.value : undefined;
+    fillFactionSelect(
+      theirs,
+      locked ?? keep ?? PLAYABLE_FACTIONS.find((f) => f !== mine.value) ?? mine.value,
+    );
+    theirs.disabled = !!locked;
+  };
+  const show = (cls: string, on: boolean) => {
+    for (const el of document.querySelectorAll<HTMLElement>(`#menu-new .${cls}`)) el.hidden = !on;
+  };
+  const refit = () => {
+    const k = kind.value;
+    $('game-kind-help').textContent = KIND_HELP[k] ?? '';
+    $('faction-blurb').textContent = FACTIONS[mine.value]?.blurb ?? '';
+    show('needs-faction', k !== 'hell');
+    show('needs-opponent', k !== 'hell');
+    // Online, the friend picks their own faction when they join.
+    show('needs-their-faction', k !== 'hell' && opp.value !== 'online');
+    const bot = !!playBot(opp.value);
+    show('needs-bot', k !== 'hell' && bot);
+    show('needs-online', k !== 'hell' && (opp.value === 'online' || (bot && playOnline.checked)));
+    // A skirmish has no boats to build, so maps whose armies can't reach each other are left out.
+    for (const o of map.options) o.disabled = k === 'battle' && !BATTLE_MAPS.includes(o.value);
+    if (map.selectedOptions[0]?.disabled) map.value = BATTLE_MAPS[0]!;
+    fitTheirs();
+  };
+  kind.addEventListener('change', refit);
+  opp.addEventListener('change', refit);
+  playOnline.addEventListener('change', refit);
+  mine.addEventListener('change', () => {
+    remember(mine.value);
+    refit();
+  });
+  refit();
+
+  $('game-start').addEventListener('click', async () => {
+    const base = import.meta.env.BASE_URL;
+    const k = kind.value;
+    if (k === 'hell') {
+      location.href = `${base}?mode=hell`;
+      return;
+    }
+    const battle = k === 'battle';
+    const bot = playBot(opp.value);
+    if (opp.value === 'online' || (bot && playOnline.checked)) {
+      try {
+        const id = await ensureIdentity(nameInput.value.trim() || undefined);
+        const g = await createGame(id, {
+          faction: mine.value,
+          map: map.value,
+          battle,
+          ...(bot ? { vsAi: bot.id as AiLevel, aiFaction: theirs.value } : {}),
+        });
+        location.href = gameLink(g.gameId);
+      } catch (err) {
+        toast(`Couldn't create a game: ${err instanceof Error ? err.message : String(err)}`);
+      }
+      return;
+    }
+    const ai = opp.value === 'hotseat' ? '' : `&ai=p2&level=${opp.value}`;
+    location.href = `${base}?mode=match&f1=${mine.value}&f2=${theirs.value}&map=${map.value}${ai}${battle ? '&battle=1' : ''}`;
+  });
+  nameInput.addEventListener('change', async () => {
+    if (!nameInput.value.trim()) return;
+    await ensureIdentity(nameInput.value.trim()).catch(() => undefined);
+  });
 
   const refresh = async () => {
     const id = loadIdentity();
@@ -118,29 +159,11 @@ export async function initMenu(): Promise<void> {
       $('my-finished-games').innerHTML = done.map(describe).join('');
       $('my-finished-count').textContent = String(done.length);
       $('my-finished').hidden = done.length === 0;
+      $('online').hidden = games.length === 0;
     } catch {
       /* server unreachable: the list just stays empty */
     }
   };
-
-  $('online-new').addEventListener('click', async () => {
-    try {
-      const id = await ensureIdentity(nameInput.value.trim() || undefined);
-      const opp = $<HTMLSelectElement>('online-opp').value;
-      const g = await createGame(
-        id,
-        mine.value,
-        $<HTMLSelectElement>('online-map').value,
-        playBot(opp) ? (opp as AiLevel) : undefined,
-      );
-      location.href = gameLink(g.gameId);
-    } catch (err) {
-      toast(`Couldn't create a game: ${err instanceof Error ? err.message : String(err)}`);
-    }
-  });
-  nameInput.addEventListener('change', async () => {
-    if (!nameInput.value.trim()) return;
-    await ensureIdentity(nameInput.value.trim()).catch(() => undefined);
-  });
+  $('online').hidden = true;
   await refresh();
 }

@@ -21,7 +21,7 @@ const screen = (page: Page, p: Vec) => page.evaluate((v) => window.__mana!.world
 // faction skirmish instead (match.spec.ts); its board is still the Overworld test bed here.
 test('the old skirmish board still opens by URL', async ({ page }) => {
   await page.goto('./');
-  await expect(page.locator('#menu-hell')).toBeVisible();
+  await expect(page.locator('#menu-tutorial')).toBeVisible();
   await expect(page.locator('#menu-skirmish')).toHaveCount(0);
   await page.goto('./?mode=skirmish');
   await page.evaluate(() => window.__mana!.ready);

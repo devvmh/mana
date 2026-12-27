@@ -176,78 +176,59 @@
           <b>Encyclopedia</b>
           <span>Every faction's units and buildings: stats, abilities and what beats what.</span>
         </a>
-        <div class="menu-tutorials">
-          <a class="menu-card" href="./?mode=hell&amp;tutorial=hell" id="menu-tutorial-hell">
-            <b>Tutorial: Hell</b>
-            <span>New here? Start with this: spawn, harvest and dodge demons. 5 minutes.</span>
-          </a>
-          <a class="menu-card" href="./?mode=match&amp;tutorial=overworld" id="menu-tutorial-ow">
-            <b>Tutorial: Overworld</b>
-            <span>Fight, build, train and visit Hell, against a computer that just watches.</span>
-          </a>
-        </div>
-        <a class="menu-card" href="./?mode=hell" id="menu-hell">
-          <b>Hell sandbox</b>
-          <span>Solo. Harvest mana for 15 turns without getting eaten. (M1)</span>
+        <a class="menu-card" href="./?mode=hell&amp;tutorial=hell" id="menu-tutorial">
+          <b>Tutorial</b>
+          <span
+            >New here? Start with this. Part 1, Hell: spawn, harvest and dodge demons. Part 2, the Overworld:
+            fight, build and train. About 10 minutes.</span
+          >
         </a>
-        <section class="menu-online" id="menu-match">
-          <h3>Play on this device</h3>
-          <p class="muted">
-            1v1 against the computer or a friend beside you. A full match uses both worlds: gather mana in
-            Hell, build and fight in the Overworld. A skirmish is just the battle: two ready-made armies, no
-            Hell, no building.
-          </p>
+        <section class="menu-online" id="menu-new">
+          <h3>New game</h3>
           <label class="name-row"
             >Game
-            <select id="match-kind" class="faction-select">
-              <option value="full">Full match</option>
-              <option value="battle">Skirmish (battle only)</option>
+            <select id="game-kind" class="faction-select">
+              <option value="full">Full game: Hell and the Overworld</option>
+              <option value="battle">Overworld skirmish: armies only</option>
+              <option value="hell">Hell skirmish: solo, 15 turns</option>
             </select></label
           >
-          <label class="name-row"
+          <p id="game-kind-help" class="muted small"></p>
+          <label class="name-row needs-faction"
+            >Your faction
+            <select id="your-faction" class="faction-select"></select
+          ></label>
+          <p id="faction-blurb" class="muted small needs-faction"></p>
+          <label class="name-row needs-opponent"
             >Opponent
-            <select id="match-opp" class="faction-select">
-              <option value="hotseat">Hot-seat (two players)</option>
+            <select id="opponent" class="faction-select">
+              <optgroup label="The computer" id="opp-bots"></optgroup>
+              <optgroup label="A friend">
+                <option value="hotseat">Hot-seat: on this device</option>
+                <option value="online">Online: send an invite link</option>
+              </optgroup>
             </select></label
           >
-          <label class="name-row"
-            >Blue
-            <select id="f1" class="faction-select"></select
+          <label class="check-row needs-bot"
+            ><input type="checkbox" id="play-online" /> Play it online: on the server, so you can pick it up
+            on any device</label
+          >
+          <label class="name-row needs-their-faction"
+            >Their faction
+            <select id="their-faction" class="faction-select"></select
           ></label>
-          <label class="name-row"
-            >Red
-            <select id="f2" class="faction-select"></select
-          ></label>
-          <label class="name-row"
+          <label class="name-row needs-opponent"
             >Map
-            <select id="match-map" class="faction-select map-select"></select
+            <select id="game-map" class="faction-select map-select"></select
           ></label>
-          <button id="match-start" type="button" class="primary">Start match</button>
-        </section>
-        <section id="online" class="menu-online">
-          <h3>Online 1v1</h3>
-          <p class="muted">
-            Play a friend on another device, or the computer. Close the tab any time; your games wait for you.
-          </p>
-          <label class="name-row"
+          <label class="name-row needs-online"
             >Your name <input id="online-name" maxlength="24" autocomplete="nickname"
           /></label>
-          <label class="name-row"
-            >Your faction
-            <select id="online-faction" class="faction-select"></select
-          ></label>
-          <p id="faction-blurb" class="muted small"></p>
-          <label class="name-row"
-            >Map
-            <select id="online-map" class="faction-select map-select"></select
-          ></label>
-          <label class="name-row"
-            >Opponent
-            <select id="online-opp" class="faction-select">
-              <option value="friend">A friend (send an invite link)</option>
-            </select></label
-          >
-          <button id="online-new" type="button" class="primary">New online match</button>
+          <button id="game-start" type="button" class="primary">Start</button>
+        </section>
+        <section id="online" class="menu-online">
+          <h3>Your online games</h3>
+          <p class="muted">Close the tab any time; your online games wait for you.</p>
           <ul id="my-games"></ul>
           <details id="my-finished" hidden>
             <summary>Finished games (<span id="my-finished-count"></span>)</summary>
