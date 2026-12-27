@@ -21,6 +21,8 @@ const { values } = parseArgs({
     rounds: { type: 'string', default: '60' },
     factions: { type: 'string' },
     matchups: { type: 'boolean', default: false },
+    shard: { type: 'string' },
+    in: { type: 'string' },
     map: { type: 'string' },
     bot: { type: 'string', default: 'greedy' },
     games: { type: 'string', default: '200' },
@@ -44,7 +46,7 @@ function saveReplay(r: MatchGameResult) {
 
 if (values.help) {
   console.log(`Usage: npm run sim -- [options]
-  --mode <m>         hell (solo Hell, default) | match (full hot-seat match, bot vs bot)
+  --mode <m>         hell (solo Hell, default) | match (full hot-seat match, bot vs bot) | costs (skirmishes for the cost formula; --shard k/n, --out) | costs-fit (--in files)
 
 Match mode:
   --bots <a,b>       seat 1 and seat 2 bots: ${Object.keys(MATCH_BOTS).join(' | ')} (default greedy,greedy)
@@ -63,6 +65,52 @@ Hell mode:
   --tuning <file>    JSON overrides for the Hell tuning (see packages/engine/src/hell/tuning.ts)
   --out <file>       write one JSON line per game
   --json             print the summary as JSON`);
+  process.exit(0);
+}
+
+if (values.mode === 'costs') {
+  // Skirmishes for the mana-cost formula: --shard k/n of the jobs, one JSON line each to --out.
+  const { costJobs, runCostJob } = await import('./costs.ts');
+  const [k, n] = (values.shard ?? '0/1').split('/').map(Number);
+  const jobs = costJobs().filter((_, i) => i % n! === k!);
+  const lines = jobs.map((j) => JSON.stringify(runCostJob(j)));
+  if (values.out) writeFileSync(values.out, lines.join('\n') + '\n');
+  else console.log(lines.join('\n'));
+  process.exit(0);
+}
+
+if (values.mode === 'costs-fit') {
+  // Fit the cost formula from --mode costs output: --in a.jsonl,b.jsonl (--json for the raw fit).
+  const { fitCosts, FORMULA_FEATURES } = await import('./costs.ts');
+  const rs = (values.in ?? '')
+    .split(',')
+    .filter(Boolean)
+    .flatMap((f) =>
+      readFileSync(f, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l)),
+    );
+  const fit = fitCosts(rs);
+  if (values.json) console.log(JSON.stringify(fit, null, 2));
+  else {
+    console.log(`calibration k ${fit.k.toFixed(2)} (score ≈ tanh(k · ln mana ratio))`);
+    console.log(`ln cost = ${FORMULA_FEATURES.map((n, i) => `${fit.beta[i]!.toFixed(2)}·${n}`).join(' + ')}`);
+    console.table(
+      Object.fromEntries(
+        fit.units
+          .sort((a, b) => b.fair / b.cost - a.fair / a.cost)
+          .map((u) => [
+            u.id,
+            { cost: u.cost, 'sim-fair': +u.fair.toFixed(1), formula: +u.formula.toFixed(1) },
+          ]),
+      ),
+    );
+    console.log('faction price level (current ÷ formula):');
+    console.table(
+      Object.fromEntries(Object.entries(fit.factionLevel).map(([f, v]) => [f, +Math.exp(v).toFixed(2)])),
+    );
+  }
   process.exit(0);
 }
 
