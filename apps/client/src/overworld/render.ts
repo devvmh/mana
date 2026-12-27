@@ -22,6 +22,7 @@ import {
   BURN_RADIUS,
   BURN_REACH,
   inForest,
+  aboard,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -113,6 +114,8 @@ export const PAINTED_FRAME = 4.4;
 export const PAINTED_AIR = 4.2;
 /** Where a painted ground figure's feet sit below its position, in multiples of radius. */
 export const FEET = 0.55;
+/** Where people aboard a painted boat stand, in its 256 px frame. */
+const DECK_Y = 168;
 
 /** A painted building's frame size, in multiples of its footprint radius. */
 export const PAINTED_BUILDING = 3.2;
@@ -784,8 +787,12 @@ export class OwRenderer {
     const pose = this.anim?.pose(u);
     const { x, y } = pose?.pos ?? u.pos;
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
-    // A carrier with a rider aboard has its own picture (the rider on its back), if painted.
-    const tex = (u.cargo?.length ? artTexture(`${u.defId}-loaded`) : undefined) ?? artTexture(u.defId);
+    // A beast carrying a rider has its own picture (the rider on its back), if painted. Boats
+    // instead show whoever is actually aboard, standing on the deck (drawn below).
+    const riders = aboard(u);
+    const tex =
+      (riders.length && d.domain !== 'naval' ? artTexture(`${u.defId}-loaded`) : undefined) ??
+      artTexture(u.defId);
     const camo = camouflaged(s, u);
     const body = tex ? 0x231c19 : color;
     const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };
@@ -874,6 +881,7 @@ export class OwRenderer {
           anchorY: d.air ? 0.5 : 7 / 8,
         },
       );
+      if (d.domain === 'naval' && riders.length) this.drawDeck(u, riders, x, y, frame, pose, camo, spent);
     } else if (tex) {
       const size = d.domain === 'naval' ? d.radius * 2.3 : d.radius * (d.sovereign ? 1.95 : 1.9);
       this.sprite(
@@ -918,6 +926,49 @@ export class OwRenderer {
       g.rect(x + d.radius - 4, y + d.radius - 6, 8, 8)
         .fill({ color: 0xd0d0d0 })
         .stroke({ width: 1, color: 0x000000 });
+  }
+
+  /**
+   * The units aboard a painted boat, standing in a row on its deck at a third of the boat's frame,
+   * facing the way it faces and bobbing with it.
+   */
+  private drawDeck(
+    u: OwUnit,
+    riders: OwUnit[],
+    x: number,
+    y: number,
+    frame: number,
+    pose: ReturnType<OwAnimator['pose']> | undefined,
+    camo: boolean,
+    spent: boolean,
+  ) {
+    const d = unitDef(u);
+    const facing = pose?.facing === -1 ? -1 : 1;
+    // Deck line and middle in the boat's 256 px frame (docs/sprites.md: waterline at 192).
+    const feetY = y + d.radius * FEET + (pose?.dy ?? 0) + ((DECK_Y - 224) / 256) * frame;
+    const mid = x + (pose?.dx ?? 0) - facing * 0.03 * frame;
+    const n = riders.length;
+    const gap = Math.min(frame * 0.17, (frame * 0.5) / Math.max(1, n - 1));
+    riders.forEach((r, i) => {
+      const rt = artTexture(r.defId);
+      if (!rt) return;
+      const painted = isPainted(r.defId);
+      const size = frame * (painted ? 0.5 : 0.3);
+      this.sprite(
+        rt,
+        mid + facing * (i - (n - 1) / 2) * gap,
+        feetY - (painted ? 0 : size / 2),
+        size,
+        camo ? 0.5 : spent ? 0.6 : 1,
+        {
+          flip: facing === -1,
+          flash: pose?.flash ?? 0,
+          bob: d.radius * 0.03,
+          seed: u.id,
+          anchorY: painted ? 7 / 8 : 0.5,
+        },
+      );
+    });
   }
 
   private drawFx(s: OwState, ui: OwRenderUi) {
