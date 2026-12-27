@@ -156,7 +156,7 @@ Koster's four needs, applied:
   - The cap on Hell units is **5 per open gate**.
 - **Spawning:** at any of your open gates during your Hell phase. A unit spawned this turn can't act.
 - **Combat:** Wardens attack adjacent enemy units (including Husks and Larvae). Deterministic. No retaliation in Hell. Keep it simple.
-- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, _closer to the deep wells_, with its own +0.5 Food a turn, +1 Food cap and +5 unit cap, the same as the main gate. (Food: a flat cap of 3, then +0.5 a turn and +1 cap per gate held, plus Granaries, Fishing Boats and Elders.) If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
+- **Second Hellgate (the big investment):** build a **Rift Anchor** on a Rift Stone you control (expensive: ~40 mana, 3 turns). It opens a gate at the linked rift site in Hell, _closer to the deep wells_, with its own +0.5 Food a turn, +1 Food cap and +5 unit cap, the same as the main gate. (Food: a flat cap of 3, then +0.5 a turn and +1 cap per gate held, plus Granaries and Fishing Boats.) If the Anchor is destroyed in the Overworld, that gate collapses. (Units already in Hell stay.) This ties the two maps together: fighting over Rift Stones above decides who gets the deep Hell real estate.
 
 #### Heat (attraction, per hex and per unit)
 
@@ -261,7 +261,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 
 - **Fantasy:** feral clans, beast-shapers, walking groves. Nothing they make stays in one place.
 - **Overworld:** **no buildings at all.** Units are trained by mobile **Elders**: wandering trainer units that can each train one unit per turn within a short radius, at the normal cost, anywhere on the map. Thornwild has no base to raid, but losing an Elder hurts badly.
-- **No-building economy:** instead of Granaries, an Elder can spend its action to **Forage** in a forest (+0.5 Food this turn), and each Elder adds +0.5 to the Food cap while it lives. Instead of a Rift Anchor, the Elder Mother can perform a costly **Rite** at a held Rift Stone that raises a second Gate-Shade.
+- **No-building economy:** instead of Granaries, an Elder can spend its action to **Forage** in a forest (+0.5 Food this turn). Instead of a Rift Anchor, the Elder Mother can perform a costly **Rite** at a held Rift Stone that raises a second Gate-Shade.
 - **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, **Camouflage**), Stormcrow (air scout, Escape).
 - **Treewalkers and the forest:** a Treewalker starts in the forest on its own half nearest the enemy. **Camouflage:** in a forest, only enemies within 80 can attack it (archers can't pick it off from range), and its attacks from a forest draw no retaliation (a forest ambush). Until fog of war arrives (Hide), camouflaged units are drawn faded and leaf-ringed, but both players can see them.
 - **Hell twist (_Wandering Gate_):** the Thornwild Hellgate is a **Gate-Shade** unit that moves 1 hex per turn. It can follow the good wells, but demons can batter it too. If it's overrun, it reforms at the edge after 2 rounds.

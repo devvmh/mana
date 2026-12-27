@@ -43,8 +43,7 @@
       "keywords": ["forage"],
       "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-thresher"],
       "cost": 8,
-      "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food, and adds +0.5 Food cap while it lives. Losing one hurts.",
-      "foodCap": 0.5
+      "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food. Losing one hurts."
     },
     {
       "id": "thorn-wolfkin",

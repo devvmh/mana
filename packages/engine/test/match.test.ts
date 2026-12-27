@@ -329,11 +329,4 @@ describe('Hell Food per gate', () => {
     expect(foodCap(s.hell, 'p1')).toBe(5);
     expect(foodRation(s.hell, 'p2')).toBe(0.5);
   });
-
-  it('each Thornwild Elder adds +0.5 Food cap', () => {
-    const s = newMatch({ seed: 'food', factions: { p1: 'thornwild', p2: 'concord' } });
-    const elders = Object.values(s.ow.units).filter((u) => u.owner === 'p1' && u.defId === 'thorn-elder');
-    expect(elders.length).toBe(1);
-    expect(foodCap(s.hell, 'p1')).toBe(4.5);
-  });
 });

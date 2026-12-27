@@ -82,7 +82,7 @@ The same match test with Delvers and Wardens costing 2× and 4× the Food, start
 | 2× scarcer | 2.43         | 2.63 (+0.20)        | 37     |
 | 4× scarcer | 1.93         | 2.29 (+0.36)        | 34     |
 
-Food only starts to matter once it's scarce. On 26 December 2026 food was halved: a flat cap of 3, and +0.5 Food a turn and +1 cap per gate, Granary and Fishing Boat; Forage gives +0.5; each Elder adds +0.5 cap.
+Food only starts to matter once it's scarce. On 26 December 2026 food was halved: a flat cap of 3, and +0.5 Food a turn and +1 cap per gate, Granary and Fishing Boat; Forage gives +0.5.
 
 ## Second fit, with keywords (26 December 2026)
 
