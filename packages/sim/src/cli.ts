@@ -28,6 +28,7 @@ const { values } = parseArgs({
     in: { type: 'string' },
     pool: { type: 'string' },
     write: { type: 'boolean', default: false },
+    formula: { type: 'string' },
     map: { type: 'string' },
     bot: { type: 'string', default: 'greedy' },
     games: { type: 'string', default: '200' },
@@ -155,7 +156,8 @@ if (values.mode === 'chimera') {
   // Generated factions against the real ones: each Chimera plays every faction, both maps, both
   // seats (normal bots). --games N Chimeras, --shard k/n, --out f.jsonl (one line per Chimera).
   const { makeChimera } = await import('./chimera.ts');
-  const formula = JSON.parse(readFileSync(FORMULA_FILE, 'utf8'));
+  // --formula <file>: try a candidate formula without touching cost-formula.json.
+  const formula = JSON.parse(readFileSync(values.formula ?? FORMULA_FILE, 'utf8'));
   const [k, n] = (values.shard ?? '0/1').split('/').map(Number);
   const count = values.games === '200' ? 40 : Number(values.games);
   const lines: string[] = [];
