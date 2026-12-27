@@ -170,7 +170,7 @@ test('Thornwild: no hall, an Elder calls up a Wolfkin beside itself', async ({ p
   await expect(page.locator('#ow-log')).toContainText('calls up a Wolfkin');
   const after = await state(page);
   expect(Object.values(after.ow.units).filter((u) => u.owner === 'p1').length).toBe(before + 1);
-  expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 6); // its plain cost
+  expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 7); // its plain cost
 });
 
 test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {

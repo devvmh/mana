@@ -57,7 +57,7 @@
       "attackType": "melee",
       "armor": "light",
       "keywords": ["dash", "persist"],
-      "cost": 6,
+      "cost": 7,
       "blurb": "Fast pack hunters that strike and keep running, and keep killing."
     },
     {
@@ -127,7 +127,7 @@
   "stride": ["forest"],
   "forestGuard": 1,
   "start": {
-    "mana": 12,
+    "mana": 8,
     "home": "forest",
     "army": [
       {
