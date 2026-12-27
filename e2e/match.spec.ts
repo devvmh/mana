@@ -252,3 +252,17 @@ test('queue a build far from the builder: it walks there and builds on arrival',
   await expect(page.locator('#ow-selection')).toContainText('Queued: build a Barracks');
   await expect(page.locator('[data-act="cancel-order"]')).toHaveText('Cancel job');
 });
+
+test('resign against the computer: asks twice, then the computer wins', async ({ page }) => {
+  await page.goto('./?mode=match&ai=p2&seed=resign&fresh=1');
+  await page.evaluate(() => window.__mana!.ready);
+  const resign = page.locator('#resign');
+  await expect(resign).toBeVisible();
+  await resign.click();
+  await expect(resign).toHaveText('Really resign?');
+  await expect(page.locator('#ow-gameover')).toBeHidden();
+  await resign.click();
+  await expect(page.locator('#ow-gameover')).toBeVisible();
+  await expect(page.locator('#ow-gameover-why')).toContainText('resigned');
+  await expect(resign).toBeHidden();
+});

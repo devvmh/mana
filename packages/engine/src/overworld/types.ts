@@ -280,6 +280,7 @@ export type OwEvent =
   | { t: 'scorched'; unitId: string; pos: Vec }
   | { t: 'burned'; unitId: string; damage: number; killed: boolean }
   | { t: 'turnStarted'; turn: number; player: string }
-  | { t: 'gameEnded'; winner: string };
+  /** `resigned`: the player who gave up, when that is how it ended. */
+  | { t: 'gameEnded'; winner: string; resigned?: string | undefined };
 
 export type OwApplyResult = { ok: true; state: OwState; events: OwEvent[] } | { ok: false; error: string };

@@ -62,6 +62,23 @@ describe('GameStore', () => {
     expect(store.summary(gameId, b)!.yourTurn).toBe(true);
   });
 
+  it('resigning works out of turn, for your own seat only, and ends the game', () => {
+    const store = new GameStore(':memory:');
+    const { a, b, gameId, invite } = twoPlayers(store);
+    store.join(gameId, invite, b);
+    // Bo resigns on Ana's turn, with a stale version, claiming to be Ana: it counts for Bo.
+    const r = store.apply(gameId, b, 99, { type: 'resign', player: 'p1' });
+    expect(r.ok).toBe(true);
+    expect(store.summary(gameId, a)).toMatchObject({ status: 'ended', winner: 'p1' });
+    expect(store.apply(gameId, a, 1, { type: 'enterHell' })).toMatchObject({ ok: false });
+    // A game nobody joined can be given up too.
+    const lone = store.createGame(a);
+    expect(store.apply(lone.gameId, a, 0, { type: 'resign', player: 'p1' }).ok).toBe(true);
+    expect(store.summary(lone.gameId, a)!.status).toBe('ended');
+    // And it replays from the log after a restart.
+    expect(store.replay(gameId)).not.toBeNull();
+  });
+
   it('survives a restart: snapshot + command replay reproduce the state', () => {
     const dir = mkdtempSync(join(tmpdir(), 'mana-db-'));
     const path = join(dir, 'test.sqlite');

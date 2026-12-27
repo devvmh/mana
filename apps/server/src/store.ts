@@ -320,6 +320,10 @@ export class GameStore {
     if (!state || !g) return { ok: false, error: 'no such game', version: 0 };
     const seat = this.seatOf(gameId, player.id);
     if (!seat) return { ok: false, error: 'you are not in this game', version: state.version };
+    // Resigning works at any time, even out of turn or before anyone joins, and always for
+    // the seat of whoever sent it.
+    if (cmd.type === 'resign')
+      return this.commit(gameId, player.id, seat, state, { type: 'resign', player: seat });
     if (g.status === 'waiting')
       return { ok: false, error: 'waiting for an opponent to join', version: state.version };
     if (activePlayer(state) !== seat)

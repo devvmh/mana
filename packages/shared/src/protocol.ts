@@ -40,6 +40,7 @@ export const MatchCommandSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('hell'), cmd: HellAction }),
   z.object({ type: z.literal('endTurn') }),
   z.object({ type: z.literal('pact') }),
+  z.object({ type: z.literal('resign'), player: z.string().max(40) }),
 ]);
 export type MatchCommandWire = z.infer<typeof MatchCommandSchema>;
 

@@ -44,7 +44,9 @@ export type MatchCommand =
   | { type: 'hell'; cmd: Exclude<HellCommand, { type: 'endTurn' }> }
   | { type: 'endTurn' }
   /** Cinder's Pact of Embers: drag a demon near one of your gates up to your Rift Anchor. */
-  | { type: 'pact' };
+  | { type: 'pact' }
+  /** Give up: the other side wins. Allowed out of turn (the server fills in who is resigning). */
+  | { type: 'resign'; player: string };
 
 export type MatchApplyResult =
   | { ok: true; state: MatchState; owEvents: OwEvent[]; hellEvents: HellEvent[] }
@@ -296,6 +298,15 @@ export function applyMatchCommand(
       overrunsRaiseDemons(s, hellEvents, owEvents);
       s.phase = 'overworld';
       s.history[pid]?.push(s.earned[pid] ?? 0);
+      break;
+    }
+    case 'resign': {
+      if (!s.ow.playerOrder.includes(cmd.player)) return fail('no such player');
+      const winner = s.ow.playerOrder.find((p) => p !== cmd.player) ?? null;
+      s.ow.status = 'ended';
+      s.ow.winner = winner;
+      s.ow.version++;
+      if (winner) owEvents = [{ t: 'gameEnded', winner, resigned: cmd.player }];
       break;
     }
     default:

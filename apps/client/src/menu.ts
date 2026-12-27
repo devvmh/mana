@@ -98,7 +98,15 @@ export async function initMenu(): Promise<void> {
     if (!id) return;
     try {
       const games = await listGames(id);
-      $('my-games').innerHTML = games.map(describe).join('');
+      // Games still going on top; finished ones (won, lost or resigned) folded away below.
+      const done = games.filter((g) => g.status === 'ended');
+      $('my-games').innerHTML = games
+        .filter((g) => g.status !== 'ended')
+        .map(describe)
+        .join('');
+      $('my-finished-games').innerHTML = done.map(describe).join('');
+      $('my-finished-count').textContent = String(done.length);
+      $('my-finished').hidden = done.length === 0;
     } catch {
       /* server unreachable: the list just stays empty */
     }
