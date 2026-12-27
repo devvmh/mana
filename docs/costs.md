@@ -118,9 +118,10 @@ There were 100 generated factions. Each took a random real chassis (buildings, e
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
 
-| What                      | Price vs formula | Why                                                                                |
-| ------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
-| Thornwild (whole faction) | about +25–55%    | Elders, no buildings, the wandering gate and the Rite (the Chimera chassis effect) |
+| What                      | Price vs formula          | Why                                                                                                              |
+| ------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Thornwild (whole faction) | about +25–55%             | Elders, no buildings, the wandering gate and the Rite (the Chimera chassis effect)                               |
+| Wolfkin                   | about 2× its combat price | Speed, Dash and raids count in matches, not in a straight fight (and 7 mana brought Thornwild back to about 50%) |
 
 ## History
 
