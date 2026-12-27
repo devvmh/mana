@@ -11,6 +11,7 @@ import {
   economyOf,
   seenBy,
   newMatchOverworld,
+  newBattleOverworld,
   runOrders,
   summonDemon,
 } from '../overworld/game.ts';
@@ -36,6 +37,8 @@ export type MatchState = {
   earned: Record<string, number>;
   /** Per player, after each of their turns: `earned` so far (for the simulator's snowball index). */
   history: Record<string, number[]>;
+  /** A battle (skirmish): Overworld only, so turns end without going to Hell. */
+  battle?: boolean | undefined;
 };
 
 export type MatchCommand =
@@ -59,6 +62,8 @@ export type NewMatchOptions = {
   hellTuning?: DeepPartial<HellTuning>;
   /** Faction per player (default: the generic mirror roster). */
   factions?: Record<string, string>;
+  /** A battle (skirmish): ready-made armies, no Hell, no building. */
+  battle?: boolean;
 };
 
 /** Match defaults for Hell: one demon phase after each player's turn, and no turn limit. */
@@ -73,7 +78,7 @@ export const MATCH_MAX_TURNS = 10_000;
 
 export function newMatch(opts: NewMatchOptions): MatchState {
   const players = opts.players ?? ['p1', 'p2'];
-  const ow = newMatchOverworld({
+  const ow = (opts.battle ? newBattleOverworld : newMatchOverworld)({
     seed: opts.seed,
     players,
     ...(opts.map ? { map: opts.map } : {}),
@@ -96,6 +101,7 @@ export function newMatch(opts: NewMatchOptions): MatchState {
     hell,
     earned: Object.fromEntries(players.map((p) => [p, 0])),
     history: Object.fromEntries(players.map((p) => [p, [0]])),
+    ...(opts.battle ? { battle: true } : {}),
   };
   // Starting buildings and units that feed Hell count from the first turn.
   syncHell(s);
@@ -220,6 +226,21 @@ export function applyMatchCommand(
   const s = opts.inPlace ? input : cloneMatch(input);
   let owEvents: OwEvent[] = [];
   let hellEvents: HellEvent[] = [];
+  if (s.battle) {
+    if (cmd.type === 'hell' || cmd.type === 'pact') return fail('there is no Hell in a battle');
+    if (cmd.type === 'enterHell' || cmd.type === 'endTurn') {
+      // A battle has no Hell: leaving the Overworld ends the turn. Standing orders walk on first.
+      const events: OwEvent[] = [];
+      runOrders(s.ow, events);
+      const pid = activePlayer(s);
+      const ow = applyOwCommand(s.ow, { type: 'endTurn' }, { inPlace: true });
+      if (!ow.ok) return ow;
+      s.history[pid]?.push(s.earned[pid] ?? 0);
+      checkEnd(s);
+      s.version++;
+      return { ok: true, state: s, owEvents: [...events, ...ow.events], hellEvents };
+    }
+  }
   switch (cmd.type) {
     case 'ow': {
       if (s.phase !== 'overworld') return fail('it is the Hell phase');

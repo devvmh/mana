@@ -190,15 +190,20 @@
           <b>Hell sandbox</b>
           <span>Solo. Harvest mana for 15 turns without getting eaten. (M1)</span>
         </a>
-        <a class="menu-card" href="./?mode=skirmish" id="menu-skirmish">
-          <b>Overworld skirmish</b>
-          <span>Hot-seat 1v1 on one device. Kill the enemy Sovereign. (M2)</span>
-        </a>
         <section class="menu-online" id="menu-match">
-          <h3>Full match</h3>
+          <h3>Play on this device</h3>
           <p class="muted">
-            1v1 on one device, both worlds: gather mana in Hell, build and fight in the Overworld.
+            1v1 against the computer or a friend beside you. A full match uses both worlds: gather mana in
+            Hell, build and fight in the Overworld. A skirmish is just the battle: two ready-made armies, no
+            Hell, no building.
           </p>
+          <label class="name-row"
+            >Game
+            <select id="match-kind" class="faction-select">
+              <option value="full">Full match</option>
+              <option value="battle">Skirmish (battle only)</option>
+            </select></label
+          >
           <label class="name-row"
             >Opponent
             <select id="match-opp" class="faction-select">

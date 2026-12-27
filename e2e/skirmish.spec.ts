@@ -17,11 +17,13 @@ async function open(page: Page, seed = 'e2e') {
 const state = (page: Page) => page.evaluate(() => window.__mana!.state() as OwState);
 const screen = (page: Page, p: Vec) => page.evaluate((v) => window.__mana!.worldToScreen(v), p);
 
-test('menu links to both modes', async ({ page }) => {
+// The old M2 skirmish (generic units, ?mode=skirmish) is no longer on the menu, which offers the
+// faction skirmish instead (match.spec.ts); its board is still the Overworld test bed here.
+test('the old skirmish board still opens by URL', async ({ page }) => {
   await page.goto('./');
   await expect(page.locator('#menu-hell')).toBeVisible();
-  await page.locator('#menu-skirmish').click();
-  await expect(page).toHaveURL(/mode=skirmish/);
+  await expect(page.locator('#menu-skirmish')).toHaveCount(0);
+  await page.goto('./?mode=skirmish');
   await page.evaluate(() => window.__mana!.ready);
   await expect(page.locator('#ow-bar')).toBeVisible();
   await expect(page.locator('#bar')).toBeHidden();

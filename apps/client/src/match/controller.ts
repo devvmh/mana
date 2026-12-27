@@ -141,6 +141,8 @@ export class MatchController {
       saveKey?: string;
       /** Watch this replay instead of playing. */
       replay?: MatchReplay;
+      /** A skirmish: ready-made armies, Overworld only. */
+      battle?: boolean;
     } = {},
   ) {
     this.parts = parts;
@@ -166,6 +168,7 @@ export class MatchController {
         seed,
         ...(opts.factions ? { factions: opts.factions } : {}),
         ...(opts.map ? { map: opts.map } : {}),
+        ...(opts.battle ? { battle: true } : {}),
       });
     const fresh = !opts.remote && !this.replay;
     this.start = fresh ? (saved?.start ?? (saved ? null : clone(this.state))) : null;
@@ -173,7 +176,7 @@ export class MatchController {
     this.lastPlayer = activePlayer(this.state);
     this.ow = new OwController(seed, parts.owRenderer, {
       state: this.state.ow,
-      endLabel: 'To Hell →',
+      endLabel: this.state.battle ? 'End turn' : 'To Hell →',
       apply: (cmd) => {
         const r = this.run(cmd.type === 'endTurn' ? { type: 'enterHell' } : { type: 'ow', cmd });
         // Standing orders march as you leave for Hell: stay to watch them before switching.
@@ -911,6 +914,7 @@ export class MatchController {
     peek.textContent = this.view === 'overworld' ? 'Peek at Hell' : 'Peek at Overworld';
     if (this.view !== s.phase) peek.textContent = `Back to ${s.phase === 'overworld' ? 'Overworld' : 'Hell'}`;
     $('phase-banner').dataset.peeking = String(this.view !== s.phase);
+    peek.hidden = !!s.battle;
     $('resign').hidden = !!this.replay || s.status !== 'playing' || (!!this.remote && !this.remote.seat);
   }
 

@@ -187,6 +187,88 @@ export function newMatchOverworld(opts: {
   return s;
 }
 
+/** Maps a battle can be fought on: ones where the armies can walk (or wade) to each other. */
+export const BATTLE_MAPS = ['river-crossing', 'river-delta', 'dry-highlands', 'lake-heart', 'deepwood'];
+
+/** Mana each side's army is worth in a battle (a skirmish: armies only, no Hell, no building). */
+export const BATTLE_BUDGET = 60;
+
+/**
+ * A battle army: the faction's fighters (not builders, ships, carriers or the Sovereign), one of
+ * each, cheapest first, round and round until the budget runs out. Costs are the balanced ones,
+ * so equal budgets make roughly even armies.
+ */
+export function battleArmy(factionId: string, budget = BATTLE_BUDGET): string[] {
+  const f = factionOf(factionId);
+  const fighters = Object.values(f.units)
+    .filter(
+      (d) =>
+        !d.sovereign &&
+        !d.builder &&
+        d.attack > 0 &&
+        d.domain !== 'naval' &&
+        !d.keywords.includes('carry') &&
+        d.cost > 0,
+    )
+    .sort((a, b) => a.cost - b.cost || a.id.localeCompare(b.id));
+  const out: string[] = [];
+  let left = budget;
+  for (let added = true; added;) {
+    added = false;
+    for (const d of fighters)
+      if (d.cost <= left) {
+        out.push(d.id);
+        left -= d.cost;
+        added = true;
+      }
+  }
+  return out;
+}
+
+/**
+ * A battle: each side's Sovereign and a ready-made army (`battleArmy`) at its start, no Hall, no
+ * builders, no mana and no rifts. Fighters in ranks facing the enemy, ranged ones behind.
+ */
+export function newBattleOverworld(opts: {
+  seed: string;
+  map?: OwMap;
+  players?: string[];
+  factions?: Record<string, string>;
+  budget?: number;
+}): OwState {
+  const map = { ...(opts.map ?? RIVER_CROSSING), rifts: [] };
+  const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
+  s.playerOrder.forEach((owner, seat) => {
+    const start = map.starts[seat];
+    if (!start) return;
+    const faction = factionOf(opts.factions?.[owner]);
+    s.factions[owner] = faction.id;
+    const f = seatFacing(map, start);
+    const army = battleArmy(faction.id, opts.budget);
+    const ranked = [
+      ...army.filter((id) => UNIT_DEFS[id]!.range < 60),
+      ...army.filter((id) => UNIT_DEFS[id]!.range >= 60),
+    ];
+    const sov = Object.values(faction.units).find((d) => d.sovereign);
+    const place = (defId: string, depth: number, lane: number) => {
+      const d = UNIT_DEFS[defId]!;
+      const want = { x: start.x + f * (70 - depth * 50), y: start.y + f * lane * 50 };
+      const domain = d.domain ?? 'ground';
+      const ok = (p: Vec) => d.air || exactClearance(s.map, p, domain) >= d.radius + 2;
+      addUnit(s, owner, defId, homeSpot(s, start, want, d.radius, ok) ?? want);
+    };
+    const perRank = 5;
+    ranked.forEach((id, i) => {
+      const rank = Math.floor(i / perRank);
+      const inRank = Math.min(perRank, ranked.length - rank * perRank);
+      place(id, rank, (i % perRank) - (inRank - 1) / 2);
+    });
+    if (sov) place(sov.id, Math.ceil(ranked.length / perRank) + 0.5, 0);
+    s.mana[owner] = 0;
+  });
+  return s;
+}
+
 /** This seat's half of a point-symmetric map. */
 const ownHalf = (s: OwState, start: Vec) => {
   const enemy = { x: s.map.width - start.x, y: s.map.height - start.y };

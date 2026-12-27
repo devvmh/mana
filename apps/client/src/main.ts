@@ -351,6 +351,7 @@ async function start(hook: ManaTestHook): Promise<void> {
           ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
           ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
           aiLevel: playBot(url.searchParams.get('level') ?? '')?.id ?? 'normal',
+          battle: url.searchParams.get('battle') === '1',
           saveKey: matchKey(url),
         });
     }

@@ -1,5 +1,5 @@
 import { type AiLevel, PLAY_BOTS, playBot } from '@mana/shared';
-import { FACTIONS, OW_MAPS, PLAYABLE_FACTIONS } from '@mana/engine';
+import { BATTLE_MAPS, FACTIONS, OW_MAPS, PLAYABLE_FACTIONS } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { createGame, ensureIdentity, gameLink, listGames, loadIdentity } from './online.ts';
 import { $, toast } from './ui.ts';
@@ -72,11 +72,22 @@ export async function initMenu(): Promise<void> {
   };
   matchOpp.addEventListener('change', lockRed);
   lockRed();
+  // A skirmish has no boats to build, so maps whose armies can't reach each other are left out.
+  const kind = $<HTMLSelectElement>('match-kind');
+  const matchMap = $<HTMLSelectElement>('match-map');
+  const fitMaps = () => {
+    const battle = kind.value === 'battle';
+    for (const o of matchMap.options) o.disabled = battle && !BATTLE_MAPS.includes(o.value);
+    if (matchMap.selectedOptions[0]?.disabled) matchMap.value = BATTLE_MAPS[0]!;
+  };
+  kind.addEventListener('change', fitMaps);
+  fitMaps();
   $('match-start').addEventListener('click', () => {
-    const map = $<HTMLSelectElement>('match-map').value;
+    const map = matchMap.value;
     const opp = $<HTMLSelectElement>('match-opp').value;
     const ai = opp === 'hotseat' ? '' : `&ai=p2&level=${opp}`;
-    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}&map=${map}${ai}`;
+    const battle = kind.value === 'battle' ? '&battle=1' : '';
+    location.href = `${import.meta.env.BASE_URL}?mode=match&f1=${f1.value}&f2=${f2.value}&map=${map}${ai}${battle}`;
   });
   // Online: your side.
   const mine = $<HTMLSelectElement>('online-faction');
