@@ -161,8 +161,8 @@ export const DRY_HIGHLANDS: OwMap = {
     ...pair('forest', blob(400, 1350, 160, 100)),
   ],
   starts: [
-    { x: 510, y: 850 },
-    { x: W - 510, y: H - 850 },
+    { x: 510, y: 830 },
+    { x: W - 510, y: H - 830 },
   ],
   rifts: [
     { x: W / 2, y: H / 2 },
