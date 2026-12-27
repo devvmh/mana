@@ -266,3 +266,30 @@ test('resign against the computer: asks twice, then the computer wins', async ({
   await expect(page.locator('#ow-gameover-why')).toContainText('resigned');
   await expect(resign).toBeHidden();
 });
+
+test('skirmish from the menu: two ready-made armies, no Hell, against the computer', async ({ page }) => {
+  await page.goto('./');
+  await page.locator('#match-kind').selectOption('battle');
+  await expect(page.locator('#match-map option[value="twin-isles"]')).toBeDisabled();
+  await page.locator('#match-opp').selectOption('normal');
+  await page.locator('#match-start').click();
+  await page.evaluate(() => window.__mana!.ready);
+  await expect(page).toHaveURL(/battle=1/);
+  const s = (await page.evaluate(() => window.__mana!.state())) as {
+    battle?: boolean;
+    ow: { buildings: Record<string, unknown>; units: Record<string, { owner: string }>; turn: number };
+  };
+  expect(s.battle).toBe(true);
+  expect(Object.keys(s.ow.buildings)).toHaveLength(0);
+  expect(Object.values(s.ow.units).filter((u) => u.owner === 'p1').length).toBeGreaterThan(6);
+  await expect(page.locator('#peek')).toBeHidden();
+  await expect(page.locator('#ow-end')).toHaveText(/End turn/);
+  await page.locator('#ow-end').click();
+  // The computer plays its turn in the Overworld, then it's ours again (turn 2), never in Hell.
+  await expect
+    .poll(() => page.evaluate(() => (window.__mana!.state() as { ow: { turn: number } }).ow.turn), {
+      timeout: 60_000,
+    })
+    .toBe(2);
+  await expect(page.locator('#phase-name')).toHaveText('Overworld');
+});
