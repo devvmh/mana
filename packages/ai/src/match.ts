@@ -1122,7 +1122,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       }
       done.add(u.id);
     }
-    return { type: 'enterHell' };
+    // A skirmish has no Hell: the turn just ends.
+    return { type: s.battle ? 'endTurn' : 'enterHell' };
   }
 
   return {
