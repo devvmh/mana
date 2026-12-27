@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **The computer adapts to the map.** It works out which of its units can actually get at the enemy (fliers always can; ships, swimmers and walkers depend on the water). When its ground army is cut off, as on Twin Isles:
+  - it builds the buildings whose units can get there first;
+  - it values units that can't reach at a quarter and buys up to 3 ferries;
+  - it saves for a unit that can reach even while raided;
+  - it attacks with a small strike force of units that can.
+
+  It also skips buildings it can't place on the map (no Temple without water) and rift sites its builders can't get to. Draws on Twin Isles fell from 94 in 96 games to 47.
+
 - **Skyhold starts with a Longbowman** beside its 2 Spearmen. Without anti-air it lost to Cinder's Imps (28% in sims). The economy is to be rebalanced later: in sims Skyhold now wins 70% against each faction.
 - **Four new maps.**
   - **Dry Highlands:** no water at all, so Tidecourt has no Harbors or Fishing Boats and nobody builds Granaries.
