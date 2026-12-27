@@ -56,7 +56,28 @@ export const PlayerResponse = z.object({
 export type PlayerResponse = z.infer<typeof PlayerResponse>;
 
 export const FactionId = z.string().min(1).max(24);
-export const AiLevel = z.enum(['easy', 'normal']);
+/**
+ * The computer opponents people can pick. Faction bots play their own faction: "in character" plays
+ * the faction's style, "strongest" is the setup that won most in the simulator.
+ */
+export const PLAY_BOTS = [
+  { id: 'normal', label: 'Computer' },
+  { id: 'easy', label: 'Computer, Easy' },
+  { id: 'sky-flavour', label: 'Skyhold bot, in character', faction: 'concord' },
+  { id: 'sky-optimal', label: 'Skyhold bot, strongest', faction: 'concord' },
+  { id: 'cin-flavour', label: 'Cinder bot, in character', faction: 'cinder' },
+  { id: 'cin-optimal', label: 'Cinder bot, strongest', faction: 'cinder' },
+  { id: 'tide-flavour', label: 'Tidecourt bot, in character', faction: 'tidecourt' },
+  { id: 'tide-optimal', label: 'Tidecourt bot, strongest', faction: 'tidecourt' },
+  { id: 'thorn-flavour', label: 'Thornwild bot, in character', faction: 'thornwild' },
+  { id: 'thorn-optimal', label: 'Thornwild bot, strongest', faction: 'thornwild' },
+] as const satisfies readonly { id: string; label: string; faction?: string }[];
+export type PlayBot = (typeof PLAY_BOTS)[number];
+export const AiLevel = z.enum(PLAY_BOTS.map((b) => b.id) as [PlayBot['id'], ...PlayBot['id'][]]);
+export type AiLevel = z.infer<typeof AiLevel>;
+/** A bot's display name and the faction it plays (if it's a faction bot). */
+export const playBot = (id: string): { id: string; label: string; faction?: string } | undefined =>
+  PLAY_BOTS.find((b) => b.id === id);
 export const CreateGameRequest = z.object({
   faction: FactionId.optional(),
   map: z.string().max(40).optional(),

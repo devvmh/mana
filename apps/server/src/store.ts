@@ -54,7 +54,8 @@ type GameRow = {
   updated_at: number;
   config: string;
 };
-export type AiLevel = 'easy' | 'normal';
+import { type AiLevel, playBot } from '@mana/shared';
+export type { AiLevel };
 /** A game against the computer: which seat it plays, and how well. */
 export type AiSeat = { seat: string; level: AiLevel };
 type SeatRow = { seat: string; player_id: string | null; invite_code: string; name: string | null };
@@ -122,7 +123,7 @@ export class GameStore {
   /** The computer's player row (one per level), created on first use. */
   private computer(level: AiLevel): Player {
     const pid = `computer-${level}`;
-    const name = level === 'easy' ? 'Computer, Easy' : 'Computer';
+    const name = playBot(level)?.label ?? 'Computer';
     this.db
       .prepare('INSERT OR IGNORE INTO players (id, name, token_hash, created_at) VALUES (?, ?, ?, ?)')
       .run(pid, name, hashToken(id(24)), Date.now());
@@ -139,7 +140,10 @@ export class GameStore {
     const seed = id(12);
     const mine = playable(faction) ?? PLAYABLE_FACTIONS[0];
     // The joiner may pick their own faction; until then they default to the other one.
-    const theirs = playable(ai?.faction) ?? PLAYABLE_FACTIONS.find((f) => f !== mine) ?? mine;
+    const theirs =
+      playable(ai?.faction ?? (ai ? playBot(ai.level)?.faction : undefined)) ??
+      PLAYABLE_FACTIONS.find((f) => f !== mine) ??
+      mine;
     const bot = ai ? this.computer(ai.level) : null;
     const map = OW_MAPS[mapId ?? ''];
     const state = newMatch({ seed, factions: { p1: mine, p2: theirs }, ...(map ? { map } : {}) });

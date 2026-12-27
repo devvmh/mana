@@ -22,7 +22,7 @@ import {
   ReplayCursor,
 } from '@mana/engine';
 import { MATCH_BOTS, type MatchBot } from '@mana/ai';
-import type { GameSummary } from '@mana/shared';
+import { type GameSummary, playBot } from '@mana/shared';
 import { type Container, Point } from 'pixi.js';
 import type { Camera, CameraState } from '../camera.ts';
 import { type DispatchResult, HellController } from '../hell/controller.ts';
@@ -136,7 +136,7 @@ export class MatchController {
       /** Milliseconds between the computer's commands, so you can follow along. */
       aiDelay?: number;
       /** How well the computer plays. */
-      aiLevel?: 'easy' | 'normal' | 'passive';
+      aiLevel?: string;
       /** Offline: keep the match in localStorage under this key, so a reload resumes it. */
       saveKey?: string;
       /** Watch this replay instead of playing. */
@@ -157,7 +157,7 @@ export class MatchController {
           name: 'replay',
           nextCommand: () => this.replay!.cursor.replay.commands[this.replay!.at++] ?? { type: 'endTurn' },
         }
-      : MATCH_BOTS[opts.aiLevel ?? 'normal']!();
+      : (MATCH_BOTS[opts.aiLevel ?? 'normal'] ?? MATCH_BOTS.normal!)();
     this.remote = opts.remote ?? null;
     this.state =
       opts.initial ??
@@ -237,7 +237,7 @@ export class MatchController {
     }
     const n = this.remote?.game.seats.find((x) => x.seat === seat)?.name;
     if (this.aiSeats.has(seat))
-      return `Computer${this.bot.name === 'easy' ? ', Easy' : ''} (${PLAYER_NAMES[seat] ?? seat})`;
+      return `${playBot(this.bot.name)?.label ?? 'Computer'} (${PLAYER_NAMES[seat] ?? seat})`;
     return n ? `${n} (${PLAYER_NAMES[seat] ?? seat})` : (PLAYER_NAMES[seat] ?? seat);
   }
 

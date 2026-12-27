@@ -11,7 +11,7 @@ import {
   type Vec,
   type MatchReplay,
 } from '@mana/engine';
-import type { GameSummary } from '@mana/shared';
+import { type GameSummary, playBot } from '@mana/shared';
 import { Application, Container, Point } from 'pixi.js';
 import { Camera, type CameraState } from './camera.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
@@ -350,7 +350,7 @@ async function start(hook: ManaTestHook): Promise<void> {
             : {}),
           ai: (url.searchParams.get('ai') ?? '').split(',').filter((x) => x === 'p1' || x === 'p2'),
           ...(url.searchParams.get('aiDelay') ? { aiDelay: Number(url.searchParams.get('aiDelay')) } : {}),
-          aiLevel: url.searchParams.get('level') === 'easy' ? 'easy' : 'normal',
+          aiLevel: playBot(url.searchParams.get('level') ?? '')?.id ?? 'normal',
           saveKey: matchKey(url),
         });
     }
