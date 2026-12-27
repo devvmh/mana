@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **The Overworld tutorial stays in the Overworld**: no To Hell, turns just end (Hell has its own part). The enemy soldier now waits where both the Spearman and the Longbow can reach and strike it.
 - **Hell shows Food income** beside Food (have / cap) and Mana income: what your gates and Granaries bring each turn, or +0 when you are full.
 - **A new game menu.** One form, top to bottom: the kind of game (full game, Overworld skirmish, Hell challenge), your faction, then your opponent (a computer by name, hot-seat on this device, or online with an invite link), their faction and the map. Online games can be skirmishes. The two tutorials are one, in two parts: Hell leads straight on to the Overworld. Your online games are listed below, once you have some.
 - **Skyhold's blurb** no longer claims the best air: they are down to earth, fortified and good builders, and griffon riders provide air superiority.

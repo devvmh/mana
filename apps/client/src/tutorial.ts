@@ -6,6 +6,8 @@
  */
 import {
   addOwUnit,
+  approachSpot,
+  attackableTargets,
   dist,
   FACTIONS,
   newMatch,
@@ -99,27 +101,36 @@ export const HELL_TUTORIAL: Tutorial<HellState> = {
 };
 
 /**
- * The Overworld lesson: a full match as Skyhold against a Cinder Throne that only passes, with an
- * enemy Grunt waiting close by to practise on.
+ * The Overworld lesson: a match as Skyhold against a Cinder Throne that only passes, with an enemy
+ * soldier waiting where the Spearman and the Longbow can both strike it this turn. No Hell: turns
+ * just end (Hell has its own part), so the lesson is the Overworld alone.
  */
 export function newOverworldTutorial(): MatchState {
   const s = newMatch({ seed: 'tutorial', factions: { p1: 'concord', p2: 'cinder' } });
+  s.battle = true;
   const mineUnits = Object.values(s.ow.units).filter(mine('p1'));
-  const sov = mineUnits.find((u) => FACTIONS.concord?.units[u.defId]?.sovereign);
+  const spear = mineUnits.find((u) => u.defId === 'sky-spearman');
+  const bow = mineUnits.find((u) => u.defId === 'sky-longbow');
   const foeSov = Object.values(s.ow.units).find(
     (u) => u.owner === 'p2' && FACTIONS.cinder?.units[u.defId]?.sovereign,
   );
-  if (sov && foeSov) {
-    const grunt = Object.entries(FACTIONS.cinder?.units ?? {})
-      .filter(([, d]) => !d.sovereign && !d.builder && !d.air && (d.domain ?? 'ground') === 'ground')
-      .sort(([, a], [, b]) => a.cost - b.cost)[0]?.[0];
-    const k = 420 / dist(sov.pos, foeSov.pos);
-    const pos = {
-      x: sov.pos.x + (foeSov.pos.x - sov.pos.x) * k,
-      y: sov.pos.y + (foeSov.pos.y - sov.pos.y) * k,
-    };
-    if (grunt) addOwUnit(s.ow, 'p2', grunt, pos);
-  }
+  const grunt = Object.entries(FACTIONS.cinder?.units ?? {})
+    .filter(([, d]) => !d.sovereign && !d.builder && !d.air && (d.domain ?? 'ground') === 'ground')
+    .sort(([, a], [, b]) => a.cost - b.cost)[0]?.[0];
+  if (!spear || !bow || !foeSov || !grunt) return s;
+  // Out in front of the two, toward the enemy: the farthest spot both can still reach and strike.
+  const mid = { x: (spear.pos.x + bow.pos.x) / 2, y: (spear.pos.y + bow.pos.y) / 2 };
+  const len = dist(mid, foeSov.pos);
+  const dir = { x: (foeSov.pos.x - mid.x) / len, y: (foeSov.pos.y - mid.y) / len };
+  for (let d = 320; d >= 80; d -= 20)
+    for (const side of [0, 40, -40, 80, -80]) {
+      const pos = { x: mid.x + dir.x * d - dir.y * side, y: mid.y + dir.y * d + dir.x * side };
+      const g = addOwUnit(s.ow, 'p2', grunt, pos);
+      const reach = (u: OwUnit) =>
+        attackableTargets(s.ow, u).some((t) => t.id === g.id) || approachSpot(s.ow, u, g.id) !== null;
+      if (reach(spear) && reach(bow)) return s;
+      delete s.ow.units[g.id];
+    }
   return s;
 }
 
@@ -143,7 +154,7 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
       },
       {
         title: 'Strike first',
-        text: "An enemy soldier waits ahead of your army. Tap one of your soldiers, then tap the enemy: it walks up and attacks if it can reach. Moving and attacking both use up a unit's turn.",
+        text: "An enemy soldier waits ahead of your army, in reach of your <b>Spearman</b> and your <b>Longbow</b>. Tap either one, then tap the enemy: it walks up and attacks. Moving and attacking both use up a unit's turn.",
         done: (s) => foeHp(s) < foe0,
       },
       {
@@ -157,18 +168,8 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
         done: (s) => Object.values(s.ow.units).filter(mine('p1')).length > units0,
       },
       {
-        title: 'To Hell',
-        text: 'Each turn ends in Hell, where you earn the mana to pay for all this. Press <b>To Hell</b>. Your queued orders play out first.',
-        done: (s) => s.phase === 'hell' || s.ow.turn >= 2,
-      },
-      {
-        title: 'Harvest, then come back',
-        text: 'Spawn a Delver at your gate and walk it to a well, as in the Hell tutorial. Press <b>End turn</b> to return to the Overworld with the mana.',
-        done: (s) => s.phase === 'overworld' && s.ow.turn >= 2,
-      },
-      {
         title: 'Rifts and the Anchor',
-        text: 'The glowing <b>rift stone</b> in the middle gives no mana (all mana comes from Hell), but whoever holds it can build a <b>Rift Anchor</b> there: a second gate in Hell, closer to the deep wells. Thornwild performs a Rite there instead. See the Encyclopedia for every faction.',
+        text: 'The glowing <b>rift stone</b> in the middle gives no mana (all mana comes from Hell), but whoever holds it can build a <b>Rift Anchor</b> there: a second gate in Hell, closer to the deep wells. Thornwild performs a Rite there instead. See the Encyclopedia for every faction. Press <b>End turn</b> when your units are done; in a real game the turn goes on to Hell.',
       },
       {
         title: 'You know the Overworld',
