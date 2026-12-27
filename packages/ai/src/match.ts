@@ -50,6 +50,8 @@ import {
   type Vec,
   costField,
   type CostField,
+  BUILD_REACH,
+  type UnitDef,
 } from '@mana/engine';
 import { greedyBot, type HellBot } from './index.ts';
 
@@ -137,24 +139,201 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const forRole = (s: OwState, me: string, role: string): string | null =>
     Object.values(factionOf(s.factions?.[me]).buildings).find((b) => b.role === role)?.id ?? null;
 
+  // ── Reach: can a kind of unit get at the enemy from here at all, on this map? ──
+  // Everything below asks this instead of assuming armies can walk over. On a map of islands, a
+  // ground army stays home and the bot buys fliers, ships, swimmers and ferries instead.
+
+  /** The nav-cell centre nearest `p` where a unit of this def can stand, or null. */
+  const standCache = new Map<string, Vec | null>();
+  function standNear(s: OwState, d: UnitDef, p: Vec): Vec | null {
+    if (d.air) return p;
+    const domain = d.domain ?? 'ground';
+    const gait = gaitOf(d);
+    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${domain}:${d.radius}:${gait.bulky}:${Math.round(p.x / CELL)},${Math.round(p.y / CELL)}`;
+    if (standCache.has(key)) return standCache.get(key)!;
+    // Start from the point's own cell: usually clear, and then only nearer cells are tested.
+    const own = { x: (Math.floor(p.x / CELL) + 0.5) * CELL, y: (Math.floor(p.y / CELL) + 0.5) * CELL };
+    const ownClear = exactClearance(s.map, own, domain, gait) >= d.radius;
+    let best: Vec | null = ownClear ? own : null;
+    let bestD = ownClear ? dist(own, p) : Infinity;
+    for (let y = CELL / 2; y < s.map.height; y += CELL)
+      for (let x = CELL / 2; x < s.map.width; x += CELL) {
+        const c = { x, y };
+        const dd = dist(c, p);
+        if (dd >= bestD || dd > 900) continue;
+        if (exactClearance(s.map, c, domain, gait) >= d.radius) {
+          best = c;
+          bestD = dd;
+        }
+      }
+    if (standCache.size > 2000) standCache.clear();
+    standCache.set(key, best);
+    return best;
+  }
+
+  /** Static-terrain movement cost from a standing spot, for a unit's mobility (cached). */
+  const reachFields = new Map<string, CostField>();
+  function fieldFrom(s: OwState, d: UnitDef, from: Vec): CostField {
+    const domain = d.domain ?? 'ground';
+    const gait = gaitOf(d);
+    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${domain}:${d.radius}:${gait.stride.join('+')}:${gait.bulky}:${from.x},${from.y}`;
+    let f = reachFields.get(key);
+    if (!f) {
+      if (reachFields.size > 200) reachFields.clear();
+      f = costField(s.map, {
+        from,
+        radius: d.radius,
+        air: false,
+        domain,
+        gait,
+        budget: 1e7,
+        blockers: [],
+        occupants: [],
+      });
+      reachFields.set(key, f);
+    }
+    return f;
+  }
+
+  /** Can a unit of this def get from `from` to within `within` of `target`? Fliers always can. */
+  const reachCache = new Map<string, { f: CostField; ok: boolean }[]>();
+  function canReach(s: OwState, d: UnitDef, from: Vec, target: Vec, within: number): boolean {
+    if (d.air) return true;
+    const start = standNear(s, d, from);
+    if (!start) return false;
+    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${d.id}:${Math.round(target.x / CELL)},${Math.round(target.y / CELL)}:${within}`;
+    // One search answers for every cell it reaches (same unit kind, so the same ground), so a
+    // unit that moved within its region needs no new search.
+    const regions = reachCache.get(key) ?? [];
+    for (const r of regions) {
+      if (Number.isFinite(r.f.cost[cellIndex(s.map, start, r.f.cols, r.f.rows)] ?? Infinity)) return r.ok;
+    }
+    const f = fieldFrom(s, d, start);
+    let ok = false;
+    for (let i = 0; i < f.cost.length && !ok; i++) {
+      if (!Number.isFinite(f.cost[i]!)) continue;
+      const c = { x: ((i % f.cols) + 0.5) * CELL, y: (Math.floor(i / f.cols) + 0.5) * CELL };
+      if (dist(c, target) <= within) ok = true;
+    }
+    if (reachCache.size > 500) reachCache.clear();
+    reachCache.set(key, [...regions, { f, ok }]);
+    return ok;
+  }
+
+  /** Our home (Hall, else Sovereign) and the enemy's (Sovereign, else Hall, else their start). */
+  function homes(s: OwState, me: string): { mine: Vec; theirs: Vec } {
+    const sov = (mine: boolean) =>
+      Object.values(s.units).find((o) => (o.owner === me) === mine && !o.demon && unitDef(o).sovereign)?.pos;
+    const hall = (mine: boolean) =>
+      Object.values(s.buildings).find((b) => (b.owner === me) === mine && buildingDef(b).role === 'hall')
+        ?.pos;
+    const i = Math.max(0, s.playerOrder.indexOf(me));
+    const start = s.map.starts[i] ?? { x: 0, y: 0 };
+    const mirror = { x: s.map.width - start.x, y: s.map.height - start.y };
+    return { mine: hall(true) ?? sov(true) ?? start, theirs: sov(false) ?? hall(false) ?? mirror };
+  }
+
+  /** Can a unit of this kind, trained at home, strike the enemy's home? */
+  const strikeRange = (d: UnitDef) => d.range + d.radius + 30;
+  function defReaches(s: OwState, me: string, id: string): boolean {
+    const d = UNIT_DEFS[id];
+    if (!d) return false;
+    const h = homes(s, me);
+    return canReach(s, d, h.mine, h.theirs, strikeRange(d));
+  }
+  /** Can this unit, from where it is, strike the enemy's home? */
+  function unitReaches(s: OwState, me: string, u: OwUnit): boolean {
+    return canReach(s, unitDef(u), u.pos, homes(s, me).theirs, strikeRange(unitDef(u)));
+  }
+
+  /** Cut off: none of the ground (or sea) fighters our Hall and barracks train can get at the enemy. */
+  function cutOff(s: OwState, me: string): boolean {
+    const f = factionOf(s.factions?.[me]);
+    const core = [
+      ...Object.values(f.buildings)
+        .filter((b) => b.role === 'hall' || b.role === 'barracks')
+        .flatMap((b) => b.trains),
+      ...Object.values(f.units)
+        .filter((u) => u.sovereign)
+        .flatMap((u) => u.trains ?? []),
+    ].filter(
+      (id) =>
+        (UNIT_DEFS[id]?.attack ?? 0) > 0 &&
+        !UNIT_DEFS[id]?.builder &&
+        !UNIT_DEFS[id]?.air &&
+        !UNIT_DEFS[id]?.keywords.includes('carry'),
+    );
+    return core.length > 0 && core.every((id) => !defReaches(s, me, id));
+  }
+
+  /** Rift sites still free that our builders can get to. */
+  function freeRiftsFor(s: OwState, me: string): Vec[] {
+    const taken = Object.values(s.buildings).map((b) => b.pos);
+    const builder = Object.values(factionOf(s.factions?.[me]).units).find((u) => u.builder);
+    const home = homes(s, me).mine;
+    return s.map.rifts.filter(
+      (r) =>
+        taken.every((t) => dist(t, r) > 1) &&
+        (!builder ||
+          canReach(s, UNIT_DEFS[builder.id] ?? (builder as UnitDef), home, r, BUILD_REACH + builder.radius)),
+    );
+  }
+
+  /** Can this building go up anywhere on this map near home? (No harbours in a desert.) */
+  const placeCache = new Map<string, boolean>();
+  function placeable(s: OwState, me: string, id: string): boolean {
+    const d = BUILDING_DEFS[id];
+    if (!d) return false;
+    if (d.upgradeOf) return true; // goes on a building we already have (an Anchor on our Rift Stone)
+    if (d.onRift) return freeRiftsFor(s, me).length > 0;
+    if (!d.onWater && d.nearWater === undefined && d.nearForest === undefined) return true;
+    const home = homes(s, me).mine;
+    const key = `${s.map.id}:${id}:${Math.round(home.x / 100)},${Math.round(home.y / 100)}`;
+    const hit = placeCache.get(key);
+    if (hit !== undefined) return hit;
+    let ok = false;
+    const builder = Object.values(factionOf(s.factions?.[me]).units).find((u) => u.builder);
+    if (d.onWater && builder?.domain !== 'amphibious') ok = false;
+    else
+      for (let y = 20; y < s.map.height && !ok; y += 40)
+        for (let x = 20; x < s.map.width && !ok; x += 40) {
+          const p = { x, y };
+          if (dist(p, home) >= 900) continue;
+          ok = d.onWater
+            ? exactClearance(s.map, p, 'naval') >= d.radius + 2
+            : exactClearance(s.map, p, 'ground') >= d.radius + 2 && !siteNeeds(s.map, d, p);
+        }
+    placeCache.set(key, ok);
+    return ok;
+  }
+
   /** Which building (def id) a builder should go for next, if any. */
   function nextBuild(s: OwState, me: string): string | null {
     const role = nextRole(s, me);
     return role ? forRole(s, me, role) : null;
   }
 
-  const freeRift = (s: OwState) =>
-    s.map.rifts.some((r) => Object.values(s.buildings).every((b) => dist(b.pos, r) > 1));
+  const freeRift = (s: OwState, me: string) => freeRiftsFor(s, me).length > 0;
 
   function nextRole(s: OwState, me: string): string | null {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
-    for (const id of order) {
-      if (!forRole(s, me, id)) continue; // this faction has no such building
+    // Cut off from the enemy? Buildings whose units can get there (an aerie, a harbour) come first.
+    const reaches = (role: string) =>
+      (BUILDING_DEFS[forRole(s, me, role) ?? '']?.trains ?? []).some((id) => defReaches(s, me, id));
+    const plan = cutOff(s, me)
+      ? [...order].sort(
+          (a, b) => Number(reaches(b) && b !== 'barracks') - Number(reaches(a) && a !== 'barracks'),
+        )
+      : order;
+    for (const id of plan) {
+      const def = forRole(s, me, id);
+      if (!def) continue; // this faction has no such building
+      if (!placeable(s, me, def)) continue; // nowhere to put it on this map
       if (id === 'granary' && count('granary') >= wantGranaries) continue;
       if (id === 'riftAnchor' && (!wantAnchor || count('riftAnchor') > 0 || count('riftStone') === 0))
         continue;
-      if (id === 'riftStone' && (count('riftStone') + count('riftAnchor') >= 1 || !freeRift(s))) continue;
+      if (id === 'riftStone' && (count('riftStone') + count('riftAnchor') >= 1 || !freeRift(s, me))) continue;
       if ((id === 'barracks' || id === 'aerie' || id === 'harbor') && count(id) > 0) continue;
       return id;
     }
@@ -266,7 +445,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const have = ownedDefs(s, me);
     const boats = Object.values(s.units).filter((o) => o.owner === me && o.defId === boat).length;
     // Same place in the build order as a granary: after the barracks and the rift stone.
-    const riftDone = have.includes('riftStone') || have.includes('riftAnchor') || !freeRift(s);
+    const riftDone = have.includes('riftStone') || have.includes('riftAnchor') || !freeRift(s, me);
     if (
       boat &&
       boats < wantGranaries &&
@@ -303,9 +482,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       );
       goal = base?.pos ?? null;
     } else if (d.onRift) {
-      const taken = Object.values(s.buildings).map((b) => b.pos);
-      const free = s.map.rifts.filter((r) => taken.every((t) => dist(t, r) > 1));
-      goal = free.sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0] ?? null;
+      goal = freeRiftsFor(s, me).sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0] ?? null;
     } else if (d.onWater) {
       // Afloat: the nearest open water to home that's deep enough, within a sensible distance.
       if (unitDef(u).domain !== 'amphibious') return null;
@@ -386,6 +563,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
   function trainCommand(s: OwState, me: string): OwAction | null {
     const units = Object.values(s.units).filter((u) => u.owner === me);
+    const isCutOff = cutOff(s, me);
     // Counter-buy: weigh each option by how well it hurts the enemy's current army, per mana.
     const enemies = Object.values(s.units).filter((u) => u.owner !== me);
     const armorMix = enemies.reduce<Record<string, number>>((m, u) => {
@@ -408,7 +586,11 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       // Prefer strong units (cost) that can actually hurt what the enemy fields, and a mixed army:
       // each one of a kind we already have makes the next a little less tempting.
       const have = units.filter((u) => u.defId === id).length;
-      return ((prefer[id] ?? 1) * d.cost * (0.25 + vsArmy)) / (1 + diversity * have);
+      // Cut off from the enemy, units that can't get there only defend: worth a quarter, and a
+      // ferry is worth three times as much.
+      const reach = !isCutOff || defReaches(s, me, id) ? 1 : 0.25;
+      const ferry = d.keywords.includes('carry') && isCutOff ? 3 : 1;
+      return ((prefer[id] ?? 1) * d.cost * (0.25 + vsArmy) * reach * ferry) / (1 + diversity * have);
     };
     const builders = units.filter((u) => unitDef(u).builder).length;
     // Save for the next building when an idle builder is waiting on it.
@@ -440,9 +622,27 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const best = [...new Set(offered)].sort((a, c) => value(c) - value(a))[0];
     const bestCost = best ? (UNIT_DEFS[best]?.cost ?? 0) : 0;
     const army = units.filter((u) => !unitDef(u).builder && !unitDef(u).sovereign).length;
+    // Cut off from the enemy, keep saving for a unit that can get there even while raided, once
+    // there are a few defenders: otherwise the mana all goes on more defenders.
+    const mustSave = isCutOff && !!best && defReaches(s, me, best) && army >= 4;
     const saveFor =
-      saveUp && best && bestCost > (s.mana[me] ?? 0) && army >= 3 && !underThreat ? bestCost : 0;
+      (saveUp || mustSave) && best && bestCost > (s.mana[me] ?? 0) && army >= 3 && (!underThreat || mustSave)
+        ? bestCost
+        : 0;
     const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor;
+    // Cut off and saved up enough for a unit that can get there? Train it now, before a cheaper one
+    // elsewhere takes the mana. (Only when cut off: saving for the dearest unit is no good in general.)
+    if (mustSave && best && bestCost <= (s.mana[me] ?? 0) - reserve + saveFor) {
+      const at = Object.values(s.buildings).find(
+        (b) =>
+          b.owner === me &&
+          b.remaining === 0 &&
+          !b.trainedThisTurn &&
+          buildingDef(b).trains.includes(best) &&
+          !canTrain(s, b.id, best),
+      );
+      if (at) return { type: 'train', buildingId: at.id, defId: best };
+    }
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
       const options = buildingDef(b)
@@ -457,12 +657,13 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     // Mobile trainers (Thornwild Elders): keep a couple of Elders, then call up the best unit.
     const elders = units.filter((u) => (unitDef(u).trains ?? []).length > 0 && !unitDef(u).sovereign).length;
-    // One carrier (Thresher) for river work at most: the bot doesn't ferry troops yet.
+    // One carrier (Thresher) for river work; a small fleet of them when our walkers are cut off.
     const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
+    const wantCarriers = isCutOff ? 3 : 1;
     for (const t of units) {
       const options = (unitDef(t).trains ?? [])
         .filter((id) => ((UNIT_DEFS[id]?.trains ?? []).length > 0 ? elders < 2 : true))
-        .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < 1)
+        .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < wantCarriers)
         .sort(
           (a, c) =>
             (UNIT_DEFS[a]?.trains?.length ? -1 : 0) - (UNIT_DEFS[c]?.trains?.length ? -1 : 0) ||
@@ -591,17 +792,29 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       }
     }
     const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450) : [];
+    // Only units that can get at the enemy count toward an attack (on islands: fliers, ships,
+    // swimmers). Cut off, a small strike force goes rather than waiting for a full army.
+    const strikers = army.filter((o) => unitReaches(s, me, o));
+    const meReach = strikers.some((o) => o.id === u.id);
+    const isCutOff = cutOff(s, me);
+    const enough = strikers.length >= (isCutOff ? Math.min(attackAt, 3) : attackAt);
     // Attack early when clearly stronger (by unit cost), so a side that's ahead but broke still
     // finishes the game instead of waiting forever to reach `attackAt`.
     const value = (us: OwUnit[]) => us.reduce((t, o) => t + unitDef(o).cost * (o.hp / unitDef(o).hp), 0);
     const enemyArmy = enemies.filter((o) => !unitDef(o).sovereign && !unitDef(o).builder);
-    const ahead = army.length >= 3 && value(army) >= aheadBy * value(enemyArmy) + 6;
-    const late = s.turn >= lateRound && army.length >= 2;
+    const ahead = strikers.length >= 3 && value(strikers) >= aheadBy * value(enemyArmy) + 6;
+    const late = s.turn >= lateRound && strikers.length >= 2;
     // Camouflaged in a forest: lie in ambush until the army marches or the enemy comes to us.
     if (camouflaged(s, u) && threats.length === 0 && army.length < attackAt && !ahead) return null;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
-    else if (army.length >= attackAt || ahead || late) {
+    else if (!meReach && (enough || ahead || late)) {
+      // Can't get there itself: board a ferry if there is one (ferryFor below), else guard home.
+      const carrier = Object.values(s.units).some(
+        (o) => o.owner === me && unitDef(o).keywords.includes('carry'),
+      );
+      if (carrier) goal = enemySov?.pos;
+    } else if (enough || ahead || late) {
       const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
       goal = (near.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0] ?? enemySov)?.pos;
     } else if (factionOf(s.factions?.[me]).claimsRifts && !d.air) {
