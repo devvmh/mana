@@ -1,6 +1,6 @@
 # Mana costs from the sims
 
-A first pass at one formula for unit prices, grounded in combat sims. Nothing here changes a price: it's a table to compare against the hand-set costs.
+One formula for unit prices, grounded in combat sims, and a check of it using generated factions. Nothing here changes a price: it's a table to compare against the hand-set costs. To run it, see the SOPs: [balance unit costs](sops/balance-unit-costs.md) and [recalibrate the formula](sops/recalibrate-cost-formula.md). The current formula lives in `packages/sim/src/cost-formula.json`; `npm run -s sim -- --mode costs-price` prices every unit with it.
 
 ## Method
 
@@ -19,7 +19,7 @@ A first pass at one formula for unit prices, grounded in combat sims. Nothing he
 cost ≈ 0.16 × HP^0.76 × Attack^0.41 × Move^0.09 × (1 + Range/100)^0.92 × (2.7 if air) × (0.9 if heavy)
 ```
 
-## Results (December 2026 roster)
+## First fit, stats only (December 2026 roster)
 
 | Unit             | Cost | Sim-fair | Formula |
 | ---------------- | ---- | -------- | ------- |
@@ -71,3 +71,60 @@ So treat a sim-fair price far from the formula as a question, not an answer. Clo
 - **Full matches** (normal bots, 64 games each): +1 food a turn for both players changed mana earned per round from 2.57 to 2.48 (±0.09), so no measurable effect.
 
 With the current Hell bot, food isn't the bottleneck: it spawns about 8 units whatever the food, limited by free wells. So the exchange rate is near 0 mana per food today, and Granaries and Fishing Boats pay for themselves only if food ever runs short. A person playing may value food more, for example on Wardens to defend. The rate should be measured again if the Hell bot learns to use extra food.
+
+### Food scarcity
+
+The same match test with Delvers and Wardens costing 2× and 4× the Food, starting Food and caps scaled to match. Normal bots, 64 games per row:
+
+| Food       | Mana a round | With +1 Food a turn | Rounds |
+| ---------- | ------------ | ------------------- | ------ |
+| As it was  | 2.56         | 2.48 (no effect)    | 36     |
+| 2× scarcer | 2.43         | 2.63 (+0.20)        | 37     |
+| 4× scarcer | 1.93         | 2.29 (+0.36)        | 34     |
+
+Food only starts to matter once it's scarce. On 26 December 2026 food was halved: a flat cap of 3, and +0.5 Food a turn and +1 cap per gate, Granary and Fishing Boat; Forage gives +0.5; each Elder adds +0.5 cap.
+
+## Second fit, with keywords (26 December 2026)
+
+There were 4,644 skirmishes: the 1,644 above, plus 30 generated fighters each meeting every real unit. Generated units vary their stats and keywords independently, which separates the two:
+
+```
+ln cost = −2.56 + 0.71 ln HP + 0.52 ln Attack + 0.12 ln Move + 1.18 ln(1 + Range/100) + 1.21 air + 0.21 heavy + keywords
+```
+
+| Keyword | Price × | Keyword    | Price × |
+| ------- | ------- | ---------- | ------- |
+| Burn    | 1.63    | Swarm      | 1.17    |
+| Ambush  | 1.52    | Camouflage | 1.11    |
+| Splash  | 1.48    | Stiff      | 1.05    |
+| Dash    | 1.36    | Escape     | 1.04    |
+| Heal    | 1.28    | Persist    | 1.01    |
+| Convert | 1.28    | Flammable  | 0.89    |
+| Fortify | 1.23    |            |         |
+
+Faction price level against this formula: Skyhold 1.17, Cinder 1.03, Tidecourt 1.30, Thornwild 1.56.
+
+## Chimera check (26 December 2026, before the food halving)
+
+There were 100 generated factions. Each took a random real chassis (buildings, economy, helpers), random fighters priced by the second fit, and random faction traits. Each played every real faction on both maps from both seats with the normal bots: 1,600 games. The table is a linear model of each Chimera's score, where 0.5 is even and a draw counts half:
+
+- **Mean score 0.655.** The formula prices fighters about 15–30% below the hand-set level, so Chimeras field more army for the same mana. The formula needs an overall scale calibrated in matches, not only in skirmishes. This fails the SOP's acceptance (0.40–0.60).
+- **Delvers move 2 in Hell** (Skyhold's Hell trait): +0.18 score, z = 5. It's free and shouldn't be.
+- **Thornwild's chassis** (Elders, no buildings, the wandering gate, the Rite): +0.21 against Skyhold's chassis, z = 3.9. That matches Thornwild topping every table.
+- **Ranged fighters:** +0.20 per share of the army, z = 2.4. Matches reward range more than skirmishes do.
+- **No measurable effect:** the forest guard, the pact, Hellsworn, the offering, cleansing, stride, rift claiming, and every keyword (|z| ≤ 2).
+
+## Exceptions
+
+Units and factions priced outside the formula on purpose. See the balance SOP.
+
+| What                      | Price vs formula | Why                                                                                |
+| ------------------------- | ---------------- | ---------------------------------------------------------------------------------- |
+| Thornwild (whole faction) | about +25–55%    | Elders, no buildings, the wandering gate and the Rite (the Chimera chassis effect) |
+
+## History
+
+| Date       | Fit                | Units             | Skirmishes | Chimera mean         | Flagged                                                       |
+| ---------- | ------------------ | ----------------- | ---------- | -------------------- | ------------------------------------------------------------- |
+| 2026-12-26 | stats only         | 18                | 1,644      | not run              | none                                                          |
+| 2026-12-26 | stats and keywords | 18 + 30 generated | 4,644      | 0.655 (100 Chimeras) | overall scale; Delvers that move 2; Thornwild chassis; ranged |
