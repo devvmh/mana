@@ -32,7 +32,7 @@ packages/engine/src/factions/
 
    It lists every problem at once. Tests also fail if a folder isn't registered.
 
-5. See how it plays against the others: `npm run sim -- --mode match --matchups --games 20` (add `--map river-delta` for the water map).
+5. See how it plays against the others: `npm run sim -- --mode match --matchups --games 20` (add `--map <id>` for another map: `river-delta`, `dry-highlands`, `twin-isles`, `lake-heart`, `deepwood`).
 
 The `"$schema": "../faction.schema.json"` line at the top of each file gives you autocompletion and inline errors in editors that support JSON Schema, such as VS Code. If you change `schema.ts`, regenerate the schema with `npm run -w @mana/engine faction-schema`.
 

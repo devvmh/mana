@@ -2,7 +2,13 @@ import type { RngState } from '../rng.ts';
 
 export type Vec = { x: number; y: number };
 
-export type TerrainKind = 'water' | 'forest';
+/**
+ * Terrain polygons. Water and forest are unions of their polygons. `land` cuts dry ground out of
+ * water (islands), and `clearing` cuts open ground out of forest: a hole needs no fiddly shapes.
+ */
+export type TerrainKind = 'water' | 'forest' | 'land' | 'clearing';
+// The client paints terrain in list order, so list what lies on top last (a lake after the
+// clearing it sits in, a wood after the island it grows on).
 export type TerrainPoly = { kind: TerrainKind; points: Vec[] };
 
 export type OwMap = {

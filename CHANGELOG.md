@@ -2,6 +2,14 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Four new maps.**
+  - **Dry Highlands:** no water at all, so Tidecourt has no Harbors or Fishing Boats and nobody builds Granaries.
+  - **Twin Isles:** two small islands in open sea, too far apart to bridge, so fliers and ships carry the war.
+  - **Lake Heart:** a great lake with the one rift on an islet at its heart.
+  - **Deepwood:** forest everywhere but for clearings joined by trails, with lake glades, two ponds and a creek.
+
+  Under the hood: two new terrain kinds that cut holes, `land` (islands in water) and `clearing` (glades in forest), and terrain now paints in the order the map lists it.
+
 - **Pick any computer opponent.** Both opponent menus (Full match and Online 1v1) list Computer, Computer Easy, and the eight faction bots: each faction's "in character" bot and its "strongest" bot (the setup that won most in the simulator). A faction bot plays its own faction, so picking one sets the computer's side.
 - **Pyromancer fire is unruly, and it burns your own side.** A fire lands up to 30 from where it was aimed, with a radius anywhere from 45 to 75 (it was always 60, exactly on target), and it burns every ground unit that ends a turn inside it, friend or foe. Aiming shows a faint outer ring for how far the fire might reach, and you get a warning when your own units are inside it. The computer won't light fire beside its own units unless the shot kills.
 - **Cost formula calibrated in matches** (`docs/costs.md`). Paired Chimera runs tuned it: the range term goes up, Burn and Splash come down, Stiff goes up and Escape counts for nothing. A separate Chimera price scale (1.7×) makes generated factions break even (mean score 0.495). The balance SOP uses the formula, anchored to current prices; only the generator uses the scale. No unit prices changed.

@@ -27,16 +27,29 @@ export const gaitOf = (d: Pick<UnitDef, 'stride' | 'bulky'>): Gait => ({
 });
 const gaitKey = (g: Gait) => `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}`;
 
+/** What cuts holes in each kind: islands in water, clearings in forest. */
+const CARVED_BY = { water: 'land', forest: 'clearing' } as const;
+
+/**
+ * Signed distance from a point to all the water (or forest) on the map: negative inside, the
+ * depth; positive outside, the distance to it. The union of its polygons, minus the union of the
+ * polygons that cut holes in it (land in water, clearings in forest).
+ */
+export function terrainDist(map: OwMap, p: Vec, kind: 'water' | 'forest'): number {
+  let body = Infinity;
+  let hole = Infinity;
+  const cut = CARVED_BY[kind];
+  for (const t of map.terrain) {
+    if (t.kind === kind) body = Math.min(body, signedDistToPolygon(p, t.points));
+    else if (t.kind === cut) hole = Math.min(hole, signedDistToPolygon(p, t.points));
+  }
+  return hole === Infinity ? body : Math.max(body, -hole);
+}
+
 /** Is this point a beach: dry land close to water (bridge decks don't count)? */
 export function onBeach(map: OwMap, p: Vec): boolean {
-  let near = false;
-  for (const t of map.terrain) {
-    if (t.kind !== 'water') continue;
-    const d = signedDistToPolygon(p, t.points);
-    if (d < 0) return false;
-    if (d < BEACH_WIDTH) near = true;
-  }
-  return near;
+  const d = terrainDist(map, p, 'water');
+  return d >= 0 && d < BEACH_WIDTH;
 }
 
 /** The movement cost multiplier at a point for this gait. */
@@ -101,15 +114,11 @@ export function exactClearance(
 ): number {
   const edge = Math.min(p.x, p.y, map.width - p.x, map.height - p.y);
   let d = edge;
-  let depth = -Infinity;
-  for (const t of map.terrain) {
-    if (t.kind === 'water' && domain === 'ground') d = Math.min(d, signedDistToPolygon(p, t.points));
-    else if (t.kind === 'water' && domain === 'naval')
-      depth = Math.max(depth, -signedDistToPolygon(p, t.points));
-    // A bulky unit can't push into the trees.
-    else if (t.kind === 'forest' && gait.bulky && domain !== 'naval')
-      d = Math.min(d, signedDistToPolygon(p, t.points));
-  }
+  const water = terrainDist(map, p, 'water');
+  const depth = -water;
+  if (domain === 'ground') d = Math.min(d, water);
+  // A bulky unit can't push into the trees.
+  if (gait.bulky && domain !== 'naval') d = Math.min(d, terrainDist(map, p, 'forest'));
   if (domain === 'naval') {
     // Ships can't pass under bridges.
     for (const b of map.bridges ?? []) d = Math.min(d, distToSegment(p, b.a, b.b) - b.halfWidth);
@@ -132,12 +141,14 @@ function deckClearance(p: Vec, b: Bridge): number {
   return b.halfWidth - lateral;
 }
 
-export const inWater = (map: OwMap, p: Vec): boolean =>
-  map.terrain.some((t) => t.kind === 'water' && pointInPolygon(p, t.points)) &&
-  !(map.bridges ?? []).some((b) => distToSegment(p, b.a, b.b) <= b.halfWidth);
+const inKind = (map: OwMap, p: Vec, kind: 'water' | 'forest'): boolean =>
+  map.terrain.some((t) => t.kind === kind && pointInPolygon(p, t.points)) &&
+  !map.terrain.some((t) => t.kind === CARVED_BY[kind] && pointInPolygon(p, t.points));
 
-export const inForest = (map: OwMap, p: Vec): boolean =>
-  map.terrain.some((t) => t.kind === 'forest' && pointInPolygon(p, t.points));
+export const inWater = (map: OwMap, p: Vec): boolean =>
+  inKind(map, p, 'water') && !(map.bridges ?? []).some((b) => distToSegment(p, b.a, b.b) <= b.halfWidth);
+
+export const inForest = (map: OwMap, p: Vec): boolean => inKind(map, p, 'forest');
 
 export type Blocker = { pos: Vec; r: number };
 
