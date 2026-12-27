@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Skyhold starts with a Longbowman** beside its 2 Spearmen. Without anti-air it lost to Cinder's Imps (28% in sims). The economy is to be rebalanced later: in sims Skyhold now wins 70% against each faction.
 - **Four new maps.**
   - **Dry Highlands:** no water at all, so Tidecourt has no Harbors or Fishing Boats and nobody builds Granaries.
   - **Twin Isles:** two small islands in open sea, too far apart to bridge, so fliers and ships carry the war.
