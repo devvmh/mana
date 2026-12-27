@@ -6,6 +6,8 @@ import {
   newMatch,
   seedRng,
   type OwMap,
+  type DeepPartial,
+  type HellTuning,
 } from '@mana/engine';
 
 export type MatchGameResult = {
@@ -38,6 +40,8 @@ export function playMatch(opts: {
   map?: OwMap;
   /** Keep the replay (start state and every command applied). */
   record?: boolean;
+  /** Hell tuning overrides for this match (both players). */
+  hellTuning?: DeepPartial<HellTuning>;
 }): MatchGameResult {
   const maxRounds = opts.maxRounds ?? 60;
   const checkpoint = opts.checkpoint ?? 10;
@@ -45,6 +49,7 @@ export function playMatch(opts: {
     seed: opts.seed,
     ...(opts.factions ? { factions: opts.factions } : {}),
     ...(opts.map ? { map: opts.map } : {}),
+    ...(opts.hellTuning ? { hellTuning: opts.hellTuning } : {}),
   });
   const start = opts.record ? (JSON.parse(JSON.stringify(s)) as typeof s) : null;
   const log: MatchCommand[] = [];
