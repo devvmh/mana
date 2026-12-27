@@ -2,7 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
-- **Food is half as plentiful.** A flat cap of 3 (was 6), then each gate adds +0.5 Food a turn and +1 cap (was +1 and +2). Granaries and Fishing Boats give the same as a gate: +0.5 and +1. Forage gives +0.5. Each Thornwild Elder adds +0.5 Food cap while it lives. Food now comes in halves. One gate: 2 to start, +0.5 a turn, up to 4.
+- **Food is half as plentiful.** A flat cap of 3 (was 6), then each gate adds +0.5 Food a turn and +1 cap (was +1 and +2). Granaries and Fishing Boats give the same as a gate: +0.5 and +1. Forage gives +0.5. Food now comes in halves. One gate: 2 to start, +0.5 a turn, up to 4.
 - Cost formula from combat sims (`--mode costs`, `--mode costs-fit`; see docs/costs.md): equal-mana skirmishes between every pair of units give a sim-fair price for each, and a formula fitted to unit stats. No prices changed.
 - Thornwild starts with 2 Thornspitters in place of the Wolfkin and the Stormcrow (still 30 mana).
 - Faction bots: a flavour bot (the faction's style) and an optimal bot (the best in the sims) for each faction, picked by name in the simulator and as computer opponents. The match bot gained unit preferences, a build order, army stances (dug in, on the water, in the woods), strike reach and attack timing.

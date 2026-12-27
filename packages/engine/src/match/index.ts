@@ -64,8 +64,7 @@ export const MATCH_HELL_TUNING: DeepPartial<HellTuning> = {
   demonPhasesPerTurn: 1,
   // Matches run on a thin, steady ration that gates and Granaries add to. A flat cap of 3, then
   // each gate you hold (the main one, a Rift Anchor's, a Rite's Gate-Shade) adds +0.5 Food a turn
-  // and +1 cap, as does each Granary (or Fishing Boat); each Elder adds +0.5 cap. One gate: 2 to
-  // start, +0.5 a turn, up to 4.
+  // and +1 cap, as does each Granary (or Fishing Boat). One gate: 2 to start, +0.5 a turn, up to 4.
   food: { start: 2, ration: 0, cap: 3, resupply: [], perGate: { ration: 0.5, cap: 1 } },
 };
 export const MATCH_MAX_TURNS = 10_000;
@@ -96,7 +95,7 @@ export function newMatch(opts: NewMatchOptions): MatchState {
     earned: Object.fromEntries(players.map((p) => [p, 0])),
     history: Object.fromEntries(players.map((p) => [p, [0]])),
   };
-  // Starting units that feed Hell (Thornwild's Elders) count from the first turn.
+  // Starting buildings and units that feed Hell count from the first turn.
   syncHell(s);
   return s;
 }
