@@ -377,11 +377,16 @@ export class HellController {
       who.textContent = s.activePlayer === 'p2' ? 'Red' : 'Blue';
       who.dataset.player = s.activePlayer;
     }
+    const fmt = (n: number) => String(Math.round(n * 10) / 10);
     const next = (s.tuning.food.resupply ?? []).find((r) => r.turn > s.turn);
     $('stat-food').textContent =
       cap !== null
-        ? `${p.food} / ${cap}`
-        : `${p.food}${next ? ` (+${next.amount} on turn ${next.turn})` : ''}`;
+        ? `${fmt(p.food)} / ${cap}`
+        : `${fmt(p.food)}${next ? ` (+${next.amount} on turn ${next.turn})` : ''}`;
+    // Rations (matches) come every turn; the solo Hell game has set resupplies instead.
+    $('stat-food-income-box').hidden = cap === null;
+    $('stat-food-income').textContent =
+      cap !== null && p.food >= cap ? `+0 / turn (full)` : `+${fmt(ration)} / turn`;
     $('stat-units').textContent = `${playerUnits(s, s.activePlayer).length} / ${unitCap(s, s.activePlayer)}`;
     const dBtn = $<HTMLButtonElement>('btn-delver');
     const wBtn = $<HTMLButtonElement>('btn-warden');
