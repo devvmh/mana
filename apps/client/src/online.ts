@@ -1,4 +1,5 @@
 import {
+  type AiLevel,
   type GameSummary,
   GameListResponse,
   GameSummary as GameSummarySchema,
@@ -72,7 +73,7 @@ export async function createGame(
   id: Identity,
   faction?: string,
   map?: string,
-  vsAi?: 'easy' | 'normal',
+  vsAi?: AiLevel,
 ): Promise<GameSummary> {
   return GameSummarySchema.parse(
     await api('games', { method: 'POST', token: id.token, body: JSON.stringify({ faction, map, vsAi }) }),

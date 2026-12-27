@@ -1,3 +1,4 @@
+import { type AiLevel, PLAY_BOTS, playBot } from '@mana/shared';
 import { FACTIONS, OW_MAPS, PLAYABLE_FACTIONS } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { createGame, ensureIdentity, gameLink, listGames, loadIdentity } from './online.ts';
@@ -54,6 +55,23 @@ export async function initMenu(): Promise<void> {
       .map((m) => `<option value="${m.id}">${esc(m.name)}</option>`)
       .join('');
   }
+  // Every computer opponent, after the select's own options (Hot-seat, A friend). Faction bots play
+  // their own faction, so picking one sets Red's faction.
+  const botOptions = PLAY_BOTS.map((b) => `<option value="${b.id}">${esc(b.label)}</option>`).join('');
+  const matchOpp = $<HTMLSelectElement>('match-opp');
+  matchOpp.insertAdjacentHTML(
+    'afterbegin',
+    botOptions.replace('>Computer<', '>Computer, Normal (plays Red)<'),
+  );
+  matchOpp.value = 'normal';
+  $<HTMLSelectElement>('online-opp').insertAdjacentHTML('beforeend', botOptions);
+  const lockRed = () => {
+    const f = playBot(matchOpp.value)?.faction;
+    if (f) f2.value = f;
+    f2.disabled = !!f;
+  };
+  matchOpp.addEventListener('change', lockRed);
+  lockRed();
   $('match-start').addEventListener('click', () => {
     const map = $<HTMLSelectElement>('match-map').value;
     const opp = $<HTMLSelectElement>('match-opp').value;
@@ -94,7 +112,7 @@ export async function initMenu(): Promise<void> {
         id,
         mine.value,
         $<HTMLSelectElement>('online-map').value,
-        opp === 'easy' || opp === 'normal' ? opp : undefined,
+        playBot(opp) ? (opp as AiLevel) : undefined,
       );
       location.href = gameLink(g.gameId);
     } catch (err) {

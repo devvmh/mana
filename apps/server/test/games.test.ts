@@ -1,3 +1,5 @@
+import { MATCH_BOTS } from '@mana/ai';
+import { PLAY_BOTS } from '@mana/shared';
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -190,6 +192,24 @@ describe('online API', () => {
     expect((updates[0]!.view as MatchState).phase).toBe('hell');
     wsA.terminate();
     wsB.terminate();
+  });
+
+  it('offers every play bot, and a faction bot plays its own faction', async () => {
+    for (const b of PLAY_BOTS) expect(MATCH_BOTS[b.id], b.id).toBeDefined();
+    app = await buildApp({ basePath: '/mana/', aiDelay: 1 });
+    const pa = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Bo' } })
+    ).json();
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: '/mana/api/games',
+        headers: H(pa.token),
+        payload: { faction: 'concord', vsAi: 'thorn-optimal' },
+      })
+    ).json();
+    expect(created.seats[1].name).toBe('Thornwild bot, strongest');
+    expect(created.factions).toMatchObject({ p1: 'concord', p2: 'thornwild' });
   });
 
   it('plays against the computer: it takes its whole turn on the server and hands back', async () => {
