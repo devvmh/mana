@@ -95,7 +95,7 @@ export function randomUnit(
     sovereign: false,
     builder: false,
     trains: [],
-    cost: Math.max(1, Math.round(formulaCost(f, stats))),
+    cost: Math.max(1, Math.round(formulaCost(f, stats) * (f.chimeraScale ?? 1))),
     foodBonus: 0,
     foodCap: 0,
     blurb: '',

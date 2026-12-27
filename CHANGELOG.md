@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Cost formula calibrated in matches** (`docs/costs.md`). Paired Chimera runs tuned it: the range term goes up, Burn and Splash come down, Stiff goes up and Escape counts for nothing. A separate Chimera price scale (1.7×) makes generated factions break even (mean score 0.495). The balance SOP uses the formula, anchored to current prices; only the generator uses the scale. No unit prices changed.
 - **Thornwild reined in for the scarcer food.** It starts with 8 mana (was 12), and Wolfkin cost 7 (was 6). With food halved it had won 72% of its games against the other factions; now it wins about 50%.
 - **Food is half as plentiful.** A flat cap of 3 (was 6), then each gate adds +0.5 Food a turn and +1 cap (was +1 and +2). Granaries and Fishing Boats give the same as a gate: +0.5 and +1. Forage gives +0.5. Food now comes in halves. One gate: 2 to start, +0.5 a turn, up to 4.
 - Cost formula from combat sims (`--mode costs`, `--mode costs-fit`; see docs/costs.md): equal-mana skirmishes between every pair of units give a sim-fair price for each, and a formula fitted to unit stats. No prices changed.

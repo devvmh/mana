@@ -114,6 +114,28 @@ There were 100 generated factions. Each took a random real chassis (buildings, e
 - **Ranged fighters:** +0.20 per share of the army, z = 2.4. Matches reward range more than skirmishes do.
 - **No measurable effect:** the forest guard, the pact, Hellsworn, the offering, cleansing, stride, rift claiming, and every keyword (|z| ≤ 2).
 
+## Match calibration (26 December 2026, halved food, Thornwild fix, old fire rules)
+
+Chimeras priced by the skirmish formula averaged 0.738 under the current rules. Paired runs (48 identical Chimeras each, only the prices differing; 768 games per run) tuned it:
+
+| Formula                                                         | Chimera mean        |
+| --------------------------------------------------------------- | ------------------- |
+| Skirmish fit                                                    | 0.738               |
+| ×1.28 overall                                                   | 0.659               |
+| ×1.28, range 1.18 → 1.40                                        | 0.616               |
+| ×1.92, range 1.40, Burn 0.10, Splash 0.15, Stiff 0.30, Escape 0 | **0.495** (adopted) |
+| ×2.23, same                                                     | 0.464               |
+
+Each +1 on the log price of a Chimera's fighters moves its score by about −0.32.
+
+**Formula and Chimera scale are kept apart.** The adopted Chimera prices are about 1.7× what the same formula, anchored to the real units' average price, gives. Random stat and keyword mixes are worth less than designed units. Unit prices are also only part of a match, with the economy, chassis and starting force unchanged. So `cost-formula.json` stores the formula's shape, anchored so the real units average their current prices, and a separate `chimeraScale` (1.715) that only the generator uses.
+
+What's still flagged after calibration (|z| ≥ 2):
+
+- **Burn**, z = −3.4. Burn fighters still do worse even with Burn priced at almost nothing, which points at how the bots use fire, not at the price. It was measured before fire became unruly and started burning friends, so it needs measuring again.
+- **`chassis:cinder`** (+0.29) and **`startMana`** (z = 5.6) come from the generator. Cinder's 6 starting Thrall slots become 6 random fighters, so that chassis starts with far more army. Next fix: scale the starting army to the chassis's original mana.
+- **Delvers that move 2** (+0.13) and **cleansing** (+0.11) are Hell traits worth pricing.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
