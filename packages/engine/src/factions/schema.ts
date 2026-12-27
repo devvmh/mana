@@ -60,14 +60,14 @@ const UnitSchema = z.object({
   cost: z.number().int().min(0).max(500).describe('Mana to train.'),
   foodBonus: z
     .number()
-    .int()
+    .multipleOf(0.5)
     .min(0)
     .max(10)
     .default(0)
-    .describe('Extra Hell Food per turn while this unit lives (a Fishing Boat).'),
+    .describe('Extra Hell Food per turn while this unit lives (a Fishing Boat), in steps of 0.5.'),
   foodCap: z
     .number()
-    .int()
+    .multipleOf(0.5)
     .min(0)
     .max(20)
     .default(0)
@@ -87,7 +87,7 @@ const BuildingSchema = z.object({
   cost: z.number().int().min(0).max(500),
   buildTurns: z.number().int().min(0).max(10).describe('Owner turns to finish. 0 = start-only (the Hall).'),
   trains: z.array(Id).default([]).describe('Unit ids this building trains (one per turn).'),
-  foodBonus: z.number().int().min(0).max(10).default(0).describe('Extra Hell Food per turn.'),
+  foodBonus: z.number().multipleOf(0.5).min(0).max(10).default(0).describe('Extra Hell Food per turn.'),
   onRift: z.boolean().default(false).describe('Must be placed on a rift site.'),
   upgradeOf: Id.nullable().default(null).describe('Built by upgrading this building in place.'),
   anchor: z.boolean().default(false).describe('Opens a second Hellgate while it stands.'),
@@ -96,7 +96,7 @@ const BuildingSchema = z.object({
     .boolean()
     .default(false)
     .describe('Must be built on open water (the whole footprint afloat). Needs an amphibious builder.'),
-  foodCap: z.number().int().min(0).max(20).default(0).describe('Raises the Hell Food cap.'),
+  foodCap: z.number().multipleOf(0.5).min(0).max(20).default(0).describe('Raises the Hell Food cap.'),
   bridge: z.boolean().default(false).describe('Placed on water; spans to the nearest banks.'),
   nearWater: z
     .number()

@@ -856,7 +856,7 @@ export class OwController {
         buttons += `<button type="button" data-act="cancel-order" title="Stop walking to the flag and drop any queued job">${sel.queued ? 'Cancel job' : 'Cancel order'}</button>`;
       }
       if (d.keywords.includes('forage')) {
-        buttons += `<button type="button" data-act="forage" ${canForage(s, sel) ? 'title="+1 Hell Food this turn"' : 'disabled title="Stand in a forest, before acting"'}>Forage</button>`;
+        buttons += `<button type="button" data-act="forage" ${canForage(s, sel) ? 'title="+0.5 Hell Food this turn"' : 'disabled title="Stand in a forest, before acting"'}>Forage</button>`;
       }
       if (d.keywords.includes('rite')) {
         const plan = planRite(s, sel);

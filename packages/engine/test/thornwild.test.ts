@@ -109,13 +109,13 @@ describe('Thornwild in the Overworld', () => {
     expect(heldRifts(s, 'p1')).toHaveLength(0);
   });
 
-  it('Forage: an Elder in a forest adds a Hell Food this turn', () => {
+  it('Forage: an Elder in a forest adds half a Hell Food this turn', () => {
     let m = match();
     const elder = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
     elder.pos = { x: 740, y: 360 }; // inside River Crossing's west forest
     const food = m.hell.players.p1!.food;
     m = ow(m, { type: 'forage', unitId: elder.id }).state;
-    expect(m.hell.players.p1!.food).toBe(food + 1);
+    expect(m.hell.players.p1!.food).toBe(food + 0.5);
     expect(applyMatchCommand(m, { type: 'ow', cmd: { type: 'forage', unitId: elder.id } }).ok).toBe(false);
   });
 

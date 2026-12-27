@@ -871,6 +871,8 @@ function updateClaims(s: OwState, pid: string, events: OwEvent[]) {
 
 /** The Elder Mother's Rite (a second Gate-Shade) costs this much mana. */
 export const RITE_COST = 15;
+/** Hell Food an Elder's Forage adds (this turn, up to the cap). */
+export const FORAGE_FOOD = 0.5;
 /** Enemy ground units ending a turn this close to a Rite break it. */
 export const RITE_BREAK_RADIUS = 50;
 
@@ -1408,7 +1410,7 @@ export function applyOwCommand(
       const u = s.units[cmd.unitId];
       if (!u || !canForage(s, u)) return fail('foraging needs an Elder in a forest that has not acted');
       u.hasAttacked = true;
-      events.push({ t: 'foraged', unitId: u.id, player: u.owner, food: 1 });
+      events.push({ t: 'foraged', unitId: u.id, player: u.owner, food: FORAGE_FOOD });
       break;
     }
     case 'rite': {

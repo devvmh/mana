@@ -149,17 +149,19 @@
           },
           "foodBonus": {
             "default": 0,
-            "description": "Extra Hell Food per turn while this unit lives (a Fishing Boat).",
-            "type": "integer",
+            "description": "Extra Hell Food per turn while this unit lives (a Fishing Boat), in steps of 0.5.",
+            "type": "number",
             "minimum": 0,
-            "maximum": 10
+            "maximum": 10,
+            "multipleOf": 0.5
           },
           "foodCap": {
             "default": 0,
             "description": "Raises the Hell Food cap while this unit lives.",
-            "type": "integer",
+            "type": "number",
             "minimum": 0,
-            "maximum": 20
+            "maximum": 20,
+            "multipleOf": 0.5
           },
           "blurb": {
             "default": "",
@@ -240,9 +242,10 @@
           "foodBonus": {
             "default": 0,
             "description": "Extra Hell Food per turn.",
-            "type": "integer",
+            "type": "number",
             "minimum": 0,
-            "maximum": 10
+            "maximum": 10,
+            "multipleOf": 0.5
           },
           "onRift": {
             "default": false,
@@ -280,9 +283,10 @@
           "foodCap": {
             "default": 0,
             "description": "Raises the Hell Food cap.",
-            "type": "integer",
+            "type": "number",
             "minimum": 0,
-            "maximum": 20
+            "maximum": 20,
+            "multipleOf": 0.5
           },
           "bridge": {
             "default": false,
