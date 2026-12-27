@@ -499,6 +499,14 @@ body[data-match] .solo-only {
   font-size: 13px;
   margin-bottom: 8px;
 }
+.check-row {
+  display: flex;
+  gap: 6px;
+  align-items: baseline;
+  font-size: 12px;
+  margin: -2px 0 8px;
+  color: var(--muted, #9aa);
+}
 .name-row input {
   flex: 1;
   padding: 4px 6px;
@@ -866,14 +874,6 @@ body.reduce-motion *::after {
 }
 
 /* Tutorials: one step at a time, top middle, clear of the HUD. */
-.menu-tutorials {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-}
-.menu-tutorials .menu-card {
-  margin: 0;
-}
 #tutorial:not([hidden]) {
   display: flex;
   gap: 10px;
@@ -955,9 +955,6 @@ body[data-match='1'] #tutorial {
   top: 76px;
 }
 @media (max-width: 640px) {
-  .menu-tutorials {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* Replays: the control bar sits under the banner. */

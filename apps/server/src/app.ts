@@ -93,6 +93,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
       body.success && body.data.vsAi
         ? { level: body.data.vsAi, ...(body.data.aiFaction ? { faction: body.data.aiFaction } : {}) }
         : undefined,
+      body.success && !!body.data.battle,
     );
     return store.summary(gameId, me);
   });

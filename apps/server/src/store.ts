@@ -135,6 +135,7 @@ export class GameStore {
     faction?: string,
     mapId?: string,
     ai?: { level: AiLevel; faction?: string },
+    battle = false,
   ): { gameId: string; invite: string } {
     const gameId = id(6);
     const seed = id(12);
@@ -146,7 +147,12 @@ export class GameStore {
       mine;
     const bot = ai ? this.computer(ai.level) : null;
     const map = OW_MAPS[mapId ?? ''];
-    const state = newMatch({ seed, factions: { p1: mine, p2: theirs }, ...(map ? { map } : {}) });
+    const state = newMatch({
+      seed,
+      factions: { p1: mine, p2: theirs },
+      ...(map ? { map } : {}),
+      ...(battle ? { battle: true } : {}),
+    });
     const invite = id(6);
     const now = Date.now();
     this.tx(() => {

@@ -3,7 +3,7 @@
   "schema": 1,
   "id": "concord",
   "name": "Skyhold Concord",
-  "blurb": "Knights of the high cliffs. The best air in the game, backed by steady spears and longbows. In Hell, Light-footed Delvers move 2.",
+  "blurb": "Knights of the high cliffs: down to earth, well fortified and good builders. Steady spears and longbows hold the walls, with griffon riders overhead. In Hell, Light-footed Delvers move 2.",
   "units": [
     {
       "id": "sky-sovereign",

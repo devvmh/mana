@@ -86,6 +86,8 @@ export const CreateGameRequest = z.object({
   vsAi: AiLevel.optional(),
   /** The computer's faction (default: a different one from yours). */
   aiFaction: FactionId.optional(),
+  /** An Overworld skirmish: ready-made armies, no Hell. */
+  battle: z.boolean().optional(),
 });
 export const JoinRequest = z.object({ invite: z.string().min(1).max(40), faction: FactionId.optional() });
 

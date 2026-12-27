@@ -12,8 +12,9 @@ test('two players on two devices: create, invite, play, reconnect', async ({ bro
 
   // Ana names herself and creates a match from the menu.
   await ana.goto('./');
+  await ana.locator('#opponent').selectOption('online');
   await ana.locator('#online-name').fill('Ana');
-  await ana.locator('#online-new').click();
+  await ana.locator('#game-start').click();
   await ana.waitForURL(/\?game=/);
   await ready(ana);
   await expect(ana.locator('#phase-status')).toHaveText('Waiting for an opponent to join');
@@ -61,8 +62,9 @@ test('two players on two devices: create, invite, play, reconnect', async ({ bro
 
 test('My games lists your matches with whose turn it is', async ({ page }) => {
   await page.goto('./');
+  await page.locator('#opponent').selectOption('online');
   await page.locator('#online-name').fill('Cy');
-  await page.locator('#online-new').click();
+  await page.locator('#game-start').click();
   await page.waitForURL(/\?game=/);
   await ready(page);
   await page.goto('./');
@@ -72,9 +74,10 @@ test('My games lists your matches with whose turn it is', async ({ page }) => {
 
 test('play the computer online: it takes its turn on the server', async ({ page }) => {
   await page.goto('./');
+  await page.locator('#opponent').selectOption('easy');
+  await page.locator('#play-online').check();
   await page.locator('#online-name').fill('Di');
-  await page.locator('#online-opp').selectOption('easy');
-  await page.locator('#online-new').click();
+  await page.locator('#game-start').click();
   await page.waitForURL(/\?game=/);
   await ready(page);
   expect(await page.evaluate(() => window.__mana!.game())).toMatchObject({
@@ -100,9 +103,10 @@ test('play the computer online: it takes its turn on the server', async ({ page 
 
 test('a dropped connection: moves made while away are sent once back', async ({ page }) => {
   await page.goto('./');
+  await page.locator('#opponent').selectOption('easy');
+  await page.locator('#play-online').check();
   await page.locator('#online-name').fill('Ed');
-  await page.locator('#online-opp').selectOption('easy');
-  await page.locator('#online-new').click();
+  await page.locator('#game-start').click();
   await page.waitForURL(/\?game=/);
   await ready(page);
   await expect(page.locator('#status-socket')).toContainText('connected');
@@ -120,8 +124,9 @@ test('a dropped connection: moves made while away are sent once back', async ({ 
 
 test('a silent dead link is noticed by the heartbeat and replaced', async ({ page }) => {
   await page.goto('./');
+  await page.locator('#opponent').selectOption('online');
   await page.locator('#online-name').fill('Flo');
-  await page.locator('#online-new').click();
+  await page.locator('#game-start').click();
   await page.waitForURL(/\?game=/);
   await ready(page);
   await expect(page.locator('#status-socket')).toContainText('connected');

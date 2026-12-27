@@ -39,7 +39,14 @@ export type TutorialStep<S> = {
   done?: (s: S) => boolean;
 };
 
-export type Tutorial<S> = { id: string; name: string; guide: Guide; steps: TutorialStep<S>[] };
+export type Tutorial<S> = {
+  id: string;
+  name: string;
+  guide: Guide;
+  steps: TutorialStep<S>[];
+  /** The next part, offered at the end instead of the way back to the menu. */
+  next?: { label: string; href: string };
+};
 
 const mine = (owner: string) => (u: { owner: string }) => u.owner === owner;
 
@@ -47,7 +54,8 @@ const mine = (owner: string) => (u: { owner: string }) => u.owner === owner;
 export const HELL_TUTORIAL_SEED = 'tutorial';
 export const HELL_TUTORIAL: Tutorial<HellState> = {
   id: 'hell',
-  name: 'Hell tutorial',
+  name: 'Tutorial, part 1 of 2: Hell',
+  next: { label: 'Part 2: the Overworld →', href: './?mode=match&tutorial=overworld' },
   guide: DEMON_GUIDE,
   steps: [
     {
@@ -85,7 +93,7 @@ export const HELL_TUTORIAL: Tutorial<HellState> = {
     },
     {
       title: 'You know Hell',
-      text: 'Play on to turn 15 for a score, or go back to the menu for the Overworld tutorial or a full match.',
+      text: 'Next, part 2: the Overworld, where you fight, build and spend the mana. Or play on here to turn 15 for a score.',
     },
   ],
 };
@@ -126,7 +134,7 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
   const foe0 = foeHp(start);
   return {
     id: 'overworld',
-    name: 'Overworld tutorial',
+    name: 'Tutorial, part 2 of 2: the Overworld',
     guide: VETERAN_GUIDE,
     steps: [
       {
@@ -192,7 +200,9 @@ export function runTutorial<S>(t: Tutorial<S>, state: () => S): void {
           step.done
             ? '<span class="muted tutorial-wait">Do it on the board to go on</span> <button type="button" class="small tutorial-skip">Skip</button>'
             : last
-              ? '<a class="small-link" href="./">Back to the menu</a>'
+              ? t.next
+                ? `<a class="button-link primary small tutorial-continue" href="${t.next.href}">${t.next.label}</a> <a class="small-link" href="./">Menu</a>`
+                : '<a class="small-link" href="./">Back to the menu</a>'
               : '<button type="button" class="primary small tutorial-next">Next</button>'
         }
       </div>
