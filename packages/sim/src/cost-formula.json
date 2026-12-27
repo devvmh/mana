@@ -1,0 +1,31 @@
+{
+  "fitted": "2026-12-27",
+  "units": 48,
+  "skirmishes": 4644,
+  "features": [
+    "1",
+    "ln HP",
+    "ln attack",
+    "ln move",
+    "ln(1 + range/100)",
+    "air",
+    "heavy",
+    "dash",
+    "escape",
+    "fortify",
+    "stiff",
+    "swarm",
+    "splash",
+    "persist",
+    "ambush",
+    "camouflage",
+    "burn",
+    "flammable",
+    "heal",
+    "convert"
+  ],
+  "beta": [
+    -2.5572, 0.7061, 0.524, 0.1151, 1.1809, 1.2132, 0.213, 0.3098, 0.038, 0.2141, 0.0464, 0.1626, 0.3872,
+    0.0112, 0.4168, 0.1021, 0.4921, -0.1221, 0.2461, 0.2534
+  ]
+}

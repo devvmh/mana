@@ -28,6 +28,7 @@ import {
   type OwState,
   type OwUnit,
   planMove,
+  type UnitDef,
   previewAttack,
   UNIT_DEFS,
   unitCostField,
@@ -265,11 +266,15 @@ export function skirmish(opts: {
   return { a: opts.a, b: opts.b, arena: opts.arena, seat: opts.seat, na: opts.na, nb: opts.nb, score, turns };
 }
 
-/** The units priced by combat: every faction unit that fights (not Builders, Elders, Sovereigns or boats). */
-export const COMBAT_UNITS = Object.values(UNIT_DEFS)
-  .filter((d) => /^(sky|cin|tide|thorn)-/.test(d.id)) // the four factions (not the generic roster or demons)
-  .filter((d) => d.attack > 0 && !d.builder && !d.sovereign && !(d.trains ?? []).length)
-  .map((d) => d.id);
+/** Faction units that fight (not Builders, Elders, Sovereigns or boats), plus any generated pool. */
+export function combatUnits(): string[] {
+  return Object.values(UNIT_DEFS)
+    .filter((d) => /^(sky|cin|tide|thorn|chp)-/.test(d.id))
+    .filter((d) => d.attack > 0 && !d.builder && !d.sovereign && !(d.trains ?? []).length)
+    .map((d) => d.id);
+}
+/** Are these the hand-made units (not a generated pool)? */
+export const isReal = (id: string) => !id.startsWith('chp-');
 
 export type CostJob =
   | { kind: 'pair'; a: string; b: string; arena: Arena; budget: number; seat: 0 | 1 }
@@ -285,9 +290,20 @@ export const CALIB_UNITS = [
 ];
 export const CALIB_RATIOS = [1, 1.15, 1.3, 1.5, 1.75, 2];
 
+/**
+ * Every pairing of the real units (both budgets, both seats, every arena they fit), each generated
+ * unit against every real one (one budget), and the calibration set.
+ */
 export function costJobs(): CostJob[] {
   const jobs: CostJob[] = [];
-  const us = COMBAT_UNITS;
+  const all = combatUnits();
+  const us = all.filter(isReal);
+  for (const g of all.filter((u) => !isReal(u)))
+    for (const b of us)
+      for (const arena of ['open', 'forest', 'lake'] as Arena[]) {
+        if (!fitsArena(g, arena) || !fitsArena(b, arena)) continue;
+        for (const seat of [0, 1] as const) jobs.push({ kind: 'pair', a: g, b, arena, budget: 30, seat });
+      }
   for (let i = 0; i < us.length; i++)
     for (let j = i + 1; j < us.length; j++)
       for (const arena of ['open', 'forest', 'lake'] as Arena[]) {
@@ -345,6 +361,22 @@ function ridge(X: number[][], y: number[], lambda: number): number[] {
   return solve(A, b);
 }
 
+/** Keywords a fighter can have that the formula prices (the rest are faction machinery). */
+export const COMBAT_KEYWORDS = [
+  'dash',
+  'escape',
+  'fortify',
+  'stiff',
+  'swarm',
+  'splash',
+  'persist',
+  'ambush',
+  'camouflage',
+  'burn',
+  'flammable',
+  'heal',
+  'convert',
+] as const;
 export const FORMULA_FEATURES = [
   '1',
   'ln HP',
@@ -353,18 +385,36 @@ export const FORMULA_FEATURES = [
   'ln(1 + range/100)',
   'air',
   'heavy',
+  ...COMBAT_KEYWORDS,
 ] as const;
-export function features(id: string): number[] {
-  const d = UNIT_DEFS[id]!;
+type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'>;
+export function features(d: Stats): number[] {
   return [
     1,
     Math.log(d.hp),
-    Math.log(d.attack),
-    Math.log(d.move),
+    Math.log(Math.max(1, d.attack)),
+    Math.log(Math.max(1, d.move)),
     Math.log(1 + d.range / 100),
     d.air ? 1 : 0,
     d.armor === 'heavy' ? 1 : 0,
+    ...COMBAT_KEYWORDS.map((k) => (d.keywords.includes(k) ? 1 : 0)),
   ];
+}
+
+/** The fitted formula, as stored in cost-formula.json. */
+export type CostFormula = {
+  fitted: string;
+  units: number;
+  skirmishes: number;
+  features: string[];
+  beta: number[];
+};
+
+/** A unit's formula price (unrounded). Features the formula doesn't know count as 0. */
+export function formulaCost(f: CostFormula, d: Stats): number {
+  const x = features(d);
+  const names = FORMULA_FEATURES as readonly string[];
+  return Math.exp(f.features.reduce((t, name, j) => t + (x[names.indexOf(name)] ?? 0) * f.beta[j]!, 0));
 }
 
 export type CostFit = {
@@ -376,7 +426,16 @@ export type CostFit = {
   beta: number[];
   /** Mean ln(current / formula) per faction: a faction-wide price level. */
   factionLevel: Record<string, number>;
+  skirmishes: number;
 };
+
+export const toFormula = (fit: CostFit): CostFormula => ({
+  fitted: new Date().toISOString().slice(0, 10),
+  units: fit.units.length,
+  skirmishes: fit.skirmishes,
+  features: [...FORMULA_FEATURES],
+  beta: fit.beta.map((b) => +b.toFixed(4)),
+});
 
 export function fitCosts(results: Done[], opts: { exclude?: string[] } = {}): CostFit {
   // 1. Calibration: the same unit against itself with more mana on one side.
@@ -392,7 +451,7 @@ export function fitCosts(results: Done[], opts: { exclude?: string[] } = {}): Co
   }
   // 2. Strength per mana: each pairing says r_a - r_b (in ln mana), after the squads' mana gap.
   const pairs = results.filter((r) => r.job.kind === 'pair');
-  const units = COMBAT_UNITS.filter((u) => !(opts.exclude ?? []).includes(u));
+  const units = combatUnits().filter((u) => !(opts.exclude ?? []).includes(u));
   const idx = new Map(units.map((u, i) => [u, i]));
   const rByArena: Partial<Record<Arena, number[]>> = {};
   for (const arena of ['open', 'forest', 'lake'] as Arena[]) {
@@ -431,12 +490,14 @@ export function fitCosts(results: Done[], opts: { exclude?: string[] } = {}): Co
       }
     return t / w;
   });
-  // 3. Fair cost: cost × strength, scaled so the roster's total stays the same.
+  // 3. Fair cost: cost × strength, scaled so the real roster's total stays the same.
   const raw = units.map((u, i) => UNIT_DEFS[u]!.cost * Math.exp(r[i]!));
-  const scale = units.reduce((t, u) => t + UNIT_DEFS[u]!.cost, 0) / raw.reduce((t, v) => t + v, 0);
+  const real = units.map((u, i) => [u, i] as const).filter(([u]) => isReal(u));
+  const scale =
+    real.reduce((t, [u]) => t + UNIT_DEFS[u]!.cost, 0) / real.reduce((t, [, i]) => t + raw[i]!, 0);
   const fair = raw.map((v) => v * scale);
   // 4. The formula: ln(fair) from the stats.
-  const X = units.map(features);
+  const X = units.map((u) => features(UNIT_DEFS[u]!));
   const beta = ridge(X, fair.map(Math.log), 0.3);
   const formula = X.map((x) => Math.exp(x.reduce((t, v, j) => t + v * beta[j]!, 0)));
   const factionLevel: Record<string, number> = {};
@@ -449,6 +510,7 @@ export function fitCosts(results: Done[], opts: { exclude?: string[] } = {}): Co
     k,
     beta,
     factionLevel,
+    skirmishes: results.length,
     units: units.map((id, i) => ({
       id,
       cost: UNIT_DEFS[id]!.cost,

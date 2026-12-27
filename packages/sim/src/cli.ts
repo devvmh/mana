@@ -14,6 +14,9 @@ import {
 import { type HellGameResult, playHellGame, summarize } from './hell-sim.ts';
 import { type MatchGameResult, playMatch, summarizeMatches } from './match-sim.ts';
 
+/** The fitted cost formula (see docs/costs.md and docs/sops/). */
+const FORMULA_FILE = new URL('./cost-formula.json', import.meta.url).pathname;
+
 const { values } = parseArgs({
   options: {
     mode: { type: 'string', default: 'hell' },
@@ -23,6 +26,8 @@ const { values } = parseArgs({
     matchups: { type: 'boolean', default: false },
     shard: { type: 'string' },
     in: { type: 'string' },
+    pool: { type: 'string' },
+    write: { type: 'boolean', default: false },
     map: { type: 'string' },
     bot: { type: 'string', default: 'greedy' },
     games: { type: 'string', default: '200' },
@@ -46,7 +51,7 @@ function saveReplay(r: MatchGameResult) {
 
 if (values.help) {
   console.log(`Usage: npm run sim -- [options]
-  --mode <m>         hell (solo Hell, default) | match (full hot-seat match, bot vs bot) | costs (skirmishes for the cost formula; --shard k/n, --out) | costs-fit (--in files)
+  --mode <m>         hell (solo Hell, default) | match (full hot-seat match, bot vs bot) | costs | costs-fit | chimera | chimera-fit (see docs/sops/)
 
 Match mode:
   --bots <a,b>       seat 1 and seat 2 bots: ${Object.keys(MATCH_BOTS).join(' | ')} (default greedy,greedy)
@@ -68,20 +73,21 @@ Hell mode:
   process.exit(0);
 }
 
-if (values.mode === 'costs') {
-  // Skirmishes for the mana-cost formula: --shard k/n of the jobs, one JSON line each to --out.
-  const { costJobs, runCostJob } = await import('./costs.ts');
-  const [k, n] = (values.shard ?? '0/1').split('/').map(Number);
-  const jobs = costJobs().filter((_, i) => i % n! === k!);
-  const lines = jobs.map((j) => JSON.stringify(runCostJob(j)));
-  if (values.out) writeFileSync(values.out, lines.join('\n') + '\n');
-  else console.log(lines.join('\n'));
-  process.exit(0);
-}
-
-if (values.mode === 'costs-fit') {
-  // Fit the cost formula from --mode costs output: --in a.jsonl,b.jsonl (--json for the raw fit).
-  const { fitCosts, FORMULA_FEATURES } = await import('./costs.ts');
+if (values.mode === 'costs' || values.mode === 'costs-fit') {
+  // Skirmishes for the cost formula, then the fit. --pool N adds N generated fighters (to price
+  // keywords); every shard and the fit must use the same --pool and --seed.
+  const { costJobs, fitCosts, FORMULA_FEATURES, runCostJob, toFormula } = await import('./costs.ts');
+  const { registerPool } = await import('./chimera.ts');
+  const formula = JSON.parse(readFileSync(FORMULA_FILE, 'utf8'));
+  if (Number(values.pool ?? 0) > 0) registerPool(`pool-${values.seed}`, Number(values.pool), formula);
+  if (values.mode === 'costs') {
+    const [k, n] = (values.shard ?? '0/1').split('/').map(Number);
+    const jobs = costJobs().filter((_, i) => i % n! === k!);
+    const lines = jobs.map((j) => JSON.stringify(runCostJob(j)));
+    if (values.out) writeFileSync(values.out, lines.join('\n') + '\n');
+    else console.log(lines.join('\n'));
+    process.exit(0);
+  }
   const rs = (values.in ?? '')
     .split(',')
     .filter(Boolean)
@@ -92,13 +98,20 @@ if (values.mode === 'costs-fit') {
         .map((l) => JSON.parse(l)),
     );
   const fit = fitCosts(rs);
+  if (values.write) {
+    writeFileSync(FORMULA_FILE, JSON.stringify(toFormula(fit), null, 2) + '\n');
+    console.log(`wrote ${FORMULA_FILE}`);
+  }
   if (values.json) console.log(JSON.stringify(fit, null, 2));
   else {
-    console.log(`calibration k ${fit.k.toFixed(2)} (score ≈ tanh(k · ln mana ratio))`);
+    console.log(
+      `calibration k ${fit.k.toFixed(2)} (score ≈ tanh(k · ln mana ratio)) · ${fit.skirmishes} skirmishes`,
+    );
     console.log(`ln cost = ${FORMULA_FEATURES.map((n, i) => `${fit.beta[i]!.toFixed(2)}·${n}`).join(' + ')}`);
     console.table(
       Object.fromEntries(
         fit.units
+          .filter((u) => !u.id.startsWith('chp-'))
           .sort((a, b) => b.fair / b.cost - a.fair / a.cost)
           .map((u) => [
             u.id,
@@ -111,6 +124,95 @@ if (values.mode === 'costs-fit') {
       Object.fromEntries(Object.entries(fit.factionLevel).map(([f, v]) => [f, +Math.exp(v).toFixed(2)])),
     );
   }
+  process.exit(0);
+}
+
+if (values.mode === 'costs-price') {
+  // Formula prices for every faction unit, from cost-formula.json (no sims). See docs/sops/.
+  const { formulaCost } = await import('./costs.ts');
+  const formula = JSON.parse(readFileSync(FORMULA_FILE, 'utf8'));
+  const rows = PLAYABLE_FACTIONS.flatMap((f) =>
+    Object.values(FACTIONS[f]!.units)
+      .filter((u) => u.attack > 0 && !u.builder && !u.sovereign && !(u.trains ?? []).length)
+      .map((u) => {
+        const price = formulaCost(formula, u);
+        return [
+          u.id,
+          {
+            cost: u.cost,
+            formula: +price.toFixed(1),
+            'off by': `${Math.round((u.cost / price - 1) * 100)}%`,
+          },
+        ];
+      }),
+  );
+  console.log(`formula fitted ${formula.fitted} on ${formula.units} units, ${formula.skirmishes} skirmishes`);
+  console.table(Object.fromEntries(rows));
+  process.exit(0);
+}
+
+if (values.mode === 'chimera') {
+  // Generated factions against the real ones: each Chimera plays every faction, both maps, both
+  // seats (normal bots). --games N Chimeras, --shard k/n, --out f.jsonl (one line per Chimera).
+  const { makeChimera } = await import('./chimera.ts');
+  const formula = JSON.parse(readFileSync(FORMULA_FILE, 'utf8'));
+  const [k, n] = (values.shard ?? '0/1').split('/').map(Number);
+  const count = values.games === '200' ? 40 : Number(values.games);
+  const lines: string[] = [];
+  for (let i = k!; i < count; i += n!) {
+    const seed = `${values.seed}-c${i}`;
+    const { features } = makeChimera(seed, formula);
+    let wins = 0;
+    let draws = 0;
+    let games = 0;
+    for (const foe of PLAYABLE_FACTIONS)
+      for (const m of ['river-crossing', 'river-delta'])
+        for (const seat of [0, 1]) {
+          const factions = seat === 0 ? { p1: 'chimera', p2: foe } : { p1: foe, p2: 'chimera' };
+          const r = playMatch({
+            seed: `${seed}-${foe}-${m}`,
+            bots: [MATCH_BOTS.normal!(), MATCH_BOTS.normal!()],
+            factions,
+            map: OW_MAPS[m]!,
+            maxRounds: Number(values.rounds),
+          });
+          games++;
+          if (r.winner === null) draws++;
+          else if (r.winner === (seat === 0 ? 'p1' : 'p2')) wins++;
+        }
+    lines.push(JSON.stringify({ seed, features, wins, draws, games }));
+    if (!values.out) console.log(lines.at(-1));
+  }
+  if (values.out) writeFileSync(values.out, lines.join('\n') + '\n');
+  process.exit(0);
+}
+
+if (values.mode === 'chimera-fit') {
+  // Which features predict a Chimera winning? Mispriced ones do. --in a.jsonl,b.jsonl
+  const { fitChimeras } = await import('./chimera.ts');
+  const rows = (values.in ?? '')
+    .split(',')
+    .filter(Boolean)
+    .flatMap((f) =>
+      readFileSync(f, 'utf8')
+        .trim()
+        .split('\n')
+        .map((l) => JSON.parse(l)),
+    );
+  const fit = fitChimeras(rows);
+  console.log(
+    `${rows.length} Chimeras · mean score ${fit.mean.toFixed(3)} (0.5 = an even faction; a draw counts half)`,
+  );
+  console.table(
+    Object.fromEntries(
+      fit.effects
+        .sort((a, b) => Math.abs(b.effect / b.se) - Math.abs(a.effect / a.se))
+        .map((e) => [
+          e.feature,
+          { effect: +e.effect.toFixed(3), '±': +e.se.toFixed(3), z: +(e.effect / e.se).toFixed(1) },
+        ]),
+    ),
+  );
   process.exit(0);
 }
 

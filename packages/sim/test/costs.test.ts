@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { COMBAT_UNITS, skirmish, squads } from '../src/costs.ts';
+import { combatUnits, skirmish, squads } from '../src/costs.ts';
 
 describe('cost skirmishes', () => {
   it('sizes squads to near-equal mana', () => {
@@ -8,9 +8,9 @@ describe('cost skirmishes', () => {
   });
 
   it('prices only faction units that fight', () => {
-    expect(COMBAT_UNITS).toContain('cin-brute');
-    expect(COMBAT_UNITS).not.toContain('tide-fishingBoat');
-    expect(COMBAT_UNITS.some((u) => u.endsWith('-builder') || u.endsWith('-sovereign'))).toBe(false);
+    expect(combatUnits()).toContain('cin-brute');
+    expect(combatUnits()).not.toContain('tide-fishingBoat');
+    expect(combatUnits().some((u) => u.endsWith('-builder') || u.endsWith('-sovereign'))).toBe(false);
   });
 
   it('the bigger squad of the same unit wins', () => {

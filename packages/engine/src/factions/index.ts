@@ -64,3 +64,23 @@ export const BUILDING_DEFS: Record<string, BuildingDef> = Object.assign(
 export function factionOf(id: string | undefined): FactionDef {
   return FACTIONS[id ?? 'generic'] ?? GENERIC_FACTION;
 }
+
+/**
+ * Simulation only: add (or replace) a faction at runtime, with its units and buildings, so the
+ * simulator can try generated factions (see packages/sim/src/chimera.ts). Proper runtime mod
+ * loading is planned for M12.
+ */
+export function registerFaction(data: unknown): FactionDef {
+  const f = loadFaction(data);
+  const old = FACTIONS[f.id];
+  if (old) {
+    for (const id of Object.keys(old.units)) delete UNIT_DEFS[id];
+    for (const id of Object.keys(old.buildings)) delete BUILDING_DEFS[id];
+  }
+  for (const id of [...Object.keys(f.units), ...Object.keys(f.buildings)])
+    if (UNIT_DEFS[id] || BUILDING_DEFS[id]) throw new Error(`registerFaction ${f.id}: id ${id} is taken`);
+  FACTIONS[f.id] = f;
+  Object.assign(UNIT_DEFS, f.units);
+  Object.assign(BUILDING_DEFS, f.buildings);
+  return f;
+}
