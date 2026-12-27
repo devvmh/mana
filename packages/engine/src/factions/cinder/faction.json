@@ -29,7 +29,7 @@
       "hp": 8,
       "move": 170,
       "range": 6,
-      "attack": 2,
+      "attack": 1,
       "attackType": "melee",
       "armor": "light",
       "builder": true,
@@ -99,9 +99,9 @@
       "blurb": "Slow, heavy bruiser."
     },
     {
-      "id": "cin-galley",
-      "name": "Galley",
-      "glyph": "G",
+      "id": "cin-raft",
+      "name": "Raft",
+      "glyph": "R",
       "radius": 18,
       "hp": 20,
       "move": 220,
@@ -111,9 +111,9 @@
       "armor": "heavy",
       "domain": "naval",
       "keywords": ["carry"],
-      "capacity": 3,
+      "capacity": 5,
       "cost": 9,
-      "blurb": "A thrall-oared war galley. Water only: its ram does little, but it carries three across. If it sinks, all aboard drown."
+      "blurb": "A broad raft of lashed timbers, poled by thralls. Water only: a weak, fixed attack, but it carries five across. If it sinks, all aboard drown."
     }
   ],
   "buildings": [
@@ -204,20 +204,8 @@
       "cost": 4,
       "buildTurns": 1,
       "bridge": true,
-      "blurb": "Tap water near the builder: spans to the nearest banks. Armies cross it, ships can’t pass under. Fragile (2 HP), and fire burns it at double: if it falls, anyone on it drowns."
-    },
-    {
-      "id": "cin-dock",
-      "name": "Ember Wharf",
-      "glyph": "W",
-      "role": "harbor",
-      "radius": 22,
-      "hp": 22,
-      "cost": 8,
-      "buildTurns": 2,
-      "trains": ["cin-galley"],
-      "nearWater": 20,
-      "blurb": "Built on the shore. Launches galleys onto the water beside it."
+      "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier if it's too far. Launches rafts. Ships can’t pass under. Fragile (2 HP); fire burns it double.",
+      "trains": ["cin-raft"]
     }
   ],
   "pact": true,

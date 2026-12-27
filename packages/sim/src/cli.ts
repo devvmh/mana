@@ -25,6 +25,9 @@ const { values } = parseArgs({
     factions: { type: 'string' },
     matchups: { type: 'boolean', default: false },
     shard: { type: 'string' },
+    chassis: { type: 'string' },
+    maps: { type: 'string' },
+    boats: { type: 'boolean', default: false },
     in: { type: 'string' },
     pool: { type: 'string' },
     write: { type: 'boolean', default: false },
@@ -163,12 +166,13 @@ if (values.mode === 'chimera') {
   const lines: string[] = [];
   for (let i = k!; i < count; i += n!) {
     const seed = `${values.seed}-c${i}`;
-    const { features } = makeChimera(seed, formula);
+    const chassis = values.chassis?.split(',');
+    const { features } = makeChimera(seed, formula, { ...(chassis ? { chassis } : {}), boats: values.boats });
     let wins = 0;
     let draws = 0;
     let games = 0;
     for (const foe of PLAYABLE_FACTIONS)
-      for (const m of ['river-crossing', 'river-delta'])
+      for (const m of values.maps?.split(',') ?? ['river-crossing', 'river-delta'])
         for (const seat of [0, 1]) {
           const factions = seat === 0 ? { p1: 'chimera', p2: foe } : { p1: foe, p2: 'chimera' };
           const r = playMatch({

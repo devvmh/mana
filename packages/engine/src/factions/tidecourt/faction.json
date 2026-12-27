@@ -30,7 +30,7 @@
       "hp": 8,
       "move": 170,
       "range": 6,
-      "attack": 2,
+      "attack": 1,
       "attackType": "melee",
       "armor": "light",
       "domain": "amphibious",
