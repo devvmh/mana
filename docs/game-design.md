@@ -268,7 +268,14 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 
 ## 9. Variation and escalation
 
-- **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Hell maps vary the well layout, the number of demons and where they start, and where gates and rift sites are.
+- **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Six maps so far:
+  - **River Crossing** and **River Delta:** a river or lagoon through the middle, with fords.
+  - **Dry Highlands:** no water at all. No Harbors, Fishing Boats or Granaries; Tidecourt fights on land alone.
+  - **Twin Isles:** two small islands in open sea, too far apart to bridge. The war is fought by fliers and ships, plus whatever can swim or be ferried.
+  - **Lake Heart:** a great lake in the middle, with the one rift on an islet at its heart (a bridge reaches it).
+  - **Deepwood:** forest everywhere but for clearings joined by trails, with two lake glades, two forest ponds and a creek feeding each lake. Brutes keep to the clearings and trails.
+- **Hell variety:** Hell maps vary the well layout, the number of demons and where they start, and where gates and rift sites are.
+
 - **Situation generators:** wanderers (random), Larvae (driven by harvesting), opponent faction (four very different pressure patterns), and the match phase (early, mid, late, §4).
 - **Escalation inside a match:** income needs rise faster than shallow wells provide, so everyone is pushed toward the demons over time. Heat accumulates as both sides fight more. Sin accumulates on the best wells. Second gates move the fight inward.
 - **Later rule variants** (the "Ms. Pac-Man" levers): more demons, a demon that hunts Bloodied units across the whole map, a Hell that shrinks each round, team games with a shared Hell, simultaneous Hell turns.

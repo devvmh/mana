@@ -21,6 +21,7 @@ import {
   UNIT_DEFS,
   BURN_RADIUS,
   BURN_REACH,
+  inForest,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -672,8 +673,10 @@ export class OwRenderer {
       .fill({ color: C.ground })
       .stroke({ width: 6, color: C.groundEdge });
     const flat = (pts: Vec[]) => pts.flatMap((p) => [p.x, p.y]);
+    // In the map's own order: later polygons paint over earlier ones (a lake in a clearing, a wood on an island).
     for (const t of s.map.terrain) {
-      if (t.kind === 'water')
+      if (t.kind === 'land' || t.kind === 'clearing') g.poly(flat(t.points)).fill({ color: C.ground });
+      else if (t.kind === 'water')
         g.poly(flat(t.points)).fill({ color: C.water }).stroke({ width: 3, color: C.waterEdge, alpha: 0.6 });
       else if (t.kind === 'forest') {
         g.poly(flat(t.points)).fill({ color: C.forest }).stroke({ width: 2, color: C.tree });
@@ -682,7 +685,7 @@ export class OwRenderer {
         for (let x = Math.min(...xs) + 15; x < Math.max(...xs); x += 34) {
           for (let y = Math.min(...ys) + 15; y < Math.max(...ys); y += 30) {
             const jx = x + ((y * 7) % 13) - 6;
-            if (pointIn({ x: jx, y }, t.points)) g.circle(jx, y, 6).fill({ color: C.tree });
+            if (inForest(s.map, { x: jx, y })) g.circle(jx, y, 6).fill({ color: C.tree });
           }
         }
       }
@@ -707,10 +710,14 @@ export class OwRenderer {
     });
     const flat = (pts: Vec[]) => pts.flatMap((p) => [p.x, p.y]);
     g.rect(0, 0, s.map.width, s.map.height).fill(fill(ground, TERRAIN_SCALE));
-    const order: TerrainPoly['kind'][] = ['water', 'forest'];
-    const polys = [...s.map.terrain].sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind));
+    // In the map's own order: later polygons paint over earlier ones (a lake in a clearing, a wood
+    // on an island).
+    const polys = s.map.terrain;
+    // A hole's edge wears the band of what it's cut from, facing out of the hole.
+    const bandKind = (k: TerrainPoly['kind']) => (k === 'land' ? 'water' : k === 'clearing' ? 'forest' : k);
+    const hole = (k: TerrainPoly['kind']) => k === 'land' || k === 'clearing';
     for (const t of polys) {
-      const body = tex(t.kind);
+      const body = hole(t.kind) ? ground : tex(t.kind);
       if (body) g.poly(flat(t.points)).fill(fill(body, TERRAIN_SCALE));
       else
         g.poly(flat(t.points)).fill({
@@ -719,7 +726,7 @@ export class OwRenderer {
     }
     const inMap = (p: Vec) => p.x > 1 && p.y > 1 && p.x < s.map.width - 1 && p.y < s.map.height - 1;
     for (const t of polys) {
-      const band = tex(`edge-${t.kind}`);
+      const band = tex(`edge-${bandKind(t.kind)}`);
       if (!band) continue;
       const k = EDGE_SCALE;
       const half = (band.height * k) / 2;
@@ -732,7 +739,7 @@ export class OwRenderer {
         const dir = { x: (b.x - a.x) / len, y: (b.y - a.y) / len };
         const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
         let inward = { x: -dir.y, y: dir.x };
-        if (!pointIn({ x: mid.x + inward.x * 2, y: mid.y + inward.y * 2 }, t.points))
+        if (!pointIn({ x: mid.x + inward.x * 2, y: mid.y + inward.y * 2 }, t.points) !== hole(t.kind))
           inward = { x: dir.y, y: -dir.x };
         const out = { x: mid.x - inward.x * 4, y: mid.y - inward.y * 4 };
         if (!inMap(out)) continue;

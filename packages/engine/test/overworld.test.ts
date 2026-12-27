@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  inForest,
+  inWater,
   newMatchOverworld,
   canScorch,
   BURN_RADIUS,
@@ -350,8 +352,9 @@ describe('granary siting', () => {
     expect(siteNeeds(RIVER_CROSSING, granary, { x: 40, y: 40 })).toMatch(/needs/);
   });
 
-  it('every map has granary sites on both halves, within reach of each start', () => {
-    for (const map of Object.values(OW_MAPS)) {
+  it('every map with water has granary sites on both halves, within reach of each start', () => {
+    // Dry Highlands has no water, so no Granaries: food comes from gates (and foraging) alone.
+    for (const map of Object.values(OW_MAPS).filter((m) => m.terrain.some((t) => t.kind === 'water'))) {
       for (const start of map.starts) {
         let found = false;
         for (let x = 40; x < map.width && !found; x += 20)
@@ -420,5 +423,48 @@ describe('Tidecourt in the water', () => {
       { x: c.x + 10, y: c.y },
     ];
     expect(pathCost(RIVER_CROSSING, row, false, tide, 'amphibious')).toBeCloseTo(10, 0);
+  });
+});
+
+describe('holes in terrain', () => {
+  it('land cuts islands out of water, and clearings cut glades out of forest', () => {
+    const isles = OW_MAPS['twin-isles']!;
+    const start = isles.starts[0]!;
+    expect(inWater(isles, start)).toBe(false);
+    expect(exactClearance(isles, start, 'ground')).toBeGreaterThan(100);
+    expect(exactClearance(isles, start, 'naval')).toBeLessThan(0);
+    expect(inWater(isles, { x: 1200, y: 60 })).toBe(true);
+    expect(exactClearance(isles, { x: 1200, y: 60 }, 'naval')).toBeGreaterThan(20);
+    // The strait is narrow enough to bridge, and wide enough for ships.
+    expect(exactClearance(isles, { x: 1200, y: 800 }, 'naval')).toBeGreaterThan(60);
+
+    const wood = OW_MAPS.deepwood!;
+    expect(inForest(wood, wood.starts[0]!)).toBe(false);
+    expect(inForest(wood, { x: 60, y: 60 })).toBe(true);
+    // A Brute (bulky) can stand in a glade but not in the trees.
+    expect(exactClearance(wood, wood.starts[0]!, 'ground', { stride: [], bulky: true })).toBeGreaterThan(50);
+    expect(exactClearance(wood, { x: 60, y: 60 }, 'ground', { stride: [], bulky: true })).toBeLessThan(0);
+    // The lake in a glade is still water.
+    const lake = wood.terrain.find((t) => t.kind === 'water')!.points;
+    const c = {
+      x: lake.reduce((a, p) => a + p.x, 0) / lake.length,
+      y: lake.reduce((a, p) => a + p.y, 0) / lake.length,
+    };
+    expect(inWater(wood, c)).toBe(true);
+  });
+
+  it('every map is point-symmetric, with starts on nav-cell centres', () => {
+    for (const map of Object.values(OW_MAPS)) {
+      const [a, b] = map.starts;
+      expect(b, map.id).toEqual({ x: map.width - a!.x, y: map.height - a!.y });
+      expect((a!.x - 10) % 20, map.id).toBe(0);
+      expect((a!.y - 10) % 20, map.id).toBe(0);
+      for (let x = 30; x < map.width; x += 170)
+        for (let y = 30; y < map.height; y += 130) {
+          const m = { x: map.width - x, y: map.height - y };
+          expect(inWater(map, { x, y }), `${map.id} ${x},${y}`).toBe(inWater(map, m));
+          expect(inForest(map, { x, y }), `${map.id} ${x},${y}`).toBe(inForest(map, m));
+        }
+    }
   });
 });

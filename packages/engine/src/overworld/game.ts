@@ -1,6 +1,6 @@
 import { DEMON_UNIT_ID } from './roster.ts';
 import { nextFloat, nextInt, seedRng } from '../rng.ts';
-import { dist, distToSegment, roundVec, signedDistToPolygon } from './geometry.ts';
+import { dist, distToSegment, roundVec } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
   gaitOf,
@@ -13,6 +13,7 @@ import {
   type MoveQuery,
   pathCost,
   type PathResult,
+  terrainDist,
 } from './nav.ts';
 import { BUILDING_DEFS, factionOf, UNIT_DEFS } from '../factions/index.ts';
 import {
@@ -755,10 +756,7 @@ export function planBuild(
 
 /** How far this point is from the nearest terrain of a kind (0 inside it). */
 export function distToTerrain(map: OwMap, p: Vec, kind: 'water' | 'forest'): number {
-  let best = Infinity;
-  for (const t of map.terrain)
-    if (t.kind === kind) best = Math.min(best, Math.max(0, signedDistToPolygon(p, t.points)));
-  return best;
+  return Math.max(0, terrainDist(map, p, kind));
 }
 
 /** A building that needs water and/or a forest nearby (the Granary): why this site won't do, or null. */
