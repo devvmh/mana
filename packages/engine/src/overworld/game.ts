@@ -1,5 +1,5 @@
 import { DEMON_UNIT_ID } from './roster.ts';
-import { seedRng } from '../rng.ts';
+import { nextFloat, nextInt, seedRng } from '../rng.ts';
 import { dist, distToSegment, roundVec, signedDistToPolygon } from './geometry.ts';
 import { RIVER_CROSSING } from './maps.ts';
 import {
@@ -51,7 +51,13 @@ export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
 };
 
 /** Burn zones (Pyromancers): radius, damage per turn ended inside, and owner turns they last. */
+/** A fire's typical radius. Each one rolls its own, BURN_RADIUS ± BURN_RADIUS_SPREAD. */
 export const BURN_RADIUS = 60;
+export const BURN_RADIUS_SPREAD = 15;
+/** Fire is unruly: it catches up to this far from where it was aimed, in a random direction. */
+export const BURN_SCATTER = 30;
+/** The farthest a fire can reach from its aim point: keep your own units beyond this. */
+export const BURN_REACH = BURN_RADIUS + BURN_RADIUS_SPREAD + BURN_SCATTER;
 export const BURN_DAMAGE = 2;
 export const BURN_TURNS = 2;
 /** Fire (Burn attacks and burning ground) does this much more to flammable things: Treewalkers, bridges. */
@@ -356,13 +362,30 @@ export function inRange(a: OwUnit, b: Target): boolean {
   return gap(a, b) <= unitDef(a).range + 0.01;
 }
 
-/** Set the ground alight: a burn zone that hurts enemy ground units (and burns bridges) for a while. */
+/**
+ * Your own ground units inside a fire lit here (it burns everyone on the ground, friend or foe):
+ * what to warn about before setting it.
+ */
+export function friendsInFire(s: OwState, owner: string, at: Vec, except?: string): OwUnit[] {
+  return Object.values(s.units).filter(
+    (u) =>
+      u.owner === owner &&
+      u.id !== except &&
+      !unitDef(u).air &&
+      dist(u.pos, at) <= BURN_REACH + unitDef(u).radius,
+  );
+}
+
+/** Set the ground alight: a burn zone that hurts every ground unit in it, friend or foe (and enemy bridges), for a while. */
 function light(s: OwState, owner: string, at: Vec, events: OwEvent[]) {
+  // Fire doesn't land quite where it's aimed, or burn quite as wide as you'd think.
+  const angle = nextFloat(s.rng) * Math.PI * 2;
+  const off = nextFloat(s.rng) * BURN_SCATTER;
   const burn = {
     id: `f${s.nextId++}`,
     owner,
-    pos: roundVec(at),
-    r: BURN_RADIUS,
+    pos: roundVec({ x: at.x + Math.cos(angle) * off, y: at.y + Math.sin(angle) * off }),
+    r: BURN_RADIUS - BURN_RADIUS_SPREAD + nextInt(s.rng, BURN_RADIUS_SPREAD * 2 + 1),
     damage: BURN_DAMAGE,
     turnsLeft: BURN_TURNS,
   };
@@ -1531,12 +1554,11 @@ export function applyOwCommand(
           events.push({ t: 'riteBroken', riteId: r.id, owner: r.owner });
         }
       }
-      // Burn: ground units ending their turn in enemy fire take damage.
+      // Burn: ground units ending their turn in fire take damage, whoever lit it (careless
+      // Pyromancers burn their own side too).
       for (const u of Object.values(s.units)) {
         if (u.owner !== s.activePlayer || unitDef(u).air) continue;
-        const fire = (s.burns ?? []).filter(
-          (f) => f.owner !== u.owner && dist(f.pos, u.pos) <= f.r + unitDef(u).radius,
-        );
+        const fire = (s.burns ?? []).filter((f) => dist(f.pos, u.pos) <= f.r + unitDef(u).radius);
         if (fire.length === 0) continue;
         const dmg =
           Math.max(...fire.map((f) => f.damage)) *

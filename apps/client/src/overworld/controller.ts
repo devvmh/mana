@@ -18,6 +18,7 @@ import {
   canActOw,
   canUnload,
   forestGuardAt,
+  friendsInFire,
   roundVec,
   unloadSpots,
   canTrainFrom,
@@ -100,6 +101,14 @@ export class OwController {
   private converting = false;
   /** A Burn unit choosing a spot of ground to set alight. */
   private scorching = false;
+
+  /** Fire burns friends too: say so when a Burn unit is about to light it beside your own units. */
+  private warnFriendlyFire(s: OwState, sel: OwUnit, at: Vec | undefined) {
+    if (!at || !unitDef(sel).keywords.includes('burn')) return;
+    const n = friendsInFire(s, sel.owner, at, sel.id).length;
+    if (n > 0)
+      toast(`Careful: the fire will burn ${n === 1 ? 'one of your units' : `${n} of your units`} too.`);
+  }
   /** A loaded carrier is choosing where to put its rider ashore. */
   private unloading = false;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
@@ -447,7 +456,10 @@ export class OwController {
       if (why) {
         toast(`Can't set a fire there: ${why}.`);
         this.update();
-      } else this.dispatch({ type: 'scorch', unitId: sel.id, pos: roundVec(p) });
+      } else {
+        this.warnFriendlyFire(s, sel, p);
+        this.dispatch({ type: 'scorch', unitId: sel.id, pos: roundVec(p) });
+      }
       return;
     }
     const hit = this.unitAt(p);
@@ -473,9 +485,10 @@ export class OwController {
       return;
     }
     if (sel && enemy) {
-      if (attackableTargets(s, sel).some((t) => t.id === enemy))
+      if (attackableTargets(s, sel).some((t) => t.id === enemy)) {
+        this.warnFriendlyFire(s, sel, (s.units[enemy] ?? s.buildings[enemy])?.pos);
         this.dispatch({ type: 'attack', unitId: sel.id, targetId: enemy });
-      else if (this.approachFor(sel, enemy)) {
+      } else if (this.approachFor(sel, enemy)) {
         // Out of range but reachable: move into range and strike, in one click.
         this.dispatch({ type: 'moveAttack', unitId: sel.id, targetId: enemy });
       } else
@@ -822,7 +835,7 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -868,7 +881,7 @@ export class OwController {
       }
       if (d.keywords.includes('burn')) {
         const ok = canActOw(s, sel) && !sel.hasAttacked;
-        buttons += `<button type="button" data-act="scorch" aria-pressed="${this.scorching}" ${ok ? 'title="Set a patch of ground alight (uses its attack and ends its move). Fire lasts two turns; it does double to Treewalkers and bridges."' : 'disabled title="Already attacked this turn"'}>Set fire</button>`;
+        buttons += `<button type="button" data-act="scorch" aria-pressed="${this.scorching}" ${ok ? 'title="Set a patch of ground alight (uses its attack and ends its move). Fire lasts two turns and burns every ground unit in it, yours too; it does double to Treewalkers and bridges."' : 'disabled title="Already attacked this turn"'}>Set fire</button>`;
       }
       if (d.keywords.includes('convert')) {
         const n = convertTargets(s, sel).length;

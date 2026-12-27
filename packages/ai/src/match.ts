@@ -34,6 +34,7 @@ import {
   healTargets,
   DAMAGE_TABLE,
   factionOf,
+  friendsInFire,
   UNIT_DEFS,
   type MatchCommand,
   type MatchState,
@@ -490,9 +491,15 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         (p.kills ? 50 : 0) + p.damage - p.retaliation * 1.5 + wounded + (tu && unitDef(tu).sovereign ? 30 : 0)
       );
     };
+    // Fire burns friends too: a Burn unit won't light it on its own side unless the shot kills.
+    const scorchesFriends = (t: { id: string }) => {
+      const tu = s.units[t.id] ?? s.buildings[t.id];
+      return d.keywords.includes('burn') && !!tu && friendsInFire(s, me, tu.pos, u.id).length > 0;
+    };
     const targets = attackableTargets(s, u)
       .map((t) => ({ t, p: previewAttack(s, u, t.id)! }))
       .filter(({ p }) => !p.attackerDies || p.kills)
+      .filter(({ t, p }) => p.kills || !scorchesFriends(t))
       .sort((a, b) => score(b.t, b.p) - score(a.t, a.p));
     if (targets[0]) return { type: 'attack', unitId: u.id, targetId: targets[0].t.id };
     if (d.keywords.includes('carry')) return carrierCommand(s, me, u);
@@ -514,7 +521,8 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
             x: u.pos.x + (foe.pos.x - u.pos.x) * k,
             y: u.pos.y + (foe.pos.y - u.pos.y) * k,
           });
-          if (canScorch(s, u, pos) === null) return { type: 'scorch', unitId: u.id, pos };
+          if (canScorch(s, u, pos) === null && friendsInFire(s, me, pos, u.id).length === 0)
+            return { type: 'scorch', unitId: u.id, pos };
         }
       }
     }

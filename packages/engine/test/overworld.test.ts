@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   newMatchOverworld,
   canScorch,
+  BURN_RADIUS,
+  BURN_RADIUS_SPREAD,
+  BURN_SCATTER,
   BUILDING_DEFS,
   OW_MAPS,
   siteNeeds,
@@ -381,7 +384,10 @@ describe('Pyromancer fire', () => {
     const r = applyOwCommand(s, { type: 'scorch', unitId: pyro.id, pos: near });
     expect(r.ok).toBe(true);
     if (!r.ok) return;
-    expect(r.state.burns.some((b) => b.pos.x === near.x && b.owner === 'p1')).toBe(true);
+    // Fire is unruly: it lands near the aim point, at a radius of its own.
+    const fire = r.state.burns.find((b) => b.owner === 'p1')!;
+    expect(Math.hypot(fire.pos.x - near.x, fire.pos.y - near.y)).toBeLessThanOrEqual(BURN_SCATTER + 1);
+    expect(Math.abs(fire.r - BURN_RADIUS)).toBeLessThanOrEqual(BURN_RADIUS_SPREAD);
     expect(r.state.units[pyro.id]!.hasAttacked).toBe(true);
     expect(canScorch(r.state, r.state.units[pyro.id]!, near)).toBe('already attacked this turn');
   });

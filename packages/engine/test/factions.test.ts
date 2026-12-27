@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  friendsInFire,
   applyHellCommand,
   applyOwCommand,
   buildableBy,
@@ -206,6 +207,24 @@ describe('new keywords', () => {
     expect(r.state.units[thrall.id]!.hasAttacked).toBe(false);
     r = applyOwCommand(r.state, { type: 'attack', unitId: thrall.id, targetId: b.id });
     expect(r.ok).toBe(true);
+  });
+
+  it('Burn: fire burns its own side too, and the warning sees it coming', () => {
+    let s = blank();
+    s.activePlayer = 'p2';
+    const pyro = put(s, 'cin-pyromancer', 'p2', 400, 400);
+    const spear = put(s, 'sky-spearman', 'p1', 600, 400);
+    const thrall = put(s, 'cin-thrall', 'p2', 600, 430); // fighting beside the target
+    expect(friendsInFire(s, 'p2', spear.pos, pyro.id).map((u) => u.id)).toEqual([thrall.id]);
+    let r = applyOwCommand(s, { type: 'attack', unitId: pyro.id, targetId: spear.id });
+    if (!r.ok) throw new Error(r.error);
+    s = r.state;
+    const fire = s.burns[0]!;
+    const inside = Math.hypot(fire.pos.x - 600, fire.pos.y - 430) <= fire.r + 9;
+    r = applyOwCommand(s, { type: 'endTurn' }); // the thrall ends Cinder's turn where it stands
+    if (!r.ok) throw new Error(r.error);
+    // Whether it caught the thrall depends on where the fire landed.
+    expect(!r.state.units[thrall.id]).toBe(inside);
   });
 
   it('Burn: fire hurts enemy ground units that end their turn inside, then dies out', () => {
