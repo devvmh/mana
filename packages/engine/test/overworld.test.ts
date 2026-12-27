@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   inForest,
+  BRIDGE_MAX_SPAN,
   inWater,
   newMatchOverworld,
   canScorch,
@@ -435,8 +436,14 @@ describe('holes in terrain', () => {
     expect(exactClearance(isles, start, 'naval')).toBeLessThan(0);
     expect(inWater(isles, { x: 1200, y: 60 })).toBe(true);
     expect(exactClearance(isles, { x: 1200, y: 60 }, 'naval')).toBeGreaterThan(20);
-    // The strait is narrow enough to bridge, and wide enough for ships.
-    expect(exactClearance(isles, { x: 1200, y: 800 }, 'naval')).toBeGreaterThan(60);
+    // The one rift sits on a rock in the middle, with room for a Rift Stone, and the open water
+    // between island and rock is wider than any bridge.
+    expect(isles.rifts).toEqual([{ x: 1200, y: 800 }]);
+    expect(exactClearance(isles, { x: 1200, y: 800 }, 'ground')).toBeGreaterThan(30);
+    let sea = 0;
+    for (let x = 700; x < 1200; x += 5) if (inWater(isles, { x, y: 800 })) sea += 5;
+    expect(sea).toBeGreaterThan(BRIDGE_MAX_SPAN);
+    expect(exactClearance(isles, { x: 1000, y: 800 }, 'naval')).toBeGreaterThan(60);
 
     const wood = OW_MAPS.deepwood!;
     expect(inForest(wood, wood.starts[0]!)).toBe(false);
