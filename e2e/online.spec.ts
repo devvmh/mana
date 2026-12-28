@@ -6,6 +6,31 @@ const ready = (page: Page) => page.evaluate(() => window.__mana!.ready);
 const state = (page: Page) => page.evaluate(() => window.__mana!.state() as Match);
 const game = (page: Page) => page.evaluate(() => window.__mana!.game());
 
+/** A game against the computer on the server (the menu plays the computer in the browser). */
+async function vsComputer(page: Page, name: string) {
+  await page.goto('./');
+  const gameId = await page.evaluate(async (name) => {
+    const post = async (path: string, body: object, token?: string) => {
+      const res = await fetch(`./api/${path}`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          ...(token ? { authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(body),
+      });
+      return res.json();
+    };
+    const p = await post('players', { name });
+    localStorage.setItem(
+      'mana.identity',
+      JSON.stringify({ playerId: p.playerId, token: p.token, name: p.name }),
+    );
+    return (await post('games', { vsAi: 'easy' }, p.token)).gameId as string;
+  }, name);
+  await page.goto(`./?game=${gameId}`);
+}
+
 test('two players on two devices: create, invite, play, reconnect', async ({ browser }) => {
   const ana = await (await browser.newContext()).newPage();
   const bo = await (await browser.newContext()).newPage();
@@ -73,12 +98,7 @@ test('My games lists your matches with whose turn it is', async ({ page }) => {
 });
 
 test('play the computer online: it takes its turn on the server', async ({ page }) => {
-  await page.goto('./');
-  await page.locator('#opponent').selectOption('easy');
-  await page.locator('#play-online').check();
-  await page.locator('#online-name').fill('Di');
-  await page.locator('#game-start').click();
-  await page.waitForURL(/\?game=/);
+  await vsComputer(page, 'Di');
   await ready(page);
   expect(await page.evaluate(() => window.__mana!.game())).toMatchObject({
     seat: 'p1',
@@ -102,12 +122,7 @@ test('play the computer online: it takes its turn on the server', async ({ page 
 });
 
 test('a dropped connection: moves made while away are sent once back', async ({ page }) => {
-  await page.goto('./');
-  await page.locator('#opponent').selectOption('easy');
-  await page.locator('#play-online').check();
-  await page.locator('#online-name').fill('Ed');
-  await page.locator('#game-start').click();
-  await page.waitForURL(/\?game=/);
+  await vsComputer(page, 'Ed');
   await ready(page);
   await expect(page.locator('#status-socket')).toContainText('connected');
   // Cut the line and play on: the moves wait, then go out on reconnect.

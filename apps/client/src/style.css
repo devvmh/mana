@@ -499,14 +499,6 @@ body[data-match] .solo-only {
   font-size: 13px;
   margin-bottom: 8px;
 }
-.check-row {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  font-size: 12px;
-  margin: -2px 0 8px;
-  color: var(--muted, #9aa);
-}
 .name-row input {
   flex: 1;
   padding: 4px 6px;
