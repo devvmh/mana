@@ -200,6 +200,7 @@ export const BATTLE_BUDGET = 60;
  */
 export function battleArmy(factionId: string, budget = BATTLE_BUDGET): string[] {
   const f = factionOf(factionId);
+  if (f.start.battle) return [...f.start.battle];
   const fighters = Object.values(f.units)
     .filter(
       (d) =>

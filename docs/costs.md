@@ -23,7 +23,7 @@ cost ≈ 0.16 × HP^0.76 × Attack^0.41 × Move^0.09 × (1 + Range/100)^0.92 × 
 
 | Unit             | Cost | Sim-fair | Formula |
 | ---------------- | ---- | -------- | ------- |
-| cin-pyromancer   | 8    | 19.5     | 8.0     |
+| cin-pyromancer   | 12   | 19.5     | 8.0     |
 | tide-leviathan   | 14   | 26.7     | 20.9    |
 | cin-imp          | 5    | 9.0      | 7.5     |
 | thorn-stormcrow  | 6    | 9.0      | 8.8     |

@@ -216,6 +216,17 @@
   ],
   "stride": ["beach", "water"],
   "start": {
+    "battle": [
+      "tide-harpooner",
+      "tide-harpooner",
+      "tide-harpooner",
+      "tide-harpooner",
+      "tide-reefguard",
+      "tide-reefguard",
+      "tide-reefguard",
+      "tide-reefguard",
+      "tide-priest"
+    ],
     "mana": 10,
     "home": "water",
     "hall": {

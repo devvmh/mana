@@ -214,6 +214,16 @@
     }
   ],
   "start": {
+    "battle": [
+      "sky-gryphon",
+      "sky-longbow",
+      "sky-longbow",
+      "sky-longbow",
+      "sky-spearman",
+      "sky-spearman",
+      "sky-spearman",
+      "sky-spearman"
+    ],
     "mana": 10,
     "hall": {
       "defId": "sky-hall",
