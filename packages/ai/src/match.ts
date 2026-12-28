@@ -362,11 +362,21 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const reaches = (role: string) =>
       (BUILDING_DEFS[forRole(s, me, role) ?? '']?.trains ?? []).some((id) => defReaches(s, me, id));
     const isCutOff = cutOff(s, me);
+    // Enemy fliers about, and our aerie trains fliers that outfight them (air superiority)? It
+    // goes up right after the barracks.
+    const enemyFliers = Object.values(s.units).filter((u) => u.owner !== me && unitDef(u).air).length;
+    const aerieBeatsAir = (BUILDING_DEFS[forRole(s, me, 'aerie') ?? '']?.trains ?? []).some(
+      (id) => (UNIT_DEFS[id]?.vsAir ?? 0) > 1,
+    );
+    const airFirst = enemyFliers >= 2 && aerieBeatsAir;
+    const ordered = airFirst
+      ? order.flatMap((r) => (r === 'aerie' ? [] : r === 'barracks' ? [r, 'aerie'] : [r]))
+      : order;
     const plan = isCutOff
-      ? [...order].sort(
+      ? [...ordered].sort(
           (a, b) => Number(reaches(b) && b !== 'barracks') - Number(reaches(a) && a !== 'barracks'),
         )
-      : order;
+      : ordered;
     for (const id of plan) {
       const def = forRole(s, me, id);
       if (!def) continue; // this faction has no such building
@@ -737,20 +747,24 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       );
       if (at) return { type: 'train', buildingId: at.id, defId: best };
     }
-    for (const b of Object.values(s.buildings)) {
-      if (b.owner !== me || b.remaining > 0 || b.trainedThisTurn) continue;
-      const options = buildingDef(b)
-        .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
-        .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < wantCarriers)
-        .sort((a, c) => value(c) - value(a));
-      for (const id of options) {
-        if (value(id) === -Infinity) continue;
-        const cost = UNIT_DEFS[id]?.cost ?? 0;
-        const boat = boatFirst && !!UNIT_DEFS[id]?.keywords.includes('carry');
-        if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < (boat ? reserve - saveFor : reserve))
-          continue;
-        if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
-      }
+    // Every building's options together, best first: otherwise the first building raised (the
+    // Hall) spends the mana before a better unit elsewhere (a Gryphon at the Aerie) gets a look.
+    const choices = Object.values(s.buildings)
+      .filter((b) => b.owner === me && b.remaining === 0 && !b.trainedThisTurn)
+      .flatMap((b) =>
+        buildingDef(b)
+          .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
+          .filter((id) => !UNIT_DEFS[id]?.keywords.includes('carry') || carriers < wantCarriers)
+          .map((id) => ({ b, id, v: value(id) })),
+      )
+      .filter((c) => c.v !== -Infinity)
+      .sort((x, y) => y.v - x.v);
+    for (const { b, id } of choices) {
+      const cost = UNIT_DEFS[id]?.cost ?? 0;
+      const boat = boatFirst && !!UNIT_DEFS[id]?.keywords.includes('carry');
+      if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < (boat ? reserve - saveFor : reserve))
+        continue;
+      if (!canTrain(s, b.id, id)) return { type: 'train', buildingId: b.id, defId: id };
     }
     // Mobile trainers (Thornwild Elders): keep a couple of Elders, then call up the best unit.
     const elders = units.filter((u) => (unitDef(u).trains ?? []).length > 0 && !unitDef(u).sovereign).length;
@@ -1140,15 +1154,24 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
  * Faction bots. A flavour bot plays its faction's style (and should still play well); an optimal
  * bot is whatever settings won most often in the sims (see docs/roadmap.md, M8).
  */
+/** Skyhold raises its (cheap) Aerie second: Gryphon Riders are the faction's air superiority. */
+const SKY_ORDER = ['barracks', 'aerie', 'riftStone', 'granary', 'riftAnchor', 'harbor', 'bridge'];
+
 export const FACTION_BOT_OPTIONS: Record<string, MatchBotOptions> = {
-  /** Skyhold: dig in round the Sovereign (a still line fortifies), then march with eight. */
-  'sky-flavour': { stance: 'hold', attackAt: 8, prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3 } },
+  /** Skyhold: dig in round the Sovereign (a still line fortifies), an Aerie early, then march. */
+  'sky-flavour': {
+    stance: 'hold',
+    attackAt: 8,
+    order: SKY_ORDER,
+    prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3, 'sky-gryphon': 1.2 },
+  },
   'sky-optimal': {
     stance: 'hold',
+    order: SKY_ORDER,
     attackAt: 10,
     granaries: 2,
     aheadBy: 2,
-    prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3 },
+    prefer: { 'sky-spearman': 1.4, 'sky-longbow': 1.3, 'sky-gryphon': 1.2 },
   },
   /** Cinder Throne: a Thrall horde, at the enemy early and pressing whenever it's ahead. */
   'cin-flavour': {

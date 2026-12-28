@@ -153,7 +153,7 @@
       "role": "aerie",
       "radius": 24,
       "hp": 22,
-      "cost": 10,
+      "cost": 4,
       "buildTurns": 2,
       "trains": ["sky-gryphon"],
       "blurb": "Trains gryphon riders. Cheaper and faster to raise than other factions’ air."
