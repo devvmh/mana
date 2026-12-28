@@ -325,3 +325,27 @@ describe('renamed units', () => {
     }
   });
 });
+
+describe('even starts', () => {
+  it('every faction starts a full game with the same value: troops (by cost) plus mana', async () => {
+    const { FACTIONS, PLAYABLE_FACTIONS } = await import('../src/index.ts');
+    const worth = PLAYABLE_FACTIONS.map((id) => {
+      const f = FACTIONS[id]!;
+      const troops = f.start.army
+        .map((a) => f.units[a.defId]!)
+        .filter((d) => !d.sovereign)
+        .reduce((t, d) => t + d.cost, 0);
+      return troops + f.start.mana;
+    });
+    expect(new Set(worth).size).toBe(1);
+  });
+
+  it('skirmish armies are 50 to 60 mana', async () => {
+    const { FACTIONS, PLAYABLE_FACTIONS, battleArmy } = await import('../src/index.ts');
+    for (const id of PLAYABLE_FACTIONS) {
+      const cost = battleArmy(id).reduce((t, u) => t + FACTIONS[id]!.units[u]!.cost, 0);
+      expect(cost).toBeGreaterThanOrEqual(50);
+      expect(cost).toBeLessThanOrEqual(60);
+    }
+  });
+});
