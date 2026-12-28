@@ -268,6 +268,7 @@ test('resign against the computer: asks twice, then the computer wins', async ({
 });
 
 test('skirmish from the menu: two ready-made armies, no Hell, against the computer', async ({ page }) => {
+  test.setTimeout(90_000); // the computer moves a whole army in its first turn
   await page.goto('./');
   await page.locator('#game-kind').selectOption('battle');
   await expect(page.locator('#game-map option[value="twin-isles"]')).toBeDisabled();

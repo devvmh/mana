@@ -80,8 +80,9 @@ describe('asymmetric matches', () => {
 
   it("can't build the other faction's buildings", () => {
     const s = match();
+    s.ow.mana.p1 = 100; // starting mana is small now: the army is the start
     const b = Object.values(s.ow.units).find((u) => u.defId === 'sky-builder')!;
-    const site = { x: b.pos.x + 80, y: b.pos.y - 20 };
+    const site = { x: b.pos.x - 80, y: b.pos.y - 20 };
     expect(planBuild(s.ow, b.id, 'sky-barracks', site).ok).toBe(true);
     expect(planBuild(s.ow, b.id, 'cin-forge', site)).toMatchObject({ ok: false });
   });
@@ -327,17 +328,19 @@ describe('renamed units', () => {
 });
 
 describe('even starts', () => {
-  it('every faction starts a full game with the same value: troops (by cost) plus mana', async () => {
-    const { FACTIONS, PLAYABLE_FACTIONS } = await import('../src/index.ts');
-    const worth = PLAYABLE_FACTIONS.map((id) => {
+  it('every faction starts a full game worth 50: troops, mana, Builder (or Elder) and Hall', async () => {
+    const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD } = await import('../src/index.ts');
+    for (const id of PLAYABLE_FACTIONS) {
       const f = FACTIONS[id]!;
-      const troops = f.start.army
-        .map((a) => f.units[a.defId]!)
-        .filter((d) => !d.sovereign)
-        .reduce((t, d) => t + d.cost, 0);
-      return troops + f.start.mana;
-    });
-    expect(new Set(worth).size).toBe(1);
+      const cost = (u: string) => f.units[u]!.cost;
+      const helpers = f.start.army.filter((a) => !f.units[a.defId]!.sovereign).map((a) => cost(a.defId));
+      const worth =
+        (f.start.troops ?? []).map(cost).reduce((t, c) => t + c, 0) +
+        helpers.reduce((t, c) => t + c, 0) +
+        (f.start.hall ? HALL_REBUILD.cost : 0) +
+        f.start.mana;
+      expect(worth, id).toBe(50);
+    }
   });
 
   it('skirmish armies are 50 to 60 mana', async () => {

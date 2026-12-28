@@ -196,6 +196,7 @@ export function makeChimera(
       ...(base.start.hall ? { hall: { ...base.start.hall, defId: rename(base.start.hall.defId) } } : {}),
       army: base.start.army.map((a) => ({ ...a, defId: map(a.defId) })),
       ...(base.start.battle ? { battle: base.start.battle.map(map) } : {}),
+      ...(base.start.troops ? { troops: base.start.troops.map(map) } : {}),
     },
     hell: {
       ...base.hell,

@@ -227,7 +227,8 @@
       "tide-reefguard",
       "tide-priest"
     ],
-    "mana": 15,
+    "troops": ["tide-harpooner", "tide-harpooner", "tide-reefguard", "tide-reefguard", "tide-priest"],
+    "mana": 5,
     "home": "water",
     "hall": {
       "defId": "tide-hall",
@@ -244,21 +245,6 @@
         "defId": "tide-builder",
         "dx": -90,
         "dy": -80
-      },
-      {
-        "defId": "tide-reefguard",
-        "dx": 40,
-        "dy": -50
-      },
-      {
-        "defId": "tide-reefguard",
-        "dx": 40,
-        "dy": 50
-      },
-      {
-        "defId": "tide-priest",
-        "dx": -10,
-        "dy": 110
       }
     ]
   },
