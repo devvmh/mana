@@ -3,7 +3,7 @@
 ## Unreleased (M8: AI opponent)
 
 - **A new game menu.** One form, top to bottom: the kind of game (full game, Overworld skirmish, Hell challenge), your faction, then your opponent (a computer by name, hot-seat on this device, or online with an invite link), their faction and the map. Online games can be skirmishes. The two tutorials are one, in two parts: Hell leads straight on to the Overworld. Your online games are listed below, once you have some.
-- **Skyhold's blurb** no longer claims the best air: they are down to earth, fortified and good builders, with griffon riders overhead.
+- **Skyhold's blurb** no longer claims the best air: they are down to earth, fortified and good builders, and griffon riders provide air superiority.
 - **Standing orders walk in the order you gave them**, so a column ordered front first no longer jams itself; a unit still boxed in tries again after the rest have moved.
 - **Skirmishes against the computer no longer slow to a crawl** after a few turns: a killed or hidden unit's last animation never finished, so every computer move waited out an 8-second watchdog. The computer also ends a skirmish turn directly instead of asking for Hell.
 - **The computer uses its boats.** When its walkers are cut off (or the rift is out at sea, as on Twin Isles), it buys a boat before anything else and saves up for one, rather than spending the mana on cheaper units; an empty boat fetches a builder to the rift and lands it there, so the rock gets a Rift Stone. Six-map draws fell (Twin Isles 15 in 64, was about half).
