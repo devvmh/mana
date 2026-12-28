@@ -24,9 +24,13 @@ describe('bot plays Thornwild', () => {
   it('performs the Rite (its second gate) within 25 rounds', async () => {
     const { applyMatchCommand, newMatch, seedRng } = await import('@mana/engine');
     const s = newMatch({ seed: 'econ', factions: { p1: 'thornwild', p2: 'concord' } });
-    // The passive side can't be killed: otherwise Thornwild's starting army simply walks over and
-    // wins before it needs the Rite.
-    for (const u of Object.values(s.ow.units)) if (u.owner === 'p2') u.hp = 1e6;
+    // The passive side is just its Sovereign, and it can't be killed: otherwise Thornwild's starting
+    // army walks over and wins before it needs the Rite (or, facing an army, never saves for it).
+    for (const u of Object.values(s.ow.units))
+      if (u.owner === 'p2') {
+        if (u.defId.endsWith('-sovereign')) u.hp = 1e6;
+        else delete s.ow.units[u.id];
+      }
     // A passive opponent, so the game lasts long enough to need the Rite.
     const bots = [MATCH_BOTS.greedy!(), MATCH_BOTS.passive!()];
     const rngs = [seedRng('a'), seedRng('b')];

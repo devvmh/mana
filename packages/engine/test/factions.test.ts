@@ -328,19 +328,19 @@ describe('renamed units', () => {
 });
 
 describe('even starts', () => {
-  it('every faction starts a full game worth 50: troops, mana, Builder and Hall', async () => {
+  it('every faction starts a full game worth 72: its skirmish army, mana, Builder and Hall', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD } = await import('../src/index.ts');
     for (const id of PLAYABLE_FACTIONS) {
       const f = FACTIONS[id]!;
       const cost = (u: string) => f.units[u]!.cost;
       const helpers = f.start.army.filter((a) => !f.units[a.defId]!.sovereign).map((a) => cost(a.defId));
       const worth =
-        (f.start.troops ?? []).map(cost).reduce((t, c) => t + c, 0) +
+        (f.start.battle ?? []).map(cost).reduce((t, c) => t + c, 0) +
         helpers.reduce((t, c) => t + c, 0) +
         // No buildings at all (Thornwild) is worth a Hall.
         (f.start.hall || Object.keys(f.buildings).length === 0 ? HALL_REBUILD.cost : 0) +
         f.start.mana;
-      expect(worth, id).toBe(50);
+      expect(worth, id).toBe(72);
     }
   });
 
@@ -361,5 +361,39 @@ describe('building prices', () => {
       for (const b of Object.values(FACTIONS[f]!.buildings))
         if (b.role !== 'hall' && b.role !== 'riftAnchor')
           expect(b.cost, b.id).toBeLessThan(HALL_REBUILD.cost);
+  });
+});
+
+describe('even prices', () => {
+  it('every price you pay is even: units (Thralls by the pair), buildings, the Hall and the Rite', async () => {
+    const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD, RITE_COST, trainPrice } =
+      await import('../src/index.ts');
+    for (const f of PLAYABLE_FACTIONS) {
+      for (const u of Object.keys(FACTIONS[f]!.units)) expect(trainPrice(u) % 2, u).toBe(0);
+      for (const b of Object.values(FACTIONS[f]!.buildings)) expect(b.cost % 2, b.id).toBe(0);
+      expect(FACTIONS[f]!.start.mana % 2, f).toBe(0);
+    }
+    expect(HALL_REBUILD.cost % 2).toBe(0);
+    expect(RITE_COST % 2).toBe(0);
+  });
+
+  it('a Forge trains Thralls two at a time, for 2 mana', async () => {
+    const { newMatch, applyMatchCommand, FACTIONS } = await import('../src/index.ts');
+    const m = newMatch({ seed: 'thr', factions: { p1: 'cinder', p2: 'concord' } });
+    m.ow.mana.p1 = 20;
+    const forgeId = Object.values(FACTIONS.cinder!.buildings).find((b) => b.role === 'barracks')!.id;
+    const hall = Object.values(m.ow.buildings).find((b) => b.owner === 'p1')!;
+    const forge = { ...hall, id: 'forge-t', defId: forgeId, remaining: 0, trainedThisTurn: false };
+    forge.pos = { x: hall.pos.x + 80, y: hall.pos.y };
+    m.ow.buildings[forge.id] = forge;
+    const before = Object.values(m.ow.units).filter((u) => u.defId === 'cin-thrall').length;
+    const r = applyMatchCommand(m, {
+      type: 'ow',
+      cmd: { type: 'train', buildingId: forge.id, defId: 'cin-thrall' },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(Object.values(r.state.ow.units).filter((u) => u.defId === 'cin-thrall').length).toBe(before + 2);
+    expect(r.state.ow.mana.p1).toBe(18);
   });
 });

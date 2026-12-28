@@ -166,7 +166,13 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 500,
-            "description": "Mana to train."
+            "description": "Mana to train (each, when trained in batches)."
+          },
+          "batch": {
+            "description": "Trained this many at a time, for cost × batch (Thralls come in pairs).",
+            "type": "integer",
+            "minimum": 2,
+            "maximum": 5
           },
           "foodBonus": {
             "default": 0,
@@ -417,15 +423,7 @@
           }
         },
         "battle": {
-          "description": "The ready-made army for an Overworld skirmish (besides the Sovereign), tuned so the factions are even. Left out: a mix picked by cost.",
-          "type": "array",
-          "items": {
-            "type": "string",
-            "pattern": "^[a-z][a-zA-Z0-9-]*$"
-          }
-        },
-        "troops": {
-          "description": "The fighters a full game starts with, in front of the Sovereign and Builder: with the starting mana, worth 50 for every faction.",
+          "description": "The ready-made army for an Overworld skirmish (besides the Sovereign), tuned so the factions are even. A full game starts with it too, in front of the Sovereign and Builder. Left out: a mix picked by cost (skirmish) or none (full game).",
           "type": "array",
           "items": {
             "type": "string",

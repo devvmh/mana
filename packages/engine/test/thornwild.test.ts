@@ -74,11 +74,11 @@ describe('Thornwild in the Overworld', () => {
       applyMatchCommand(m, { type: 'ow', cmd: { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' } })
         .ok,
     ).toBe(false);
-    expect(calledCost('thorn-wolfkin')).toBe(7);
+    expect(calledCost('thorn-wolfkin')).toBe(UNIT_DEFS['thorn-wolfkin']!.cost);
     const before = m.ow.mana.p1!;
     const r = ow(m, { type: 'trainFrom', unitId: caller.id, defId: 'thorn-wolfkin' });
     m = r.state;
-    expect(m.ow.mana.p1).toBe(before - 7);
+    expect(m.ow.mana.p1).toBe(before - UNIT_DEFS['thorn-wolfkin']!.cost);
     const called = r.owEvents.find((e) => e.t === 'called');
     expect(called).toBeDefined();
     const nu = m.ow.units[(called as { unitId: string }).unitId]!;

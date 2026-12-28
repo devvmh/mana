@@ -81,7 +81,7 @@
       "attackType": "magic",
       "armor": "light",
       "keywords": ["heal", "stiff"],
-      "cost": 7,
+      "cost": 4,
       "blurb": "Heals nearby friends (an action instead of attacking). Wades through water. Never strikes back.",
       "domain": "amphibious"
     },
@@ -98,7 +98,7 @@
       "armor": "light",
       "domain": "amphibious",
       "keywords": ["convert", "stiff"],
-      "cost": 12,
+      "cost": 6,
       "blurb": "Sings a badly wounded enemy (40% HP or less, not a Sovereign) over to your side."
     },
     {
@@ -227,7 +227,6 @@
       "tide-reefguard",
       "tide-priest"
     ],
-    "troops": ["tide-harpooner", "tide-harpooner", "tide-reefguard", "tide-reefguard", "tide-priest"],
     "mana": 10,
     "home": "water",
     "hall": {

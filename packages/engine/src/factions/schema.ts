@@ -79,7 +79,14 @@ const UnitSchema = z.object({
     .array(Id)
     .default([])
     .describe('Mobile trainer: unit ids it can call up beside itself (its action), at their plain cost.'),
-  cost: z.number().int().min(0).max(500).describe('Mana to train.'),
+  cost: z.number().int().min(0).max(500).describe('Mana to train (each, when trained in batches).'),
+  batch: z
+    .number()
+    .int()
+    .min(2)
+    .max(5)
+    .optional()
+    .describe('Trained this many at a time, for cost × batch (Thralls come in pairs).'),
   foodBonus: z
     .number()
     .multipleOf(0.5)
@@ -201,13 +208,7 @@ export const FactionSchema = z.object({
       .array(Id)
       .optional()
       .describe(
-        'The ready-made army for an Overworld skirmish (besides the Sovereign), tuned so the factions are even. Left out: a mix picked by cost.',
-      ),
-    troops: z
-      .array(Id)
-      .optional()
-      .describe(
-        'The fighters a full game starts with, in front of the Sovereign and Builder: with the starting mana, worth 50 for every faction.',
+        'The ready-made army for an Overworld skirmish (besides the Sovereign), tuned so the factions are even. A full game starts with it too, in front of the Sovereign and Builder. Left out: a mix picked by cost (skirmish) or none (full game).',
       ),
   }),
   hell: z
@@ -257,7 +258,6 @@ export type FactionDef = {
     hall?: { defId: string; dx: number; dy: number } | undefined;
     army: { defId: string; dx: number; dy: number; forest?: boolean | undefined }[];
     battle?: string[] | undefined;
-    troops?: string[] | undefined;
   };
   hell: HellTraits;
 };
@@ -290,7 +290,7 @@ export function loadFaction(data: unknown): FactionDef {
     problems.push(`start hall ${f.start.hall.defId} is not a building`);
   for (const a of f.start.army) if (!units[a.defId]) problems.push(`start army has unknown unit ${a.defId}`);
   if (!f.start.army.some((a) => units[a.defId]?.sovereign)) problems.push('start army needs the sovereign');
-  for (const id of [...(f.start.battle ?? []), ...(f.start.troops ?? [])])
+  for (const id of f.start.battle ?? [])
     if (!units[id] || units[id].sovereign) problems.push(`skirmish army has unknown or sovereign unit ${id}`);
   if (problems.length) throw new Error(`faction ${f.id}: ${problems.join('; ')}`);
   return {
