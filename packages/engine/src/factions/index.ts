@@ -56,6 +56,18 @@ export const UNIT_DEFS: Record<string, UnitDef> = Object.assign(
   ...Object.values(FACTIONS).map((f) => f.units),
   DEMON_ROSTER,
 );
+/**
+ * Units that were renamed: old id → new. Saved games, online games and replays still name the
+ * old id, so it stays as a hidden alias (looked up, never listed).
+ */
+export const RENAMED_UNITS: Record<string, string> = { 'sky-griffon': 'sky-gryphon' };
+for (const [old, id] of Object.entries(RENAMED_UNITS)) {
+  const def = UNIT_DEFS[id];
+  if (!def) continue;
+  Object.defineProperty(UNIT_DEFS, old, { value: def, enumerable: false });
+  const f = FACTIONS[def.faction ?? ''];
+  if (f) Object.defineProperty(f.units, old, { value: def, enumerable: false });
+}
 export const BUILDING_DEFS: Record<string, BuildingDef> = Object.assign(
   {},
   ...Object.values(FACTIONS).map((f) => f.buildings),

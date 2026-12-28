@@ -2,10 +2,11 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Griffon Riders are Gryphon Riders** (id `sky-gryphon`). Old saves, online games and replays that name `sky-griffon` still load.
 - **The Overworld tutorial stays in the Overworld**: no To Hell, turns just end (Hell has its own part). The enemy soldier now waits where both the Spearman and the Longbow can reach and strike it.
 - **Hell shows Food income** beside Food (have / cap) and Mana income: what your gates and Granaries bring each turn, or +0 when you are full.
 - **A new game menu.** One form, top to bottom: the kind of game (full game, Overworld skirmish, Hell challenge), your faction, then your opponent (a computer by name, hot-seat on this device, or online with an invite link), their faction and the map. Online games can be skirmishes. The two tutorials are one, in two parts: Hell leads straight on to the Overworld. Your online games are listed below, once you have some.
-- **Skyhold's blurb** no longer claims the best air: they are down to earth, fortified and good builders, and griffon riders provide air superiority.
+- **Skyhold's blurb** no longer claims the best air: they are down to earth, fortified and good builders, and gryphon riders provide air superiority.
 - **Standing orders walk in the order you gave them**, so a column ordered front first no longer jams itself; a unit still boxed in tries again after the rest have moved.
 - **Skirmishes against the computer no longer slow to a crawl** after a few turns: a killed or hidden unit's last animation never finished, so every computer move waited out an 8-second watchdog. The computer also ends a skirmish turn directly instead of asking for Hell.
 - **The computer uses its boats.** When its walkers are cut off (or the rift is out at sea, as on Twin Isles), it buys a boat before anything else and saves up for one, rather than spending the mana on cheaper units; an empty boat fetches a builder to the rift and lands it there, so the rock gets a Rift Stone. Six-map draws fell (Twin Isles 15 in 64, was about half).
@@ -72,7 +73,7 @@
 - **Computer: closing the gaps the balance analysis found.**
   - **Gate-Shade:** Thornwild's moves toward richer wells, clear of demons. Before, the Hell bot never moved it. In the solo Hell sim this lifts Thornwild's income from 26 to 47 mana over 15 turns.
   - **Harbor:** Tidecourt now builds one.
-  - **Saving up:** the bot saves for its best unit (a Leviathan, a Brute, a Griffon) when it isn't under threat, instead of spending on cheap units every turn.
+  - **Saving up:** the bot saves for its best unit (a Leviathan, a Brute, a Gryphon) when it isn't under threat, instead of spending on cheap units every turn.
   - **Mixed armies:** each unit of a kind it already owns makes the next a little less tempting.
   - **Builders:** they fall back to the Sovereign when an enemy could reach them. Tidecourt went from about 5 Builders trained a game to 1.6.
   - **Late game:** from round 25 the army marches with what it has, so fewer games stall into draws.
@@ -196,7 +197,7 @@
 - **E2E tests play without art.** Automated browsers skip loading the pictures (`?art=1` turns them on, `?art=0` turns them off anywhere). With them, the two-device online test's join dialog sat behind a few megabytes of downloads and timed out in CI.
 - **Painted terrain and projectiles.**
   - **Terrain:** grass, water, forest and cliffs are painted textures. Shores, forest fringes and rubble follow the polygon edges, but edges where two pieces of river meet get none. Burn zones show as charred, ember-lit ground. \`scripts/terrain-art.py\` builds the textures from the generated set, colour-matching each fill to its edges.
-  - **Projectiles:** each shooter has its own: arrows, a harpoon on a line, a wind swirl, a fireball with a trail, a water orb, song notes, a thorn volley, a lightning bolt, and the Leviathan's arcing waterspout. Shots leave from and land on a painted figure's chest, and end in a short impact burst. Close-range magic units (Griffon Rider, Imp, Tide Queen, Stormcrow) lunge and burst on the target.
+  - **Projectiles:** each shooter has its own: arrows, a harpoon on a line, a wind swirl, a fireball with a trail, a water orb, song notes, a thorn volley, a lightning bolt, and the Leviathan's arcing waterspout. Shots leave from and land on a painted figure's chest, and end in a short impact burst. Close-range magic units (Gryphon Rider, Imp, Tide Queen, Stormcrow) lunge and burst on the target.
 - **Painted Hell.** Hell's pieces are painted:
   - **Per faction:** each faction has its own Delver, Warden and Gate. Thornwild's Gate-Shade is a drifting antlered portal.
   - **Shared:** Resident and Wanderer demons, the Larva, the Husk, and three sizes of mana well.
@@ -318,7 +319,7 @@ Two balance problems to fix in M8:
 ## v0.5 — M5: Concord vs Cinder
 
 - **Two factions**, each with its own roster, buildings, start and Hell trait:
-  - **Skyhold Concord**: Spearmen, long-range Longbows, Windcallers (anti-air), and fast Griffons that can **Dash** (attack, then keep moving) and **Escape** (move after attacking). In Hell its Delvers are **Light-footed** and move 2.
+  - **Skyhold Concord**: Spearmen, long-range Longbows, Windcallers (anti-air), and fast Gryphons that can **Dash** (attack, then keep moving) and **Escape** (move after attacking). In Hell its Delvers are **Light-footed** and move 2.
   - **Cinder Throne**: cheap **Persist** Thralls (a kill earns another attack), **Burn** Pyromancers (they leave fire for two turns that hurts enemy ground units ending a turn inside), **Ambush** Imps (their attacks never draw retaliation) and Brutes. In Hell its units are **Hellsworn** (half the demon attraction unless Bloodied), and Wardens can make an **Offering**: sacrifice themselves to put +5 Heat on a hex up to 3 away, to lure demons onto an enemy.
 - **Faction data is a versioned zod schema** (`FactionSchema` v1, with cross-checks such as "every unit a building trains exists" and "exactly one Sovereign"). The built-in factions load through the same validator a mod will use (M11).
 - **Pick factions**: on the menu for hot-seat (`?mode=match&f1=concord&f2=cinder`) and online. The creator picks when making the game; the invite link opens a **Join** dialog where the opponent picks their name and side. The joiner's pick rebuilds the opening (nothing has been played yet).
@@ -326,7 +327,7 @@ Two balance problems to fix in M8:
 - **Sim:** `npm run sim -- --mode match --matchups --games 20` plays every faction pairing in both seat orders and prints win rates. `--factions concord,cinder` sets the factions for a normal run.
 - Tests: 78 unit tests (faction validation, asymmetric starts, faction build limits, Light-footed, Hellsworn, Offering, Persist, Ambush, Burn, server faction picks) and 17 Playwright tests (picking factions from the menu, joining with a faction).
 
-**Balance (greedy bots, 20 matches per pairing, 60-round cap).** The first data had Concord winning 34 of 40 cross-faction games, because Cinder's army couldn't answer Griffons. Changes: Longbow range 300 → 240; Thrall 10/4 → 12/5; Imp 7/3 (6 mana) → 9/4 (5 mana); Pyromancer range 220 → 260 and attack 4 → 5; the Cinder Hall also trains Pyromancers. After those changes:
+**Balance (greedy bots, 20 matches per pairing, 60-round cap).** The first data had Concord winning 34 of 40 cross-faction games, because Cinder's army couldn't answer Gryphons. Changes: Longbow range 300 → 240; Thrall 10/4 → 12/5; Imp 7/3 (6 mana) → 9/4 (5 mana); Pyromancer range 220 → 260 and attack 4 → 5; the Cinder Hall also trains Pyromancers. After those changes:
 
 | Seat 1 vs seat 2   | Seat 1 wins | Seat 2 wins | Draws | Rounds |
 | ------------------ | ----------- | ----------- | ----- | ------ |

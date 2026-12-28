@@ -1,4 +1,5 @@
 import { Assets, type Texture } from 'pixi.js';
+import { RENAMED_UNITS } from '@mana/engine';
 
 /**
  * Unit and building art. Each faction keeps its own pictures beside its data, in
@@ -31,9 +32,11 @@ const PNG = glob(
 const URLS: Record<string, string> = Object.fromEntries([...SVG, ...PNG]);
 const PAINTED = new Set(PNG.map(([id]) => id));
 
-export const artUrl = (defId: string): string | undefined => URLS[defId];
+/** A renamed unit's old id (an old save or replay) uses the new id's picture. */
+const canon = (id: string) => RENAMED_UNITS[id] ?? id;
+export const artUrl = (defId: string): string | undefined => URLS[canon(defId)];
 /** Painted (raster) sprite: stands on its token rather than fitting inside it. */
-export const isPainted = (defId: string): boolean => PAINTED.has(defId);
+export const isPainted = (defId: string): boolean => PAINTED.has(canon(defId));
 
 /** Painted terrain (scripts/terrain-art.py): seamless fills, edge bands and the scorch decal. */
 const TERRAIN = Object.entries(
@@ -93,7 +96,7 @@ export function loadArt(): Promise<void> {
   return loading;
 }
 
-export const artTexture = (defId: string): Texture | undefined => textures.get(defId);
+export const artTexture = (defId: string): Texture | undefined => textures.get(canon(defId));
 
 /** Ids of the pictures that loaded (for the art tests). */
 export const loadedArt = (): string[] => [...textures.keys()];
