@@ -1069,7 +1069,7 @@ function updateClaims(s: OwState, pid: string, events: OwEvent[]) {
 }
 
 /** The Elder Mother's Rite (a second Gate-Shade) costs this much mana. */
-export const RITE_COST = 15;
+export const RITE_COST = 20;
 /** Hell Food an Elder's Forage adds (this turn, up to the cap). */
 export const FORAGE_FOOD = 0.5;
 /** Enemy ground units ending a turn this close to a Rite break it. */
