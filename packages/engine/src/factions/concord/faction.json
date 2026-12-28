@@ -224,7 +224,8 @@
       "sky-spearman",
       "sky-spearman"
     ],
-    "mana": 17,
+    "troops": ["sky-gryphon", "sky-longbow", "sky-longbow", "sky-spearman", "sky-spearman"],
+    "mana": 1,
     "hall": {
       "defId": "sky-hall",
       "dx": -150,
@@ -240,21 +241,6 @@
         "defId": "sky-builder",
         "dx": -90,
         "dy": -80
-      },
-      {
-        "defId": "sky-spearman",
-        "dx": 40,
-        "dy": -50
-      },
-      {
-        "defId": "sky-spearman",
-        "dx": 40,
-        "dy": 50
-      },
-      {
-        "defId": "sky-longbow",
-        "dx": 10,
-        "dy": 0
       }
     ]
   },

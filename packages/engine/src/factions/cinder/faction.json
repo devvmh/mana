@@ -222,9 +222,22 @@
       "cin-thrall",
       "cin-thrall",
       "cin-thrall",
+      "cin-thrall",
       "cin-thrall"
     ],
-    "mana": 23,
+    "troops": [
+      "cin-imp",
+      "cin-imp",
+      "cin-imp",
+      "cin-pyromancer",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall"
+    ],
+    "mana": 3,
     "hall": {
       "defId": "cin-hall",
       "dx": -150,
@@ -240,41 +253,6 @@
         "defId": "cin-builder",
         "dx": -90,
         "dy": -80
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 40,
-        "dy": -50
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 40,
-        "dy": 0
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 40,
-        "dy": 50
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 75,
-        "dy": -25
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 75,
-        "dy": 25
-      },
-      {
-        "defId": "cin-thrall",
-        "dx": 75,
-        "dy": 75
-      },
-      {
-        "defId": "cin-imp",
-        "dx": 0,
-        "dy": -130
       }
     ]
   },

@@ -472,6 +472,14 @@
             "type": "string",
             "pattern": "^[a-z][a-zA-Z0-9-]*$"
           }
+        },
+        "troops": {
+          "description": "The fighters a full game starts with, in front of the Sovereign and Builder: with the starting mana, worth 50 for every faction.",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-zA-Z0-9-]*$"
+          }
         }
       },
       "required": [

@@ -167,21 +167,38 @@ export function newMatchOverworld(opts: {
           : (homeSpot(s, start, want, r, (p) => exactClearance(s.map, p, 'ground') >= r + 4) ?? want);
       addBuilding(s, owner, hall.defId, spot, 0);
     }
-    for (const slot of faction.start.army) {
-      const forest = slot.forest ? forestStart(s, start, slot.defId) : null;
-      const want = at(slot.dx, slot.dy);
-      const d = UNIT_DEFS[slot.defId]!;
+    const put = (defId: string, want: Vec, forest: Vec | null = null, anyGround = false) => {
+      const d = UNIT_DEFS[defId]!;
       let pos = forest ?? want;
-      if (!forest && home !== 'land') {
+      if (!forest && (home !== 'land' || anyGround)) {
         const afloat = home === 'water' && d.domain !== 'ground';
         const ok = (p: Vec) =>
-          afloat
+          d.air ||
+          (afloat
             ? exactClearance(s.map, p, 'naval') >= d.radius + 2
-            : exactClearance(s.map, p, 'ground') >= d.radius + 2 && (home !== 'forest' || inForest(s.map, p));
+            : exactClearance(s.map, p, 'ground') >= d.radius + 2 &&
+              (home !== 'forest' || anyGround || inForest(s.map, p)));
         pos = homeSpot(s, start, want, d.radius, ok) ?? want;
       }
-      addUnit(s, owner, slot.defId, pos);
-    }
+      addUnit(s, owner, defId, pos);
+    };
+    // The Sovereign and the Builder (or Elder), where the faction puts them...
+    for (const slot of faction.start.army)
+      put(slot.defId, at(slot.dx, slot.dy), slot.forest ? forestStart(s, start, slot.defId) : null);
+    // ...then its troops, in ranks of five in front. Troops, mana, Builder and Hall come to 50 for
+    // every side (the Hall at its rebuild price; Thornwild has none, so it gets more troops).
+    const army = faction.start.troops ?? [];
+    army.forEach((id, i) => {
+      const rank = Math.floor(i / 5);
+      const inRank = Math.min(5, army.length - rank * 5);
+      const hides = UNIT_DEFS[id]!.keywords.includes('camouflage');
+      put(
+        id,
+        at(70 - rank * 45, ((i % 5) - (inRank - 1) / 2) * 45),
+        hides ? forestStart(s, start, id) : null,
+        true,
+      );
+    });
     s.mana[owner] = faction.start.mana;
   });
   return s;

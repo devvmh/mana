@@ -58,6 +58,7 @@ describe('Thornwild in the Overworld', () => {
 
   it('Elders call up units beside themselves for their action, at their plain cost', () => {
     let m = match();
+    m.ow.mana.p1 = 50;
     const mom = mother(m);
     expect(calledCost('thorn-wolfkin')).toBe(7);
     const before = m.ow.mana.p1!;

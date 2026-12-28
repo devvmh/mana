@@ -24,6 +24,9 @@ describe('bot plays Thornwild', () => {
   it('performs the Rite (its second gate) within 25 rounds', async () => {
     const { applyMatchCommand, newMatch, seedRng } = await import('@mana/engine');
     const s = newMatch({ seed: 'econ', factions: { p1: 'thornwild', p2: 'concord' } });
+    // The passive side can't be killed: otherwise Thornwild's starting army simply walks over and
+    // wins before it needs the Rite.
+    for (const u of Object.values(s.ow.units)) if (u.owner === 'p2') u.hp = 1e6;
     // A passive opponent, so the game lasts long enough to need the Rite.
     const bots = [MATCH_BOTS.greedy!(), MATCH_BOTS.passive!()];
     const rngs = [seedRng('a'), seedRng('b')];
@@ -52,8 +55,9 @@ describe('faction bots', () => {
       factions: { p1: fa, p2: fb },
       maxRounds: 12,
     });
+    // Both sides start with an army; check they earn mana as the game goes.
     expect(r.rounds).toBeGreaterThan(5);
-    expect(r.units.p1).toBeGreaterThan(3);
-    expect(r.units.p2).toBeGreaterThan(3);
+    expect(r.earned.p1).toBeGreaterThan(0);
+    expect(r.earned.p2).toBeGreaterThan(0);
   });
 });

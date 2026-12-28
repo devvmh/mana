@@ -105,6 +105,7 @@ describe('water and movement domains', () => {
   it('the Harbor must be built afloat, and launches leviathans onto the water', () => {
     const s = blank();
     s.activePlayer = 'p1';
+    s.mana.p1 = 100;
     const shaper = put(s, 'tide-builder', 'p1', ...xy(590, 1080)); // wading in the west inlet
     expect(planBuild(s, shaper.id, 'tide-harbor', fromSheet(590, 1150))).toMatchObject({ ok: true });
     s.units[shaper.id]!.pos = fromSheet(300, 330);

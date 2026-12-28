@@ -2,7 +2,8 @@
 
 ## Unreleased (M8: AI opponent)
 
-- **Even starts in a full game**: troops (by cost) plus starting mana now come to 38 for everyone, so sides with less in the field get more mana: Skyhold 17 (was 10), Cinder 23 (was 10), Tidecourt 15 (was 10), Thornwild 8.
+- **Full games start with an army.** Each side gets troops in front of its Sovereign, with the Builder (or Elder), the Hall and a little mana, all worth 50 (the Hall at its rebuild price of 10; Thornwild has no Hall, so it gets more troops). Skyhold: a Gryphon, 2 Longbows, 2 Spearmen, 1 mana. Cinder: 3 Imps, a Pyromancer, 6 Thralls, 3 mana. Tidecourt: 2 Harpooners, 2 Reefguard, a Priest, 5 mana. Thornwild: 4 Spitters, a Treewalker (in the woods), 8 mana. A faction file's `start.troops` lists them. The Overworld tutorial gives you 30 mana to practise building.
+- **Cinder's skirmish army has a 6th Thrall** (60 mana).
 - **Balanced skirmish armies**, 50–60 mana each, picked by round-robins on the five skirmish maps (40 games a pairing, both sides first): Skyhold 1 Gryphon, 3 Longbows, 4 Spearmen (52); Cinder 1 Brute, 4 Imps, 2 Pyromancers, 5 Thralls (59); Tidecourt 4 Harpooners, 4 Reefguard, a Priest (55); Thornwild 5 Spitters, a Treewalker, 2 Wolfkin (54). Win rates 53 / 50 / 55 / 42%. (Before, Thornwild's mix won almost nothing.) A faction file's `start.battle` lists its army.
 - **Pyromancers cost 12** (was 8): their splash and fire are worth far more than their stats; the combat sims price them near 19.
 - **The computer uses Gryphons.** It trains the best unit it can afford across all its buildings (before, the first building raised, usually the Hall, spent the mana before the Aerie got a look). Any computer raises its Aerie right after the barracks once the enemy fields fliers its Aerie's units outfight; Skyhold's own computers always build it second. **The Aerie costs 4** (was 10): Gryphons are dear enough.
