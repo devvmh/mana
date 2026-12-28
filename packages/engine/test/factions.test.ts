@@ -247,7 +247,7 @@ describe('new keywords', () => {
     r = applyOwCommand(r.state, { type: 'endTurn' }); // p1 ends inside the fire
     if (!r.ok) throw new Error(r.error);
     expect(r.state.units[spear.id]!.hp).toBe(hp - 2);
-    expect(r.state.units[gryphon.id]!.hp).toBe(13); // fliers are above it
+    expect(r.state.units[gryphon.id]!.hp).toBe(gryphon.hp); // fliers are above it
     // Cinder's next two turn starts burn it down.
     expect(r.state.burns).toHaveLength(1);
     r = applyOwCommand(r.state, { type: 'endTurn' });

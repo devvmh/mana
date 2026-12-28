@@ -90,17 +90,18 @@
       "name": "Gryphon Rider",
       "glyph": "R",
       "radius": 14,
-      "hp": 13,
+      "hp": 21,
       "move": 380,
       "range": 6,
       "attack": 6,
       "attackType": "magic",
+      "vsAir": 1.5,
       "armor": "air",
       "air": true,
       "keywords": ["dash", "escape"],
       "vsBuildings": 1.5,
       "cost": 11,
-      "blurb": "The Concord’s pride: fast fliers that strike and keep moving."
+      "blurb": "The Concord’s pride: fast fliers that strike and keep moving, and rule the sky: half as much damage again against other fliers."
     },
     {
       "id": "sky-galley",

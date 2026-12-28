@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Gryphon Riders rule the sky**: HP 13 → 21 and ×1.5 damage against fliers (ground and building damage unchanged). At equal mana they lost every fight against Imps (5 vs 11) and Stormcrows (6 vs 11); now they win every one, whichever side moves first.
 - **Griffon Riders are Gryphon Riders** (id `sky-gryphon`). Old saves, online games and replays that name `sky-griffon` still load.
 - **The Overworld tutorial stays in the Overworld**: no To Hell, turns just end (Hell has its own part). The enemy soldier now waits where both the Spearman and the Longbow can reach and strike it.
 - **Hell shows Food income** beside Food (have / cap) and Mana income: what your gates and Granaries bring each turn, or +0 when you are full.
