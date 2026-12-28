@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  RITE_COST,
   applyHellCommand,
   applyMatchCommand,
   applyOwCommand,
@@ -131,7 +132,7 @@ describe('Thornwild in the Overworld', () => {
     const gates = () => m.hell.gates.filter((g) => g.owner === 'p1');
     expect(gates()).toHaveLength(1);
     m = ow(m, { type: 'rite', unitId: mom.id }).state;
-    expect(m.ow.mana.p1).toBe(15);
+    expect(m.ow.mana.p1).toBe(30 - RITE_COST);
     expect(gates()).toHaveLength(2);
     expect(gates().every((g) => g.mobile)).toBe(true);
     // Concord walks onto it and ends its turn there.

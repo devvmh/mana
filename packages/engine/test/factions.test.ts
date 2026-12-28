@@ -354,10 +354,11 @@ describe('even starts', () => {
 });
 
 describe('building prices', () => {
-  it('every building costs less than a Hall', async () => {
+  it('every building costs less than a Hall (but the Rift Anchor, a second gate in Hell)', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD } = await import('../src/index.ts');
     for (const f of PLAYABLE_FACTIONS)
       for (const b of Object.values(FACTIONS[f]!.buildings))
-        if (b.role !== 'hall') expect(b.cost, b.id).toBeLessThan(HALL_REBUILD.cost);
+        if (b.role !== 'hall' && b.role !== 'riftAnchor')
+          expect(b.cost, b.id).toBeLessThan(HALL_REBUILD.cost);
   });
 });

@@ -187,7 +187,7 @@
       "role": "riftAnchor",
       "radius": 18,
       "hp": 22,
-      "cost": 4,
+      "cost": 12,
       "buildTurns": 3,
       "onRift": true,
       "upgradeOf": "cin-riftStone",
