@@ -1,4 +1,4 @@
-import { type AiLevel, PLAY_BOTS, playBot } from '@mana/shared';
+import { PLAY_BOTS, playBot } from '@mana/shared';
 import { BATTLE_MAPS, FACTIONS, OW_MAPS, PLAYABLE_FACTIONS } from '@mana/engine';
 import type { GameSummary } from '@mana/shared';
 import { createGame, ensureIdentity, gameLink, listGames, loadIdentity } from './online.ts';
@@ -62,7 +62,6 @@ export async function initMenu(): Promise<void> {
   const theirs = $<HTMLSelectElement>('their-faction');
   const map = $<HTMLSelectElement>('game-map');
   const nameInput = $<HTMLInputElement>('online-name');
-  const playOnline = $<HTMLInputElement>('play-online');
   fillFactionSelect(mine, remembered());
   $('opp-bots').innerHTML = PLAY_BOTS.map(
     (b) => `<option value="${b.id}">${esc(b.id === 'normal' ? 'Computer, Normal' : b.label)}</option>`,
@@ -96,9 +95,7 @@ export async function initMenu(): Promise<void> {
     show('needs-opponent', k !== 'hell');
     // Online, the friend picks their own faction when they join.
     show('needs-their-faction', k !== 'hell' && opp.value !== 'online');
-    const bot = !!playBot(opp.value);
-    show('needs-bot', k !== 'hell' && bot);
-    show('needs-online', k !== 'hell' && (opp.value === 'online' || (bot && playOnline.checked)));
+    show('needs-online', k !== 'hell' && opp.value === 'online');
     // A skirmish has no boats to build, so maps whose armies can't reach each other are left out.
     for (const o of map.options) o.disabled = k === 'battle' && !BATTLE_MAPS.includes(o.value);
     if (map.selectedOptions[0]?.disabled) map.value = BATTLE_MAPS[0]!;
@@ -106,7 +103,6 @@ export async function initMenu(): Promise<void> {
   };
   kind.addEventListener('change', refit);
   opp.addEventListener('change', refit);
-  playOnline.addEventListener('change', refit);
   mine.addEventListener('change', () => {
     remember(mine.value);
     refit();
@@ -121,15 +117,13 @@ export async function initMenu(): Promise<void> {
       return;
     }
     const battle = k === 'battle';
-    const bot = playBot(opp.value);
-    if (opp.value === 'online' || (bot && playOnline.checked)) {
+    if (opp.value === 'online') {
       try {
         const id = await ensureIdentity(nameInput.value.trim() || undefined);
         const g = await createGame(id, {
           faction: mine.value,
           map: map.value,
           battle,
-          ...(bot ? { vsAi: bot.id as AiLevel, aiFaction: theirs.value } : {}),
         });
         location.href = gameLink(g.gameId);
       } catch (err) {
