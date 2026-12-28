@@ -171,7 +171,8 @@ export function newMatchOverworld(opts: {
       const d = UNIT_DEFS[defId]!;
       let pos = forest ?? want;
       if (!forest && (home !== 'land' || anyGround)) {
-        const afloat = home === 'water' && d.domain !== 'ground';
+        // (Troops stand on land by home, even swimmers: open water may be out in mid-map.)
+        const afloat = home === 'water' && d.domain !== 'ground' && !anyGround;
         const ok = (p: Vec) =>
           d.air ||
           (afloat

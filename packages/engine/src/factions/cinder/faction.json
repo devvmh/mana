@@ -136,7 +136,7 @@
       "role": "barracks",
       "radius": 26,
       "hp": 25,
-      "cost": 8,
+      "cost": 4,
       "buildTurns": 2,
       "trains": ["cin-thrall", "cin-pyromancer", "cin-brute"],
       "blurb": "Trains thralls, pyromancers and magma brutes."
@@ -148,7 +148,7 @@
       "role": "aerie",
       "radius": 22,
       "hp": 18,
-      "cost": 9,
+      "cost": 4,
       "buildTurns": 2,
       "trains": ["cin-imp"],
       "blurb": "Trains imps."
@@ -160,7 +160,7 @@
       "role": "granary",
       "radius": 20,
       "hp": 15,
-      "cost": 6,
+      "cost": 3,
       "buildTurns": 2,
       "foodBonus": 0.5,
       "foodCap": 1,
@@ -175,7 +175,7 @@
       "role": "riftStone",
       "radius": 18,
       "hp": 15,
-      "cost": 4,
+      "cost": 2,
       "buildTurns": 1,
       "onRift": true,
       "blurb": "Claims a rift site. Upgrade it to a Rift Anchor for a second Hellgate."
@@ -187,7 +187,7 @@
       "role": "riftAnchor",
       "radius": 18,
       "hp": 22,
-      "cost": 12,
+      "cost": 4,
       "buildTurns": 3,
       "onRift": true,
       "upgradeOf": "cin-riftStone",
@@ -201,7 +201,7 @@
       "role": "bridge",
       "radius": 22,
       "hp": 2,
-      "cost": 4,
+      "cost": 2,
       "buildTurns": 1,
       "bridge": true,
       "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier if it's too far. Launches rafts. Ships can’t pass under. Fragile (2 HP); fire burns it double.",
@@ -237,7 +237,7 @@
       "cin-thrall",
       "cin-thrall"
     ],
-    "mana": 3,
+    "mana": 8,
     "hall": {
       "defId": "cin-hall",
       "dx": -150,
