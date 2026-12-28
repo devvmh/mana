@@ -17,17 +17,10 @@
       "attackType": "melee",
       "armor": "heavy",
       "keywords": ["rite"],
-      "trains": [
-        "thorn-elder",
-        "thorn-wolfkin",
-        "thorn-spitter",
-        "thorn-treewalker",
-        "thorn-stormcrow",
-        "thorn-thresher"
-      ],
+      "trains": ["thorn-elder", "thorn-treewalker", "thorn-stormcrow"],
       "sovereign": true,
       "cost": 0,
-      "blurb": "The heart of the Thornwild. Calls up any of her children, and can perform the Rite on a held rift site to raise a second Gate-Shade. If she falls, you lose."
+      "blurb": "The heart of the Thornwild. Calls up Elders, Treewalkers and Stormcrows, and can perform the Rite on a held rift site to raise a second Gate-Shade. If she falls, you lose."
     },
     {
       "id": "thorn-elder",
@@ -138,18 +131,13 @@
       "thorn-wolfkin"
     ],
     "troops": ["thorn-spitter", "thorn-spitter", "thorn-spitter", "thorn-spitter", "thorn-treewalker"],
-    "mana": 8,
+    "mana": 11,
     "home": "forest",
     "army": [
       {
         "defId": "thorn-sovereign",
         "dx": -60,
         "dy": 0
-      },
-      {
-        "defId": "thorn-elder",
-        "dx": -90,
-        "dy": -80
       }
     ]
   },

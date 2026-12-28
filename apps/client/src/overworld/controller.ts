@@ -321,8 +321,10 @@ export class OwController {
         return `<b class="red">${who(e.owner)}'s ${BUILDING_DEFS[e.defId]?.name ?? e.defId} is destroyed.</b>`;
       case 'trained':
         return `${name(e.unitId)} trained (−${e.cost} mana).`;
-      case 'called':
-        return `${name(e.trainerId)} calls up a ${UNIT_DEFS[e.defId]?.name ?? e.defId} (−${e.cost} mana).`;
+      case 'called': {
+        const called = UNIT_DEFS[e.defId]?.name ?? e.defId;
+        return `${name(e.trainerId)} calls up ${/^[aeiou]/i.test(called) ? 'an' : 'a'} ${called} (−${e.cost} mana).`;
+      }
       case 'boarded':
         return `${name(e.unitId)} climbs aboard ${name(e.carrierId)}.`;
       case 'unloaded':

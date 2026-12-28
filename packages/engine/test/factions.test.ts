@@ -328,7 +328,7 @@ describe('renamed units', () => {
 });
 
 describe('even starts', () => {
-  it('every faction starts a full game worth 50: troops, mana, Builder (or Elder) and Hall', async () => {
+  it('every faction starts a full game worth 50: troops, mana, Builder and Hall', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD } = await import('../src/index.ts');
     for (const id of PLAYABLE_FACTIONS) {
       const f = FACTIONS[id]!;
@@ -337,7 +337,8 @@ describe('even starts', () => {
       const worth =
         (f.start.troops ?? []).map(cost).reduce((t, c) => t + c, 0) +
         helpers.reduce((t, c) => t + c, 0) +
-        (f.start.hall ? HALL_REBUILD.cost : 0) +
+        // No buildings at all (Thornwild) is worth a Hall.
+        (f.start.hall || Object.keys(f.buildings).length === 0 ? HALL_REBUILD.cost : 0) +
         f.start.mana;
       expect(worth, id).toBe(50);
     }

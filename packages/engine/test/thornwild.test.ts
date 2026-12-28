@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  addOwUnit,
   RITE_COST,
   applyHellCommand,
   applyMatchCommand,
@@ -43,7 +44,13 @@ const put = (s: OwState, defId: string, owner: string, x: number, y: number, ext
   return s.units[id]!;
 };
 
-const match = (): MatchState => newMatch({ seed: 'tw', factions: { p1: 'thornwild', p2: 'concord' } });
+/** A Thornwild match, with an Elder beside the Elder Mother (a real game starts without one). */
+const match = (): MatchState => {
+  const m = newMatch({ seed: 'tw', factions: { p1: 'thornwild', p2: 'concord' } });
+  const mom = Object.values(m.ow.units).find((u) => u.defId === 'thorn-sovereign')!;
+  addOwUnit(m.ow, 'p1', 'thorn-elder', { x: mom.pos.x, y: mom.pos.y + 40 });
+  return m;
+};
 const ow = (m: MatchState, cmd: Exclude<OwCommand, { type: 'endTurn' }>) => {
   const r = applyMatchCommand(m, { type: 'ow', cmd });
   if (!r.ok) throw new Error(r.error);
@@ -61,19 +68,27 @@ describe('Thornwild in the Overworld', () => {
     let m = match();
     m.ow.mana.p1 = 50;
     const mom = mother(m);
+    const caller = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
+    // The Elder Mother calls up only Elders, Treewalkers and Stormcrows; Elders call the rest.
+    expect(
+      applyMatchCommand(m, { type: 'ow', cmd: { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' } })
+        .ok,
+    ).toBe(false);
     expect(calledCost('thorn-wolfkin')).toBe(7);
     const before = m.ow.mana.p1!;
-    const r = ow(m, { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' });
+    const r = ow(m, { type: 'trainFrom', unitId: caller.id, defId: 'thorn-wolfkin' });
     m = r.state;
     expect(m.ow.mana.p1).toBe(before - 7);
     const called = r.owEvents.find((e) => e.t === 'called');
     expect(called).toBeDefined();
     const nu = m.ow.units[(called as { unitId: string }).unitId]!;
-    expect(Math.hypot(nu.pos.x - mom.pos.x, nu.pos.y - mom.pos.y)).toBeLessThan(80);
+    expect(Math.hypot(nu.pos.x - caller.pos.x, nu.pos.y - caller.pos.y)).toBeLessThan(80);
     // One call per trainer per turn; an Elder can't call up another Elder.
     expect(
-      applyMatchCommand(m, { type: 'ow', cmd: { type: 'trainFrom', unitId: mom.id, defId: 'thorn-wolfkin' } })
-        .ok,
+      applyMatchCommand(m, {
+        type: 'ow',
+        cmd: { type: 'trainFrom', unitId: caller.id, defId: 'thorn-wolfkin' },
+      }).ok,
     ).toBe(false);
     const elder = Object.values(m.ow.units).find((u) => u.defId === 'thorn-elder')!;
     expect(
