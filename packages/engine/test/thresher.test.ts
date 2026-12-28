@@ -54,9 +54,9 @@ const ok = (s: OwState, cmd: Parameters<typeof applyOwCommand>[1]) => {
 };
 
 describe('Thresher (carry)', () => {
-  it('Elders and the Sovereign can call one up', () => {
+  it('Elders can call one up (the Elder Mother calls only Elders, Treewalkers and Stormcrows)', () => {
     expect(UNIT_DEFS['thorn-elder']!.trains).toContain('thorn-thresher');
-    expect(UNIT_DEFS['thorn-sovereign']!.trains).toContain('thorn-thresher');
+    expect(UNIT_DEFS['thorn-sovereign']!.trains).not.toContain('thorn-thresher');
     expect(UNIT_DEFS['thorn-thresher']!.domain).toBe('naval');
   });
 
