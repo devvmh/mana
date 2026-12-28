@@ -64,7 +64,7 @@
       "armor": "light",
       "keywords": ["splash", "stiff", "burn"],
       "vsBuildings": 2,
-      "cost": 8,
+      "cost": 12,
       "blurb": "Hurls fire that splashes and leaves the ground burning for two turns."
     },
     {
@@ -210,6 +210,20 @@
   ],
   "pact": true,
   "start": {
+    "battle": [
+      "cin-brute",
+      "cin-imp",
+      "cin-imp",
+      "cin-imp",
+      "cin-imp",
+      "cin-pyromancer",
+      "cin-pyromancer",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall"
+    ],
     "mana": 10,
     "hall": {
       "defId": "cin-hall",

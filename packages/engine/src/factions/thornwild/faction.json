@@ -127,6 +127,16 @@
   "stride": ["forest"],
   "forestGuard": 1,
   "start": {
+    "battle": [
+      "thorn-spitter",
+      "thorn-spitter",
+      "thorn-spitter",
+      "thorn-spitter",
+      "thorn-spitter",
+      "thorn-treewalker",
+      "thorn-wolfkin",
+      "thorn-wolfkin"
+    ],
     "mana": 8,
     "home": "forest",
     "army": [

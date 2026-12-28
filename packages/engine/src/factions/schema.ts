@@ -197,6 +197,12 @@ export const FactionSchema = z.object({
         }),
       )
       .min(1),
+    battle: z
+      .array(Id)
+      .optional()
+      .describe(
+        'The ready-made army for an Overworld skirmish (besides the Sovereign), tuned so the factions are even. Left out: a mix picked by cost.',
+      ),
   }),
   hell: z
     .object({
@@ -244,6 +250,7 @@ export type FactionDef = {
     home: 'land' | 'water' | 'forest';
     hall?: { defId: string; dx: number; dy: number } | undefined;
     army: { defId: string; dx: number; dy: number; forest?: boolean | undefined }[];
+    battle?: string[] | undefined;
   };
   hell: HellTraits;
 };
@@ -276,6 +283,8 @@ export function loadFaction(data: unknown): FactionDef {
     problems.push(`start hall ${f.start.hall.defId} is not a building`);
   for (const a of f.start.army) if (!units[a.defId]) problems.push(`start army has unknown unit ${a.defId}`);
   if (!f.start.army.some((a) => units[a.defId]?.sovereign)) problems.push('start army needs the sovereign');
+  for (const id of f.start.battle ?? [])
+    if (!units[id] || units[id].sovereign) problems.push(`skirmish army has unknown or sovereign unit ${id}`);
   if (problems.length) throw new Error(`faction ${f.id}: ${problems.join('; ')}`);
   return {
     id: f.id,
