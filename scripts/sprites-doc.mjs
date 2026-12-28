@@ -15,8 +15,8 @@ const LOOK = {
   'sky-longbow': 'Hooded archer in green, a bow taller than they are, quiver at the hip.',
   'sky-windcaller':
     'Robed mage in white and sky blue, staff topped with a blue orb, wind swirling around the hem.',
-  'sky-griffon':
-    'Rider on a white-feathered griffon with tawny lion hindquarters, wings half-spread, lance couched. Flier: no ground contact.',
+  'sky-gryphon':
+    'Rider on a white-feathered gryphon with tawny lion hindquarters, wings half-spread, lance couched. Flier: no ground contact.',
   // Cinder
   'cin-sovereign':
     'Huge figure in black plate with curling bone horns and a crown of embers, eyes glowing orange, red cape, greataxe.',

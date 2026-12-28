@@ -3,7 +3,7 @@
   "schema": 1,
   "id": "concord",
   "name": "Skyhold Concord",
-  "blurb": "Knights of the high cliffs: down to earth, well fortified and good builders. Steady spears and longbows hold the walls, and griffon riders provide air superiority. In Hell, Light-footed Delvers move 2.",
+  "blurb": "Knights of the high cliffs: down to earth, well fortified and good builders. Steady spears and longbows hold the walls, and gryphon riders provide air superiority. In Hell, Light-footed Delvers move 2.",
   "units": [
     {
       "id": "sky-sovereign",
@@ -86,8 +86,8 @@
       "blurb": "Whips up gales that tear fliers from the sky. Weak against ground troops."
     },
     {
-      "id": "sky-griffon",
-      "name": "Griffon Rider",
+      "id": "sky-gryphon",
+      "name": "Gryphon Rider",
       "glyph": "R",
       "radius": 14,
       "hp": 13,
@@ -154,8 +154,8 @@
       "hp": 22,
       "cost": 10,
       "buildTurns": 2,
-      "trains": ["sky-griffon"],
-      "blurb": "Trains griffon riders. Cheaper and faster to raise than other factions’ air."
+      "trains": ["sky-gryphon"],
+      "blurb": "Trains gryphon riders. Cheaper and faster to raise than other factions’ air."
     },
     {
       "id": "sky-granary",

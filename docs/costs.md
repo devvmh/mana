@@ -27,7 +27,7 @@ cost ≈ 0.16 × HP^0.76 × Attack^0.41 × Move^0.09 × (1 + Range/100)^0.92 × 
 | tide-leviathan   | 14   | 26.7     | 20.9    |
 | cin-imp          | 5    | 9.0      | 7.5     |
 | thorn-stormcrow  | 6    | 9.0      | 8.8     |
-| sky-griffon      | 11   | 13.1     | 11.8    |
+| sky-gryphon      | 11   | 13.1     | 11.8    |
 | sky-longbow      | 7    | 6.7      | 7.6     |
 | thorn-spitter    | 6    | 5.7      | 6.6     |
 | tide-harpooner   | 6    | 5.3      | 7.2     |
@@ -61,7 +61,7 @@ Thornwild's units cost about 25% more than their fighting is worth. That fits it
 - **Air against all comers.** Melee can't hit air, and half the roster is melee, so air units come out strong. In a match every faction has anti-air.
 - **Ships.** A Leviathan in the lake is out of melee's reach. In a match it can't leave the water to reach a Sovereign.
 
-So treat a sim-fair price far from the formula as a question, not an answer. Close agreement (Spearman, Thrall, Griffon, Stormcrow, Wolfkin, Priest) is the strongest evidence.
+So treat a sim-fair price far from the formula as a question, not an answer. Close agreement (Spearman, Thrall, Gryphon, Stormcrow, Wolfkin, Priest) is the strongest evidence.
 
 ## Food against mana
 

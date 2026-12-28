@@ -676,7 +676,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       !underThreat
         ? RITE_COST
         : 0;
-    // Save up for the best unit on offer (a Leviathan, a Brute, a Griffon) rather than frittering
+    // Save up for the best unit on offer (a Leviathan, a Brute, a Gryphon) rather than frittering
     // the mana on cheap ones every turn, unless enemies are at the door.
     const offered = [
       ...Object.values(s.buildings)

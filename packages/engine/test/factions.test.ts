@@ -49,7 +49,7 @@ describe('faction data', () => {
   it('loads the built-in factions through the same validator a mod would use', () => {
     expect(FACTIONS.concord!.name).toBe('Skyhold Concord');
     expect(FACTIONS.cinder!.hell.hellsworn).toBe(true);
-    expect(Object.keys(FACTIONS.concord!.units)).toContain('sky-griffon');
+    expect(Object.keys(FACTIONS.concord!.units)).toContain('sky-gryphon');
   });
 
   it('rejects broken faction data with every problem listed', () => {
@@ -239,7 +239,7 @@ describe('new keywords', () => {
     let r = applyOwCommand(s, { type: 'attack', unitId: pyro.id, targetId: spear.id });
     if (!r.ok) throw new Error(r.error);
     s = r.state;
-    const griffon = put(s, 'sky-griffon', 'p1', 610, 430); // flies in over the fire afterwards
+    const gryphon = put(s, 'sky-gryphon', 'p1', 610, 430); // flies in over the fire afterwards
     expect(s.burns).toHaveLength(1);
     const hp = s.units[spear.id]!.hp;
     r = applyOwCommand(s, { type: 'endTurn' }); // p2 → p1
@@ -247,7 +247,7 @@ describe('new keywords', () => {
     r = applyOwCommand(r.state, { type: 'endTurn' }); // p1 ends inside the fire
     if (!r.ok) throw new Error(r.error);
     expect(r.state.units[spear.id]!.hp).toBe(hp - 2);
-    expect(r.state.units[griffon.id]!.hp).toBe(13); // fliers are above it
+    expect(r.state.units[gryphon.id]!.hp).toBe(13); // fliers are above it
     // Cinder's next two turn starts burn it down.
     expect(r.state.burns).toHaveLength(1);
     r = applyOwCommand(r.state, { type: 'endTurn' });
@@ -305,10 +305,23 @@ describe('flak', () => {
     s.buildings = {};
     s.activePlayer = 'p1';
     const lev = put(s, 'tide-leviathan', 'p1', 400, 400);
-    const griffon = put(s, 'sky-griffon', 'p2', 600, 400);
-    expect(attackableTargets(s, lev).map((t) => t.id)).toContain(griffon.id);
-    expect(damage(lev, targetOf(s, griffon.id)!)).toBe(Math.round(UNIT_DEFS['tide-leviathan']!.attack * 0.8));
+    const gryphon = put(s, 'sky-gryphon', 'p2', 600, 400);
+    expect(attackableTargets(s, lev).map((t) => t.id)).toContain(gryphon.id);
+    expect(damage(lev, targetOf(s, gryphon.id)!)).toBe(Math.round(UNIT_DEFS['tide-leviathan']!.attack * 0.8));
     // Other siege units still can't.
     expect(canHit({ ...UNIT_DEFS['tide-leviathan']!, vsAir: undefined }, 'air')).toBe(false);
+  });
+});
+
+describe('renamed units', () => {
+  it('an old id (from a save or replay) still finds its unit, but is never listed', async () => {
+    const { RENAMED_UNITS, UNIT_DEFS, FACTIONS } = await import('../src/index.ts');
+    for (const [old, id] of Object.entries(RENAMED_UNITS)) {
+      expect(UNIT_DEFS[old]).toBe(UNIT_DEFS[id]);
+      expect(Object.keys(UNIT_DEFS)).not.toContain(old);
+      const f = FACTIONS[UNIT_DEFS[id]!.faction!]!;
+      expect(f.units[old]).toBe(f.units[id]);
+      expect(Object.keys(f.units)).not.toContain(old);
+    }
   });
 });

@@ -73,7 +73,7 @@ const SHOT_STYLES: Record<string, ShotStyle> = {
   'thorn-spitter': 'thorns',
   // Close-range magic: a lunge, plus this burst on the target.
   'thorn-stormcrow': 'lightning',
-  'sky-griffon': 'holy',
+  'sky-gryphon': 'holy',
   gryphon: 'holy',
   'cin-imp': 'ember',
   'tide-sovereign': 'splash',
