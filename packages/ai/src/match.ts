@@ -57,6 +57,7 @@ import {
   type CostField,
   BUILD_REACH,
   type UnitDef,
+  trainPrice,
 } from '@mana/engine';
 import { greedyBot, type HellBot } from './index.ts';
 
@@ -698,7 +699,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         !UNIT_DEFS[id]?.builder && !(UNIT_DEFS[id]?.trains ?? []).length && (UNIT_DEFS[id]?.attack ?? 0) > 0,
     );
     const best = [...new Set(offered)].sort((a, c) => value(c) - value(a))[0];
-    const bestCost = best ? (UNIT_DEFS[best]?.cost ?? 0) : 0;
+    const bestCost = best ? trainPrice(best) : 0;
     const army = units.filter((u) => !unitDef(u).builder && !unitDef(u).sovereign).length;
     // Cut off from the enemy, keep saving for a unit that can get there even while raided, once
     // there are a few defenders: otherwise the mana all goes on more defenders.
@@ -760,7 +761,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       .filter((c) => c.v !== -Infinity)
       .sort((x, y) => y.v - x.v);
     for (const { b, id } of choices) {
-      const cost = UNIT_DEFS[id]?.cost ?? 0;
+      const cost = trainPrice(id);
       const boat = boatFirst && !!UNIT_DEFS[id]?.keywords.includes('carry');
       if (!UNIT_DEFS[id]?.builder && (s.mana[me] ?? 0) - cost < (boat ? reserve - saveFor : reserve))
         continue;

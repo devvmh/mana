@@ -26,6 +26,7 @@ import {
   canTrainFrom,
   planRite,
   RITE_COST,
+  trainPrice,
   convertTargets,
   HEAL_AMOUNT,
   healTargets,
@@ -935,7 +936,7 @@ export class OwController {
         .map((id) => {
           const u = UNIT_DEFS[id]!;
           const why = canTrain(s, b.id, id);
-          return `<button type="button" data-train="${id}" aria-pressed="${this.training?.defId === id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name} <span class="cost">${u.cost}</span></button>`;
+          return `<button type="button" data-train="${id}" aria-pressed="${this.training?.defId === id}" ${why ? `disabled title="${why}"` : `title="${u.blurb}"`}>${u.name}${u.batch ? ` ×${u.batch}` : ''} <span class="cost">${trainPrice(id)}</span></button>`;
         })
         .join('');
       if (d.anchor && b.owner === me && this.host?.pact && factionOf(s.factions?.[me]).pact) {

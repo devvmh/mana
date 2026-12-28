@@ -50,7 +50,7 @@
       "attackType": "melee",
       "armor": "light",
       "keywords": ["dash", "persist"],
-      "cost": 7,
+      "cost": 4,
       "blurb": "Fast pack hunters that strike and keep running, and keep killing."
     },
     {
@@ -79,7 +79,7 @@
       "attackType": "melee",
       "armor": "heavy",
       "keywords": ["fortify", "camouflage", "flammable"],
-      "cost": 10,
+      "cost": 8,
       "blurb": "Heavy and patient (Fortify). In a forest it is camouflaged: only enemies within 80 can attack it, and its attacks draw no retaliation. Starts in the forest nearest the enemy."
     },
     {
@@ -95,7 +95,7 @@
       "armor": "air",
       "air": true,
       "keywords": ["escape"],
-      "cost": 6,
+      "cost": 8,
       "blurb": "A fast air scout that pecks and flies off."
     },
     {
@@ -111,7 +111,7 @@
       "armor": "heavy",
       "domain": "naval",
       "keywords": ["carry"],
-      "cost": 9,
+      "cost": 8,
       "blurb": "A great pike-shark of the rivers. Water only: savages ships and anything on the shore, and carries one beast across on its back. If it dies, its rider drowns."
     }
   ],
@@ -127,11 +127,11 @@
       "thorn-spitter",
       "thorn-spitter",
       "thorn-treewalker",
+      "thorn-treewalker",
       "thorn-wolfkin",
       "thorn-wolfkin"
     ],
-    "troops": ["thorn-spitter", "thorn-spitter", "thorn-spitter", "thorn-spitter", "thorn-treewalker"],
-    "mana": 11,
+    "mana": 12,
     "home": "forest",
     "army": [
       {

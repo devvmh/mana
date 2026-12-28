@@ -89,8 +89,10 @@ export type UnitDef = {
   sovereign: boolean;
   /** Can construct buildings. */
   builder: boolean;
-  /** Mana to train. */
+  /** Mana to train (each, when trained in batches). */
   cost: number;
+  /** Trained this many at a time, for cost × batch. */
+  batch?: number | undefined;
   blurb: string;
 };
 

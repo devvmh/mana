@@ -1,10 +1,12 @@
+import { UNIT_DEFS } from '@mana/engine';
 import { describe, expect, it } from 'vitest';
 import { combatUnits, skirmish, squads } from '../src/costs.ts';
 
 describe('cost skirmishes', () => {
   it('sizes squads to near-equal mana', () => {
     const [na, nb] = squads('sky-spearman', 'cin-thrall', 30);
-    expect(Math.abs(na * 5 - nb * 1)).toBeLessThanOrEqual(5);
+    const [ca, cb] = [UNIT_DEFS['sky-spearman']!.cost, UNIT_DEFS['cin-thrall']!.cost];
+    expect(Math.abs(na * ca - nb * cb)).toBeLessThanOrEqual(ca);
   });
 
   it('prices only faction units that fight', () => {

@@ -186,9 +186,9 @@ export function newMatchOverworld(opts: {
     // The Sovereign and the Builder (or Elder), where the faction puts them...
     for (const slot of faction.start.army)
       put(slot.defId, at(slot.dx, slot.dy), slot.forest ? forestStart(s, start, slot.defId) : null);
-    // ...then its troops, in ranks of five in front. Troops, mana, Builder and Hall come to 50 for
-    // every side (the Hall at its rebuild price; Thornwild has none, so it gets more troops).
-    const army = faction.start.troops ?? [];
+    // ...then its skirmish army, in ranks of five in front. Army, mana, Builder and Hall come to 72
+    // for every side (the Hall at its rebuild price; having no buildings, like Thornwild, counts as one).
+    const army = faction.start.battle ?? [];
     army.forEach((id, i) => {
       const rank = Math.floor(i / 5);
       const inRank = Math.min(5, army.length - rank * 5);
@@ -1001,6 +1001,12 @@ export function spotNear(s: OwState, center: Vec, inner: number, defId: string):
   return null;
 }
 
+/** What one train order costs: units that come in batches (Thralls in pairs) cost that many. */
+export const trainPrice = (defId: string): number => {
+  const d = UNIT_DEFS[defId];
+  return d ? d.cost * (d.batch ?? 1) : Infinity;
+};
+
 export function canTrain(s: OwState, buildingId: string, defId: string, pos?: Vec): string | null {
   const b = s.buildings[buildingId];
   if (!b || b.owner !== s.activePlayer || s.status !== 'playing') return 'not your building';
@@ -1008,7 +1014,7 @@ export function canTrain(s: OwState, buildingId: string, defId: string, pos?: Ve
   if (b.remaining > 0) return 'still under construction';
   if (!bd.trains.includes(defId)) return `${bd.name} can't train that`;
   if (b.trainedThisTurn) return 'already trained this turn';
-  const cost = UNIT_DEFS[defId]?.cost ?? Infinity;
+  const cost = trainPrice(defId);
   if ((s.mana[b.owner] ?? 0) < cost) return `needs ${cost} mana`;
   if (pos) return placeProblem(s, b.pos, bd.radius, defId, pos);
   if (!trainSpot(s, b, defId)) return 'no room to place the unit';
@@ -1607,12 +1613,21 @@ export function applyOwCommand(
       const why = canTrain(s, cmd.buildingId, cmd.defId, cmd.pos);
       if (why) return fail(why);
       const b = s.buildings[cmd.buildingId]!;
-      const cost = UNIT_DEFS[cmd.defId]!.cost;
+      const d = UNIT_DEFS[cmd.defId]!;
       const spot = cmd.pos ? roundVec(cmd.pos) : trainSpot(s, b, cmd.defId)!;
-      s.mana[b.owner] = (s.mana[b.owner] ?? 0) - cost;
       b.trainedThisTurn = true;
       const u = addUnit(s, b.owner, cmd.defId, spot, true);
-      events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost });
+      events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost: d.cost });
+      let cost = d.cost;
+      // A batch (Thralls come in pairs): the rest step out beside the first, room allowing.
+      for (let i = 1; i < (d.batch ?? 1); i++) {
+        const next = trainSpot(s, b, cmd.defId);
+        if (!next) break;
+        const more = addUnit(s, b.owner, cmd.defId, next, true);
+        events.push({ t: 'trained', unitId: more.id, defId: cmd.defId, buildingId: b.id, cost: d.cost });
+        cost += d.cost;
+      }
+      s.mana[b.owner] = (s.mana[b.owner] ?? 0) - cost;
       break;
     }
     case 'trainFrom': {
