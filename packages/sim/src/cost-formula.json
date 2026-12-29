@@ -22,12 +22,18 @@
     "burn",
     "flammable",
     "heal",
-    "convert"
+    "convert",
+    "ranged"
   ],
   "beta": [
-    -3.1399, 0.7061, 0.524, 0.1151, 1.4, 1.2132, 0.213, 0.3098, 0, 0.2141, 0.3, 0.1626, 0.15, 0.0112, 0.4168,
-    0.1021, 0.1, -0.1221, 0.2461, 0.2534
+    -2.957, 0.7061, 0.524, 0.1151, 1.4, 1.2132, 0.213, 0.3098, 0, 0.2141, 0.1498, 0.1626, 0.15, 0.0112,
+    0.1631, 0.1021, 0.1, -0.1221, 0.2461, 0.2534, -0.286
   ],
-  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant \u2212 ln 2). chimeraScale 1.05 on 2026-12-29 (composed Chimeras: 1.1 gave 0.455, 1.25 gave 0.305).",
-  "chimeraScale": 1.05
+  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant − ln 2). chimeraScale 1.05 on 2026-12-29 (composed Chimeras: 1.1 gave 0.455, 1.25 gave 0.305). On 2026-12-29, after the navy (99 Chimeras, mean 0.605): ranged −0.286, ambush −0.254, stiff −0.150 (score effects at 0.065 score per mana of a 30-mana army), re-anchored; chimeraScale back to 1; traits priced in mana (beach stride, forest stride, Delvers that move 2: 2 each).",
+  "chimeraScale": 1,
+  "traits": {
+    "strideBeach": 2,
+    "strideForest": 2,
+    "delverMove2": 2
+  }
 }
