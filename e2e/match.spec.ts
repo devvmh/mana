@@ -129,7 +129,9 @@ test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu'
   await expect(page.locator('[data-build="tide-harbor"]')).toBeVisible();
 });
 
-test('Thornwild: no hall and no Elder; the Elder Mother calls up an Elder beside herself', async ({ page }) => {
+test('Thornwild: no hall and no Elder; the Elder Mother calls up an Elder beside herself', async ({
+  page,
+}) => {
   await page.goto('./');
   await page.locator('#your-faction').selectOption('thornwild');
   await page.locator('#game-start').click();
