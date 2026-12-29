@@ -36,18 +36,18 @@ const CARVED_BY = { water: 'land', forest: 'clearing' } as const;
 
 /**
  * Signed distance from a point to all the water (or forest) on the map: negative inside, the
- * depth; positive outside, the distance to it. The union of its polygons, minus the union of the
- * polygons that cut holes in it (land in water, clearings in forest).
+ * depth; positive outside, the distance to it. Layered in list order, as the client paints it:
+ * each polygon adds to it, and each polygon that cuts holes (land in water, clearings in forest)
+ * carves out what came before. So a pond listed after an island sits on the island.
  */
 export function terrainDist(map: OwMap, p: Vec, kind: 'water' | 'forest'): number {
-  let body = Infinity;
-  let hole = Infinity;
+  let d = Infinity;
   const cut = CARVED_BY[kind];
   for (const t of map.terrain) {
-    if (t.kind === kind) body = Math.min(body, signedDistToPolygon(p, t.points));
-    else if (t.kind === cut) hole = Math.min(hole, signedDistToPolygon(p, t.points));
+    if (t.kind === kind) d = Math.min(d, signedDistToPolygon(p, t.points));
+    else if (t.kind === cut) d = Math.max(d, -signedDistToPolygon(p, t.points));
   }
-  return hole === Infinity ? body : Math.max(body, -hole);
+  return d;
 }
 
 /** Fire won't take this close to water: the sand strip painted along every shore. */
@@ -154,9 +154,14 @@ function deckClearance(p: Vec, b: Bridge): number {
   return b.halfWidth - lateral;
 }
 
-const inKind = (map: OwMap, p: Vec, kind: 'water' | 'forest'): boolean =>
-  map.terrain.some((t) => t.kind === kind && pointInPolygon(p, t.points)) &&
-  !map.terrain.some((t) => t.kind === CARVED_BY[kind] && pointInPolygon(p, t.points));
+/** Is the point in water (or forest)? Layered in list order, like `terrainDist`. */
+const inKind = (map: OwMap, p: Vec, kind: 'water' | 'forest'): boolean => {
+  let inside = false;
+  for (const t of map.terrain)
+    if (t.kind === kind) inside ||= pointInPolygon(p, t.points);
+    else if (t.kind === CARVED_BY[kind] && inside) inside = !pointInPolygon(p, t.points);
+  return inside;
+};
 
 export const inWater = (map: OwMap, p: Vec): boolean =>
   inKind(map, p, 'water') && !(map.bridges ?? []).some((b) => distToSegment(p, b.a, b.b) <= b.halfWidth);

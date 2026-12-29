@@ -193,7 +193,7 @@ export const FactionSchema = z.object({
       .enum(['land', 'water', 'forest'])
       .default('land')
       .describe(
-        'Where the starting force gathers: at the map start (land), in the nearest lake (water: units afloat, buildings on the shore) or in the nearest forest.',
+        'What the starting force brings to the map start: nothing (land), a pond (water: units afloat, buildings on its shore) or a wood (forest). Every side starts at its map start, the same distance from the enemy.',
       ),
     hall: Offset.extend({ defId: Id })
       .optional()

@@ -124,6 +124,41 @@ function addBuilding(s: OwState, owner: string, defId: string, pos: Vec, remaini
 
 const seatFacing = (map: OwMap, start: Vec) => (start.x < map.width / 2 ? 1 : -1);
 
+/** Home terrain laid at a water or forest faction's start: a pond (Tidecourt), a wood (Thornwild). */
+export const HOME_POND = { rx: 70, ry: 60 };
+export const HOME_WOOD = { rx: 120, ry: 100 };
+
+/**
+ * Every side starts at its map start, the same distance from the enemy. A faction that lives in
+ * water or forest brings its home with it: a pond or a wood is laid at its start (on top of
+ * whatever is there). The map gets a new id (e.g. `lake-heart~w1`), so nothing cached for the
+ * plain map is reused.
+ */
+export function withHomeTerrain(map: OwMap, players: string[], factions?: Record<string, string>): OwMap {
+  const extra: OwMap['terrain'] = [];
+  const tags: string[] = [];
+  players.forEach((owner, seat) => {
+    const start = map.starts[seat];
+    const home = factionOf(factions?.[owner]).start.home ?? 'land';
+    if (!start || home === 'land') return;
+    const { rx, ry } = home === 'water' ? HOME_POND : HOME_WOOD;
+    const f = seatFacing(map, start);
+    // A slightly uneven ellipse, the same shape for both seats (turned half round for the second).
+    const points = Array.from({ length: 24 }, (_, i) => {
+      const a = (i / 24) * Math.PI * 2;
+      const k = 1 + 0.06 * Math.sin(a * 3) + 0.04 * Math.cos(a * 5);
+      return {
+        x: Math.round(start.x + f * rx * k * Math.cos(a)),
+        y: Math.round(start.y + f * ry * k * Math.sin(a)),
+      };
+    });
+    extra.push({ kind: home, points });
+    tags.push(`${home === 'water' ? 'w' : 'f'}${seat + 1}`);
+  });
+  if (extra.length === 0) return map;
+  return { ...map, id: `${map.id}~${tags.join('')}`, terrain: [...map.terrain, ...extra] };
+}
+
 /** M2: armies only, no economy. */
 export function newSkirmish(opts: { seed: string; map?: OwMap; players?: string[] }): OwState {
   const map = opts.map ?? RIVER_CROSSING;
@@ -146,8 +181,9 @@ export function newMatchOverworld(opts: {
   /** Faction per player (default: the generic mirror roster). */
   factions?: Record<string, string>;
 }): OwState {
-  const map = opts.map ?? RIVER_CROSSING;
-  const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
+  const players = opts.players ?? ['p1', 'p2'];
+  const map = withHomeTerrain(opts.map ?? RIVER_CROSSING, players, opts.factions);
+  const s = baseState(opts.seed, map, players);
   s.playerOrder.forEach((owner, seat) => {
     const start = map.starts[seat];
     if (!start) return;
@@ -155,6 +191,9 @@ export function newMatchOverworld(opts: {
     s.factions[owner] = faction.id;
     const f = seatFacing(map, start);
     const home = faction.start.home ?? 'land';
+    // Camouflaged fighters (Treewalkers) start hidden somewhere in the woods: a random spot, the
+    // same for both seats (mirrored), so neither side is favoured.
+    let ambushes = 0;
     // Tidecourt gathers in the nearest lake, Thornwild in the nearest forest; others at the start.
     const origin = home === 'land' ? start : (homeOrigin(s, start, home) ?? start);
     const at = (dx: number, dy: number) => ({ x: origin.x + dx * f, y: origin.y + dy * f });
@@ -197,7 +236,9 @@ export function newMatchOverworld(opts: {
       put(
         id,
         at(70 - rank * 45, ((i % 5) - (inRank - 1) / 2) * 45),
-        hides ? forestStart(s, start, id) : null,
+        hides
+          ? (ambushStart(s, start, id, `${opts.seed}:ambush:${ambushes++}`) ?? forestStart(s, start, id))
+          : null,
         true,
       );
     });
@@ -256,8 +297,9 @@ export function newBattleOverworld(opts: {
   factions?: Record<string, string>;
   budget?: number;
 }): OwState {
-  const map = { ...(opts.map ?? RIVER_CROSSING), rifts: [] };
-  const s = baseState(opts.seed, map, opts.players ?? ['p1', 'p2']);
+  const players = opts.players ?? ['p1', 'p2'];
+  const map = { ...withHomeTerrain(opts.map ?? RIVER_CROSSING, players, opts.factions), rifts: [] };
+  const s = baseState(opts.seed, map, players);
   s.playerOrder.forEach((owner, seat) => {
     const start = map.starts[seat];
     if (!start) return;
@@ -332,6 +374,40 @@ function homeSpot(s: OwState, start: Vec, want: Vec, r: number, ok: (p: Vec) => 
  * A start spot in the forest on this seat's half that's nearest the enemy (Thornwild's Treewalker
  * starts there). Mirrored maps give mirrored spots. Null if the half has no usable forest.
  */
+/**
+ * A camouflaged unit's starting hide: a random wooded spot on its side of the map, away from the
+ * home wood and not too far forward. Mirrored seats draw the same spot (same seed, cells ordered
+ * in each seat's own frame). Null if there's no such wood.
+ */
+function ambushStart(s: OwState, start: Vec, defId: string, seed: string): Vec | null {
+  const d = UNIT_DEFS[defId];
+  if (!d) return null;
+  const mine = ownHalf(s, start);
+  const f = seatFacing(s.map, start);
+  const spots: Vec[] = [];
+  for (let y = CELL / 2; y < s.map.height; y += CELL)
+    for (let x = CELL / 2; x < s.map.width; x += CELL) {
+      const p = { x, y };
+      const r = dist(p, start);
+      if (r < HOME_WOOD.rx + 40 || r > AMBUSH_RANGE || !mine(p) || !inForest(s.map, p)) continue;
+      if (exactClearance(s.map, p) < d.radius + 2) continue;
+      spots.push(p);
+    }
+  if (spots.length === 0) return null;
+  // Ordered in the seat's own frame, so index k is the mirror of the other seat's index k.
+  spots.sort((a, b) => (a.x - b.x) * f || (a.y - b.y) * f);
+  const pick = spots[nextInt(seedRng(seed), spots.length)]!;
+  return homeSpot(
+    s,
+    start,
+    pick,
+    d.radius,
+    (p) => inForest(s.map, p) && exactClearance(s.map, p) >= d.radius + 2,
+  );
+}
+/** How far from its start a camouflaged unit may begin hidden. */
+const AMBUSH_RANGE = 600;
+
 function forestStart(s: OwState, start: Vec, defId: string): Vec | null {
   const d = UNIT_DEFS[defId];
   if (!d) return null;
