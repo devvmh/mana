@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Lake Heart: a home pond behind each base.** Tidecourt settles round the nearest lake on its half, which was the great lake in the middle, so its Sovereign and Temple sat on the front line in Spitter range from the shore. Now it lives in its pond at the back. Tidecourt on Lake Heart: 38 → 50% (Thornwild 0–8 → 5–2, Skyhold 5–3 → 7–0).
 - **Boarding is easier.** Tap your carrier (a Thresher, Galley or Raft) with a unit selected and the unit walks over and climbs aboard, if it can get there this turn; or select the carrier and tap a unit to load it. A carrier that can't take the unit says why instead of quietly selecting itself.
 - **Dry Highlands is open ground; Deepwood is thicker.** Dry Highlands loses its central forest ridges (only two small copses far out on the top and bottom edges) and its bases sit further apart, so a rush has a long walk; Deepwood's rift clearing and side glades are smaller, so fights spill into the trees. Thornwild now wins more in Deepwood (66 → 75%) than in Dry Highlands (78 → 63%).
 - **Every Overworld price is halved; Hell pays the same.** Units, buildings, the Hall rebuild (3), the Rite (10), the Pact of Embers (15) and starting mana are all divided by two, so mana from Hell buys twice as much. Thralls are now 2 for 1 mana (prices go in halves; a pair is a whole mana). Full games start worth 36, skirmish armies 25–30. The cost formula and Chimeras are halved to match.
