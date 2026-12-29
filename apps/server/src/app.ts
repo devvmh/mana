@@ -24,7 +24,7 @@ import {
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import type { WebSocket } from 'ws';
 import { normalizeBasePath } from './config.ts';
-import { type ApplyOutcome, GameStore, type Player } from './store.ts';
+import { type ApplyOutcome, GameStore, hideOpenSeats, type Player } from './store.ts';
 
 export type AppOptions = {
   basePath: string;
@@ -102,18 +102,24 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
     if (!me) return reply.code(401).send({ error: 'unknown player' });
     const body = JoinRequest.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'missing invite' });
-    const r = store.join(req.params.id, body.data.invite, me, body.data.faction);
+    const gameId = store.resolveGameId(req.params.id) ?? req.params.id;
+    const r = store.join(gameId, body.data.invite, me, body.data.faction);
     if (!r.ok) return reply.code(409).send({ error: r.error });
-    const summary = store.summary(req.params.id, me)!;
-    broadcastView(req.params.id);
+    const summary = store.summary(gameId, me)!;
+    broadcastView(gameId);
     return summary;
   });
   app.get<{ Params: { id: string } }>(`${base}api/games/:id`, async (req, reply) => {
     const me = auth(req);
-    const summary = store.summary(req.params.id, me);
-    const state = store.load(req.params.id);
+    const gameId = store.resolveGameId(req.params.id) ?? req.params.id;
+    const summary = store.summary(gameId, me);
+    const state = store.load(gameId);
     if (!summary || !state) return reply.code(404).send({ error: 'no such game' });
-    return { game: summary, version: state.version, view: viewForMatch(state, summary.yourSeat) };
+    return {
+      game: summary,
+      version: state.version,
+      view: hideOpenSeats(viewForMatch(state, summary.yourSeat), store.openSeats(gameId)),
+    };
   });
   app.get<{ Params: { id: string } }>(`${base}api/games/:id/replay`, async (req, reply) => {
     const r = store.replay(req.params.id);
@@ -138,7 +144,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         t: 'view',
         gameId,
         version: state.version,
-        view: viewForMatch(state, game.yourSeat),
+        view: hideOpenSeats(viewForMatch(state, game.yourSeat), store.openSeats(gameId)),
         game,
       });
     }
@@ -152,7 +158,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
         t: 'update',
         gameId,
         version: r.state.version,
-        view: viewForMatch(r.state, game.yourSeat),
+        view: hideOpenSeats(viewForMatch(r.state, game.yourSeat), store.openSeats(gameId)),
         by: r.seat,
         cmd,
         owEvents: r.owEvents,
@@ -280,7 +286,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
             t: 'view',
             gameId: msg.gameId,
             version: state.version,
-            view: viewForMatch(state, game.yourSeat),
+            view: hideOpenSeats(viewForMatch(state, game.yourSeat), store.openSeats(msg.gameId)),
             game,
           });
           break;
@@ -300,7 +306,7 @@ export async function buildApp(opts: AppOptions): Promise<FastifyInstance> {
                 t: 'view',
                 gameId: msg.gameId,
                 version: state.version,
-                view: viewForMatch(state, game.yourSeat),
+                view: hideOpenSeats(viewForMatch(state, game.yourSeat), store.openSeats(msg.gameId)),
                 game,
               });
             break;

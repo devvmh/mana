@@ -103,7 +103,8 @@ describe('GameStore', () => {
     const a = store.createPlayer('Ana');
     const b = store.createPlayer('Bo');
     const { gameId, invite } = store.createGame(a, 'cinder');
-    expect(store.summary(gameId, a)!.factions).toEqual({ p1: 'cinder', p2: 'concord' });
+    // The open seat's faction stays hidden until the joiner picks.
+    expect(store.summary(gameId, a)!.factions).toEqual({ p1: 'cinder' });
     store.join(gameId, invite, b, 'cinder');
     expect(store.summary(gameId, b)!.factions).toEqual({ p1: 'cinder', p2: 'cinder' });
     const units = Object.values(store.load(gameId)!.ow.units).filter((u) => u.owner === 'p2');
@@ -136,6 +137,68 @@ describe('GameStore', () => {
 
 describe('online API', () => {
   const H = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  it('a skirmish stays a skirmish when the joiner picks another faction', () => {
+    const store = new GameStore(':memory:');
+    const a = store.createPlayer('Ana');
+    const b = store.createPlayer('Bo');
+    const { gameId, invite } = store.createGame(a, 'concord', undefined, undefined, true);
+    expect(store.load(gameId)!.battle).toBe(true);
+    store.join(gameId, invite, b, 'thornwild');
+    const s = store.load(gameId)!;
+    expect(s.ow.factions.p2).toBe('thornwild');
+    expect(s.battle).toBe(true);
+  });
+
+  it('joins from a retyped link: id case, invite case and punctuation are forgiven', () => {
+    const store = new GameStore(':memory:');
+    const { b, gameId, invite } = twoPlayers(store);
+    expect(gameId).toMatch(/^[a-z2-9]{8}$/);
+    expect(invite).toMatch(/^[a-z2-9]{8}$/);
+    expect(store.resolveGameId(gameId.toUpperCase())).toBe(gameId);
+    expect(store.resolveGameId('nosuchgame')).toBeNull();
+    const typed = `${invite.slice(0, 3).toUpperCase()}-${invite.slice(3)}`;
+    expect(store.join(gameId, typed, b)).toEqual({ ok: true, seat: 'p2' });
+  });
+
+  it("hides the open seat's faction and army until someone joins and picks", async () => {
+    app = await buildApp({ basePath: '/mana/' });
+    const pa = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Ana' } })
+    ).json();
+    const pb = (
+      await app.inject({ method: 'POST', url: '/mana/api/players', payload: { name: 'Bo' } })
+    ).json();
+    const created = (
+      await app.inject({
+        method: 'POST',
+        url: '/mana/api/games',
+        headers: H(pa.token),
+        payload: { faction: 'concord', battle: true },
+      })
+    ).json();
+    const before = (
+      await app.inject({ url: `/mana/api/games/${created.gameId}`, headers: H(pa.token) })
+    ).json();
+    const v = before.view as MatchState;
+    expect(before.game.factions).toEqual({ p1: 'concord' });
+    expect(v.ow.factions.p2).toBeUndefined();
+    expect(Object.values(v.ow.units).some((u) => u.owner === 'p2')).toBe(false);
+    expect(Object.values(v.ow.units).some((u) => u.owner === 'p1')).toBe(true);
+    // Bo joins from a retyped link (wrong case) and picks Tidecourt: now both see it.
+    await app.inject({
+      method: 'POST',
+      url: `/mana/api/games/${created.gameId.toUpperCase()}/join`,
+      headers: H(pb.token),
+      payload: { invite: created.invite, faction: 'tidecourt' },
+    });
+    const after = (
+      await app.inject({ url: `/mana/api/games/${created.gameId.toUpperCase()}`, headers: H(pa.token) })
+    ).json();
+    expect(after.game.gameId).toBe(created.gameId);
+    expect(after.game.factions).toEqual({ p1: 'concord', p2: 'tidecourt' });
+    expect(Object.values((after.view as MatchState).ow.units).some((u) => u.owner === 'p2')).toBe(true);
+  });
 
   it('runs create → join → play over REST and WebSocket', async () => {
     app = await buildApp({ basePath: '/mana/' });

@@ -256,11 +256,17 @@ async function start(hook: ManaTestHook): Promise<void> {
       match = new MatchController('replay', parts, { replay });
       initReplayBar(() => match.replayer, replay);
     } else if (mode === 'online') {
-      const gameId = url.searchParams.get('game') ?? '';
+      let gameId = url.searchParams.get('game') ?? '';
       const invite = url.searchParams.get('invite');
       let id = loadIdentity();
       let first = await fetchGame(id, gameId).catch(() => null);
       if (!first) throw new Error('No such game.');
+      // A retyped link may have the id's case wrong: carry on with the real one.
+      if (first.game.gameId !== gameId) {
+        gameId = first.game.gameId;
+        url.searchParams.set('game', gameId);
+        history.replaceState(null, '', url);
+      }
       if (invite && !first.game.yourSeat && first.game.status === 'waiting') {
         const choice = await askToJoin(first.game, id?.name ?? '');
         id = await ensureIdentity(choice.name || undefined);
