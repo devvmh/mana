@@ -155,3 +155,68 @@ test('a silent dead link is noticed by the heartbeat and replaced', async ({ pag
   await expect(page.locator('#status-socket')).toContainText('connected', { timeout: 20_000 });
   await expect(page.locator('#phase-status')).toHaveText('Waiting for an opponent to join');
 });
+
+/** Ana creates a match from the menu and Bo joins it from the invite link. */
+async function twoSeated(browser: import('@playwright/test').Browser, boFaction = 'cinder') {
+  const ana = await (await browser.newContext()).newPage();
+  const bo = await (await browser.newContext()).newPage();
+  await ana.goto('./');
+  await ana.locator('#opponent').selectOption('online');
+  await ana.locator('#online-name').fill('Ana');
+  await ana.locator('#game-start').click();
+  await ana.waitForURL(/\?game=/);
+  await ready(ana);
+  const g = (await game(ana))!;
+  await bo.goto(`./?game=${g.gameId}&invite=${g.invite}`);
+  await expect(bo.locator('#join-dialog')).toBeVisible({ timeout: 15_000 });
+  await bo.locator('#join-name').fill('Bo');
+  await bo.locator(`#join-factions button[data-faction="${boFaction}"]`).click();
+  await ready(bo);
+  await expect(ana.locator('#phase-status')).toHaveText('Your turn');
+  return { ana, bo };
+}
+
+type Unit = { id: string; owner: string; pos: { x: number; y: number } };
+const units = (page: Page) =>
+  page.evaluate(() =>
+    Object.values((window.__mana!.state() as { ow: { units: Record<string, Unit> } }).ow.units),
+  );
+
+test("the opponent's moves stream in as they make them", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const { ana, bo } = await twoSeated(browser);
+  // Ana moves one unit, and doesn't end her turn: Bo sees it at once.
+  const moved = await ana.evaluate(() => {
+    const s = window.__mana!.state() as { ow: { units: Record<string, Unit> } };
+    for (const u of Object.values(s.ow.units).filter((u) => u.owner === 'p1'))
+      for (const [dx, dy] of [
+        [40, 0],
+        [-40, 0],
+        [0, 40],
+        [0, -40],
+      ]) {
+        const to = { x: u.pos.x + dx!, y: u.pos.y + dy! };
+        if (window.__mana!.dispatch({ type: 'ow', cmd: { type: 'move', unitId: u.id, to } }).ok) return u.id;
+      }
+    return null;
+  });
+  expect(moved).not.toBeNull();
+  const there = (await units(ana)).find((u) => u.id === moved)!.pos;
+  await expect
+    .poll(async () => (await units(bo)).find((u) => u.id === moved)?.pos, { timeout: 3000 })
+    .toEqual(there);
+  expect((await state(ana)).ow.activePlayer).toBe('p1');
+});
+
+test('peeking at Hell during their turn shows your own mana', async ({ browser }) => {
+  test.setTimeout(60_000);
+  // Tidecourt starts with more mana than Ana's side, so the two treasuries differ.
+  const { bo } = await twoSeated(browser, 'tidecourt');
+  const mana = await bo.evaluate(
+    () => (window.__mana!.state() as { ow: { mana: Record<string, number> } }).ow.mana,
+  );
+  expect(mana.p2).not.toBe(mana.p1);
+  await bo.locator('#peek').click();
+  await expect(bo.locator('#stat-mana')).toHaveText(String(mana.p2));
+  await expect(bo.locator('#stat-player')).toHaveText('Red');
+});

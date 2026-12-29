@@ -199,7 +199,8 @@ export class MatchController {
     parts.hellRenderer.setFactions(this.state.ow.factions);
     this.hell = new HellController(seed, parts.hellRenderer, {
       state: this.state.hell,
-      treasury: () => this.state.ow.mana[activePlayer(this.state)] ?? 0,
+      treasury: (pid) => this.state.ow.mana[pid] ?? 0,
+      viewer: () => this.viewer,
       acting: () => this.acting,
       apply: (cmd) => {
         const r = this.run(cmd.type === 'endTurn' ? { type: 'endTurn' } : { type: 'hell', cmd });

@@ -80,8 +80,10 @@ export function demonTutor(s: HellState, d: Demon): string {
 export type HellHost = {
   state: HellState;
   apply: (cmd: HellCommand) => ApplyResult;
-  /** The Overworld treasury, shown instead of Hell's running total. */
-  treasury: () => number;
+  /** A player's Overworld treasury, shown instead of Hell's running total. */
+  treasury: (pid: string) => number;
+  /** Whose figures the HUD shows: your own seat, even while you peek during their turn. */
+  viewer?: () => string | null;
   onChanged: (cmd: HellCommand, events: HellEvent[]) => void;
   /** Can the person at this screen act now? (Not during the computer's or an opponent's turn.) */
   acting?: () => boolean;
@@ -354,28 +356,29 @@ export class HellController {
 
   private renderHud(selectedId: string | null) {
     const s = this.state;
-    const pid = s.activePlayer;
+    // Your own figures (online, or against the computer), even while peeking during their turn.
+    const pid = this.host?.viewer?.() ?? s.activePlayer;
     const p = s.players[pid];
     if (!p) return;
     const ration = foodRation(s, pid);
     const cap = ration > 0 ? foodCap(s, pid) : null;
     $('stat-turn').textContent = this.host ? String(s.turn) : `${s.turn} / ${s.maxTurns}`;
-    $('stat-mana').textContent = String(this.host ? this.host.treasury() : p.mana);
+    $('stat-mana').textContent = String(this.host ? this.host.treasury(pid) : p.mana);
     // Next turn's harvest, live: it follows a hovered move's preview, then the move itself.
-    const income = wellIncome(this.ui?.preview ?? s, s.activePlayer);
+    const income = wellIncome(this.ui?.preview ?? s, pid);
     const el = $('stat-income');
     el.textContent = `+${income} / turn`;
-    if (this.shownIncome !== null && income !== this.shownIncome && this.shownFor === s.activePlayer) {
+    if (this.shownIncome !== null && income !== this.shownIncome && this.shownFor === pid) {
       el.classList.remove('up', 'down');
       void el.offsetWidth; // restart the flash
       el.classList.add(income > this.shownIncome ? 'up' : 'down');
     }
     this.shownIncome = income;
-    this.shownFor = s.activePlayer;
+    this.shownFor = pid;
     const who = document.getElementById('stat-player');
     if (who) {
-      who.textContent = s.activePlayer === 'p2' ? 'Red' : 'Blue';
-      who.dataset.player = s.activePlayer;
+      who.textContent = pid === 'p2' ? 'Red' : 'Blue';
+      who.dataset.player = pid;
     }
     const fmt = (n: number) => String(Math.round(n * 10) / 10);
     const next = (s.tuning.food.resupply ?? []).find((r) => r.turn > s.turn);
@@ -387,7 +390,7 @@ export class HellController {
     $('stat-food-income-box').hidden = cap === null;
     $('stat-food-income').textContent =
       cap !== null && p.food >= cap ? `+0 / turn (full)` : `+${fmt(ration)} / turn`;
-    $('stat-units').textContent = `${playerUnits(s, s.activePlayer).length} / ${unitCap(s, s.activePlayer)}`;
+    $('stat-units').textContent = `${playerUnits(s, pid).length} / ${unitCap(s, pid)}`;
     const dBtn = $<HTMLButtonElement>('btn-delver');
     const wBtn = $<HTMLButtonElement>('btn-warden');
     dBtn.disabled = !canSpawn(s, 'delver');

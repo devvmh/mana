@@ -43,6 +43,17 @@ const playable = (f: string | undefined): string | undefined =>
   (PLAYABLE_FACTIONS as readonly string[]).includes(f ?? '') ? f : undefined;
 
 const id = (bytes = 9) => randomBytes(bytes).toString('base64url');
+/**
+ * A code people may read out or retype (game ids, invites): lowercase letters and digits, no
+ * look-alikes (l, o, 0, 1). About 40 bits at 8 characters.
+ */
+const CODE_CHARS = 'abcdefghijkmnpqrstuvwxyz23456789';
+const code = (n = 8) => [...randomBytes(n)].map((b) => CODE_CHARS[b % CODE_CHARS.length]).join('');
+/** An invite as typed: case, spaces and punctuation don't matter. */
+const sameInvite = (a: string, b: string) => {
+  const norm = (s: string) => s.replace(/[^a-z0-9]/gi, '').toLowerCase();
+  return norm(a) === norm(b);
+};
 const hashToken = (token: string) => createHash('sha256').update(token).digest('hex');
 
 export type Player = { id: string; name: string };
@@ -137,7 +148,7 @@ export class GameStore {
     ai?: { level: AiLevel; faction?: string },
     battle = false,
   ): { gameId: string; invite: string } {
-    const gameId = id(6);
+    const gameId = code();
     const seed = id(12);
     const mine = playable(faction) ?? PLAYABLE_FACTIONS[0];
     // The joiner may pick their own faction; until then they default to the other one.
@@ -153,7 +164,7 @@ export class GameStore {
       ...(map ? { map } : {}),
       ...(battle ? { battle: true } : {}),
     });
-    const invite = id(6);
+    const invite = code();
     const now = Date.now();
     this.tx(() => {
       this.db
@@ -171,7 +182,7 @@ export class GameStore {
       const seat = this.db.prepare(
         'INSERT INTO seats (game_id, seat, player_id, invite_code) VALUES (?, ?, ?, ?)',
       );
-      seat.run(gameId, 'p1', creator.id, id(6));
+      seat.run(gameId, 'p1', creator.id, code());
       seat.run(gameId, 'p2', bot?.id ?? null, invite);
       this.db
         .prepare('INSERT INTO snapshots (game_id, version, state) VALUES (?, 0, ?)')
@@ -192,7 +203,7 @@ export class GameStore {
     if (seats.length === 0) return { ok: false, error: 'no such game' };
     const mine = seats.find((s) => s.player_id === player.id);
     if (mine) return { ok: true, seat: mine.seat };
-    const seat = seats.find((s) => s.invite_code === invite);
+    const seat = seats.find((s) => !!s.invite_code && sameInvite(s.invite_code, invite));
     if (!seat) return { ok: false, error: 'invalid invite' };
     if (seat.player_id) return { ok: false, error: 'that seat is taken' };
     const current = this.load(gameId);
@@ -204,6 +215,8 @@ export class GameStore {
         map: current.ow.map,
         seed: this.game(gameId)!.seed,
         factions: { ...current.ow.factions, [seat.seat]: pick },
+        // A skirmish stays a skirmish.
+        ...(current.battle ? { battle: true } : {}),
       });
     }
     this.tx(() => {
@@ -254,6 +267,26 @@ export class GameStore {
       config: string;
     }[];
     return rows.filter((r) => r.config.includes('"ai"')).map((r) => r.id);
+  }
+
+  /**
+   * The game a typed id means: exact, else the one game whose id matches ignoring case (links get
+   * retyped and auto-capitalised). Null if none, or if it's ambiguous.
+   */
+  resolveGameId(raw: string): string | null {
+    const typed = raw.trim();
+    if (this.game(typed)) return typed;
+    const rows = this.db.prepare('SELECT id FROM games WHERE lower(id) = lower(?) LIMIT 2').all(typed) as {
+      id: string;
+    }[];
+    return rows.length === 1 ? rows[0]!.id : null;
+  }
+
+  /** Seats nobody has taken yet. */
+  openSeats(gameId: string): string[] {
+    return this.seats(gameId)
+      .filter((s) => !s.player_id)
+      .map((s) => s.seat);
   }
 
   private seats(gameId: string): SeatRow[] {
@@ -393,7 +426,12 @@ export class GameStore {
       seats: seats.map((s) => ({ seat: s.seat, name: s.name })),
       yourSeat,
       yourTurn: g.status === 'playing' && yourSeat !== null && activePlayer(state) === yourSeat,
-      factions: { ...state.ow.factions },
+      // An open seat's faction is the joiner's to pick: nobody sees a placeholder.
+      factions: Object.fromEntries(
+        Object.entries(state.ow.factions).filter(
+          ([seat]) => !open || seats.some((s) => s.seat === seat && s.player_id),
+        ),
+      ),
       turn: state.ow.turn,
       winner: state.winner,
       // Only seated players get the invite link to pass on.
@@ -410,4 +448,26 @@ export class GameStore {
       .all(player.id) as { id: string }[];
     return rows.map((r) => this.summary(r.id, player)).filter((x): x is GameSummary => x !== null);
   }
+}
+
+/**
+ * A view with the open seats taken out: no faction, units, buildings or mana for a seat nobody has
+ * joined yet. Its army is a placeholder until the joiner picks a faction, and it would give the
+ * pick away if they kept the default.
+ */
+export function hideOpenSeats(view: MatchState, open: string[]): MatchState {
+  if (open.length === 0) return view;
+  const keep = <T extends { owner: string }>(r: Record<string, T>) =>
+    Object.fromEntries(Object.entries(r).filter(([, x]) => !open.includes(x.owner)));
+  return {
+    ...view,
+    ow: {
+      ...view.ow,
+      factions: Object.fromEntries(Object.entries(view.ow.factions).filter(([p]) => !open.includes(p))),
+      units: keep(view.ow.units),
+      buildings: keep(view.ow.buildings),
+      mana: Object.fromEntries(Object.entries(view.ow.mana).map(([p, m]) => [p, open.includes(p) ? 0 : m])),
+    },
+    hell: { ...view.hell, units: keep(view.hell.units) },
+  };
 }
