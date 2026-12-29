@@ -158,6 +158,22 @@ Recorded after the price halving and the map changes (open Dry Highlands, thicke
 
 At 1.1 no feature reached |z| = 3, which passes the recalibration SOP. Closest: Fortify (−0.32, z −2.7), Escape (+0.33, z 2.7), ranged share (−0.25, z −2.5), and having buildings (+0.13, z 2.1).
 
+## After the navy (29 December 2026)
+
+Recorded with embarking in (PR #124) and equal starts (Tidecourt's pond, Thornwild's wood). Win %, 4 games per pairing per seat, normal bots; equal starts without the navy in brackets:
+
+| Map            | Skyhold | Cinder  | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------- | --------- | --------- | ------------- |
+| River Crossing | 28 (28) | 44 (47) | 41 (34)   | 63 (72)   | 8 (6)         |
+| River Delta    | 47 (38) | 50 (25) | 47 (66)   | 50 (50)   | 2 (7)         |
+| Dry Highlands  | 44 (50) | 59 (59) | 34 (34)   | 63 (56)   | 0 (0)         |
+| Lake Heart     | 69 (63) | 13 (22) | 63 (34)   | 47 (53)   | 3 (9)         |
+| Deepwood       | 50 (47) | 34 (31) | 25 (28)   | 81 (81)   | 3 (4)         |
+| Twin Isles     | 34 (56) | 31 (13) | 34 (38)   | 50 (28)   | 16 (21)       |
+| **Average**    | 45 (47) | 39 (33) | 41 (39)   | 59 (57)   |               |
+
+**Chimeras** (99 of 100 generated factions, seed `navy`, every real faction on both seats, scale 1.05): mean score **0.605**, up from about 0.48 before the navy, so Chimeras gained more from embarking than the real factions did (they had only a Raft before). Two features now pass |z| > 3: **ranged −0.49 (z −3.9)** and **ambush −0.44 (z −3.3)**: at their formula prices they're worth less than melee now that melee can sail to the fight. Next closest: beach stride +0.13 (z 2.4), stiff −0.27 (−2.1), Delvers that move 2 +0.12 (2.1), forest stride +0.12 (2.0). No price changes yet.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
