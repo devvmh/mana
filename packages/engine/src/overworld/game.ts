@@ -186,7 +186,7 @@ export function newMatchOverworld(opts: {
     // The Sovereign and the Builder (or Elder), where the faction puts them...
     for (const slot of faction.start.army)
       put(slot.defId, at(slot.dx, slot.dy), slot.forest ? forestStart(s, start, slot.defId) : null);
-    // ...then its skirmish army, in ranks of five in front. Army, mana, Builder and Hall come to 72
+    // ...then its skirmish army, in ranks of five in front. Army, mana, Builder and Hall come to 36
     // for every side (the Hall at its rebuild price; having no buildings, like Thornwild, counts as one).
     const army = faction.start.battle ?? [];
     army.forEach((id, i) => {
@@ -209,7 +209,7 @@ export function newMatchOverworld(opts: {
 export const BATTLE_MAPS = ['river-crossing', 'river-delta', 'dry-highlands', 'lake-heart', 'deepwood'];
 
 /** Mana each side's army is worth in a battle (a skirmish: armies only, no Hell, no building). */
-export const BATTLE_BUDGET = 60;
+export const BATTLE_BUDGET = 30;
 
 /**
  * A battle army: the faction's fighters (not builders, ships, carriers or the Sovereign), one of
@@ -1075,7 +1075,7 @@ function updateClaims(s: OwState, pid: string, events: OwEvent[]) {
 }
 
 /** The Elder Mother's Rite (a second Gate-Shade) costs this much mana. */
-export const RITE_COST = 20;
+export const RITE_COST = 10;
 /** Hell Food an Elder's Forage adds (this turn, up to the cap). */
 export const FORAGE_FOOD = 0.5;
 /** Enemy ground units ending a turn this close to a Rite break it. */

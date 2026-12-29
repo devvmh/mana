@@ -35,7 +35,7 @@
       "armor": "light",
       "keywords": ["forage"],
       "trains": ["thorn-wolfkin", "thorn-spitter", "thorn-treewalker", "thorn-thresher"],
-      "cost": 8,
+      "cost": 4,
       "blurb": "A wandering trainer: calls up one unit a turn beside itself, anywhere. Forages in forests for Hell Food. Losing one hurts."
     },
     {
@@ -50,7 +50,7 @@
       "attackType": "melee",
       "armor": "light",
       "keywords": ["dash", "persist"],
-      "cost": 4,
+      "cost": 2,
       "blurb": "Fast pack hunters that strike and keep running, and keep killing."
     },
     {
@@ -64,7 +64,7 @@
       "attack": 4,
       "attackType": "ranged",
       "armor": "light",
-      "cost": 8,
+      "cost": 4,
       "blurb": "Spits barbed thorns from cover. Good against fliers."
     },
     {
@@ -79,7 +79,7 @@
       "attackType": "melee",
       "armor": "heavy",
       "keywords": ["fortify", "camouflage", "flammable"],
-      "cost": 8,
+      "cost": 4,
       "blurb": "Heavy and patient (Fortify). In a forest it is camouflaged: only enemies within 80 can attack it, and its attacks draw no retaliation. Starts in the forest nearest the enemy."
     },
     {
@@ -95,7 +95,7 @@
       "armor": "air",
       "air": true,
       "keywords": ["escape"],
-      "cost": 8,
+      "cost": 4,
       "blurb": "A fast air scout that pecks and flies off."
     },
     {
@@ -111,7 +111,7 @@
       "armor": "heavy",
       "domain": "naval",
       "keywords": ["carry"],
-      "cost": 8,
+      "cost": 4,
       "blurb": "A great pike-shark of the rivers. Water only: savages ships and anything on the shore, and carries one beast across on its back. If it dies, its rider drowns."
     }
   ],
@@ -130,7 +130,7 @@
       "thorn-wolfkin",
       "thorn-wolfkin"
     ],
-    "mana": 2,
+    "mana": 1,
     "home": "forest",
     "army": [
       {

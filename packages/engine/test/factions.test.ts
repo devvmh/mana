@@ -351,7 +351,7 @@ describe('renamed units', () => {
 });
 
 describe('even starts', () => {
-  it('every faction starts a full game worth 72: its skirmish army, mana, Builder and Hall', async () => {
+  it('every faction starts a full game worth 36: its skirmish army, mana, Builder and Hall', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD } = await import('../src/index.ts');
     for (const id of PLAYABLE_FACTIONS) {
       const f = FACTIONS[id]!;
@@ -363,16 +363,16 @@ describe('even starts', () => {
         // No buildings at all (Thornwild) is worth a Hall.
         (f.start.hall || Object.keys(f.buildings).length === 0 ? HALL_REBUILD.cost : 0) +
         f.start.mana;
-      expect(worth, id).toBe(72);
+      expect(worth, id).toBe(36);
     }
   });
 
-  it('skirmish armies are 50 to 60 mana', async () => {
+  it('skirmish armies are 25 to 30 mana', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, battleArmy } = await import('../src/index.ts');
     for (const id of PLAYABLE_FACTIONS) {
       const cost = battleArmy(id).reduce((t, u) => t + FACTIONS[id]!.units[u]!.cost, 0);
-      expect(cost).toBeGreaterThanOrEqual(50);
-      expect(cost).toBeLessThanOrEqual(60);
+      expect(cost).toBeGreaterThanOrEqual(25);
+      expect(cost).toBeLessThanOrEqual(30);
     }
   });
 });
@@ -388,19 +388,19 @@ describe('building prices', () => {
 });
 
 describe('even prices', () => {
-  it('every price you pay is even: units (Thralls by the pair), buildings, the Hall and the Rite', async () => {
+  it('every price you pay is a whole number: units (Thralls by the pair), buildings, the Hall and the Rite', async () => {
     const { FACTIONS, PLAYABLE_FACTIONS, HALL_REBUILD, RITE_COST, trainPrice } =
       await import('../src/index.ts');
     for (const f of PLAYABLE_FACTIONS) {
-      for (const u of Object.keys(FACTIONS[f]!.units)) expect(trainPrice(u) % 2, u).toBe(0);
-      for (const b of Object.values(FACTIONS[f]!.buildings)) expect(b.cost % 2, b.id).toBe(0);
-      expect(FACTIONS[f]!.start.mana % 2, f).toBe(0);
+      for (const u of Object.keys(FACTIONS[f]!.units)) expect(trainPrice(u) % 1, u).toBe(0);
+      for (const b of Object.values(FACTIONS[f]!.buildings)) expect(b.cost % 1, b.id).toBe(0);
+      expect(FACTIONS[f]!.start.mana % 1, f).toBe(0);
     }
-    expect(HALL_REBUILD.cost % 2).toBe(0);
-    expect(RITE_COST % 2).toBe(0);
+    expect(HALL_REBUILD.cost % 1).toBe(0);
+    expect(RITE_COST % 1).toBe(0);
   });
 
-  it('a Forge trains Thralls two at a time, for 2 mana', async () => {
+  it('a Forge trains Thralls two at a time, for 1 mana', async () => {
     const { newMatch, applyMatchCommand, FACTIONS } = await import('../src/index.ts');
     const m = newMatch({ seed: 'thr', factions: { p1: 'cinder', p2: 'concord' } });
     m.ow.mana.p1 = 20;
@@ -417,6 +417,6 @@ describe('even prices', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(Object.values(r.state.ow.units).filter((u) => u.defId === 'cin-thrall').length).toBe(before + 2);
-    expect(r.state.ow.mana.p1).toBe(18);
+    expect(r.state.ow.mana.p1).toBe(19);
   });
 });

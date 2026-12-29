@@ -1,5 +1,7 @@
 # Mana costs from the sims
 
+> **Halved on 2026-12-29.** Every Overworld price (units, buildings, the Hall, the Rite, the Pact, starting mana) was divided by two, while Hell's mana income stayed the same, so Hell pays twice as much in Overworld terms. Tables below that predate that are in the old, doubled prices; the formula's constant was lowered by ln 2 to match.
+
 One formula for unit prices, grounded in combat sims, and a check of it using generated factions. Nothing here changes a price: it's a table to compare against the hand-set costs. To run it, see the SOPs: [balance unit costs](sops/balance-unit-costs.md) and [recalibrate the formula](sops/recalibrate-cost-formula.md). The current formula lives in `packages/sim/src/cost-formula.json`; `npm run -s sim -- --mode costs-price` prices every unit with it.
 
 ## Method

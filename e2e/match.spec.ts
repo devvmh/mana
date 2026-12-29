@@ -38,7 +38,7 @@ test('a full turn: build in the Overworld, spawn in Hell, hand over to Red', asy
   await page.mouse.click(site.x, site.y);
   s = await state(page);
   expect(Object.values(s.ow.buildings).some((x) => x.owner === 'p1' && x.defId === 'barracks')).toBe(true);
-  expect(s.ow.mana.p1).toBe(2);
+  expect(s.ow.mana.p1).toBe(1);
 
   // To Hell, spawn a delver by clicking.
   await page.locator('#ow-end').click();
@@ -140,14 +140,14 @@ test('Thornwild: no hall; its starting Elder offers call-ups, priced, beside its
   const elder = Object.values(s.ow.units).find((u) => u.defId === 'thorn-elder')!;
   const at = await toScreen(page, elder.pos);
   await page.mouse.click(at.x, at.y);
-  // Hovering the button shows the Wolfkin's stats. Thornwild starts with 2 mana, so it waits.
+  // Hovering the button shows the Wolfkin's stats. Thornwild starts with 1 mana, so it waits.
   // (Placing a called-up unit is covered by the engine tests.)
   const wolf = page.locator('[data-call="thorn-wolfkin"]');
   await wolf.hover();
   await expect(page.locator('#ow-inspect')).toContainText('Wolfkin');
-  expect(s.ow.mana.p1).toBeLessThan(4);
+  expect(s.ow.mana.p1).toBeLessThan(2);
   await expect(wolf).toBeDisabled();
-  await expect(wolf).toHaveAttribute('title', /needs 4 mana/);
+  await expect(wolf).toHaveAttribute('title', /needs 2 mana/);
 });
 
 test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {

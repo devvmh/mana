@@ -158,7 +158,7 @@ function checkEnd(s: MatchState) {
 const fail = (error: string): MatchApplyResult => ({ ok: false, error });
 
 /** Pact of Embers: its mana cost, and how many of your turns you command the demon. */
-export const PACT_COST = 30;
+export const PACT_COST = 15;
 export const PACT_TURNS = 3;
 /** How close (in hexes) to one of your open gates a Hell demon must be to drag it up. */
 export const PACT_REACH = 2;

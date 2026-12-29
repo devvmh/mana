@@ -163,10 +163,11 @@
             }
           },
           "cost": {
-            "type": "integer",
+            "type": "number",
             "minimum": 0,
             "maximum": 500,
-            "description": "Mana to train (each, when trained in batches)."
+            "multipleOf": 0.5,
+            "description": "Mana to train (each, when trained in batches), in steps of 0.5."
           },
           "batch": {
             "description": "Trained this many at a time, for cost × batch (Thralls come in pairs).",
@@ -371,9 +372,10 @@
       "type": "object",
       "properties": {
         "mana": {
-          "type": "integer",
+          "type": "number",
           "minimum": 0,
-          "maximum": 500
+          "maximum": 500,
+          "multipleOf": 0.5
         },
         "home": {
           "default": "land",

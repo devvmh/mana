@@ -79,7 +79,12 @@ const UnitSchema = z.object({
     .array(Id)
     .default([])
     .describe('Mobile trainer: unit ids it can call up beside itself (its action), at their plain cost.'),
-  cost: z.number().int().min(0).max(500).describe('Mana to train (each, when trained in batches).'),
+  cost: z
+    .number()
+    .multipleOf(0.5)
+    .min(0)
+    .max(500)
+    .describe('Mana to train (each, when trained in batches), in steps of 0.5.'),
   batch: z
     .number()
     .int()
@@ -183,7 +188,7 @@ export const FactionSchema = z.object({
       'Pact of Embers: with a finished Rift Anchor, drag a Hell demon near one of your gates up to the Anchor and command it for a few turns.',
     ),
   start: z.object({
-    mana: z.number().int().min(0).max(500),
+    mana: z.number().multipleOf(0.5).min(0).max(500),
     home: z
       .enum(['land', 'water', 'forest'])
       .default('land')

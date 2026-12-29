@@ -109,7 +109,7 @@ export function newOverworldTutorial(): MatchState {
   const s = newMatch({ seed: 'tutorial', factions: { p1: 'concord', p2: 'cinder' } });
   s.battle = true;
   // Mana to practise building and training with (a real game starts with an army and little else).
-  s.ow.mana.p1 = 30;
+  s.ow.mana.p1 = 15;
   const mineUnits = Object.values(s.ow.units).filter(mine('p1'));
   const spear = mineUnits.find((u) => u.defId === 'sky-spearman');
   const bow = mineUnits.find((u) => u.defId === 'sky-longbow');
