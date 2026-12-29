@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  addOwUnit,
   RITE_COST,
   applyHellCommand,
   applyMatchCommand,
@@ -44,13 +43,7 @@ const put = (s: OwState, defId: string, owner: string, x: number, y: number, ext
   return s.units[id]!;
 };
 
-/** A Thornwild match, with an Elder beside the Elder Mother (a real game starts without one). */
-const match = (): MatchState => {
-  const m = newMatch({ seed: 'tw', factions: { p1: 'thornwild', p2: 'concord' } });
-  const mom = Object.values(m.ow.units).find((u) => u.defId === 'thorn-sovereign')!;
-  addOwUnit(m.ow, 'p1', 'thorn-elder', { x: mom.pos.x, y: mom.pos.y + 40 });
-  return m;
-};
+const match = (): MatchState => newMatch({ seed: 'tw', factions: { p1: 'thornwild', p2: 'concord' } });
 const ow = (m: MatchState, cmd: Exclude<OwCommand, { type: 'endTurn' }>) => {
   const r = applyMatchCommand(m, { type: 'ow', cmd });
   if (!r.ok) throw new Error(r.error);

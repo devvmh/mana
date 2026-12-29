@@ -131,13 +131,18 @@
       "thorn-wolfkin",
       "thorn-wolfkin"
     ],
-    "mana": 12,
+    "mana": 4,
     "home": "forest",
     "army": [
       {
         "defId": "thorn-sovereign",
         "dx": -60,
         "dy": 0
+      },
+      {
+        "defId": "thorn-elder",
+        "dx": -90,
+        "dy": -80
       }
     ]
   },

@@ -225,9 +225,10 @@
       "tide-reefguard",
       "tide-reefguard",
       "tide-reefguard",
-      "tide-priest"
+      "tide-priest",
+      "tide-siren"
     ],
-    "mana": 10,
+    "mana": 4,
     "home": "water",
     "hall": {
       "defId": "tide-hall",
