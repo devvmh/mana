@@ -2,7 +2,7 @@
  * The Chimera: a new random faction for every series of games, to check that the cost formula
  * prices features fairly. It's composed, not borrowed: one of two chassis (with buildings: a
  * Hall, a Builder, a barracks, an Aerie and the rest; or without: Elders call units up), five
- * random fighters priced by the formula, a carrier, and faction traits each drawn on their own.
+ * random fighters priced by the formula, and faction traits each drawn on their own.
  * Its starting army is drawn from its own fighters, worth the same as a real faction's start.
  * If the formula is right, no feature should predict whether a Chimera wins.
  */
@@ -168,7 +168,9 @@ export function makeChimera(
   };
   if (traits.claimsRifts) sov.keywords = [...(sov.keywords ?? []), 'rite'];
   // An even start, like the real factions: random fighters up to the budget, the rest as mana.
-  const budget = START_VALUE - HALL_VALUE - helper.cost;
+  // Valuable faction traits are paid for out of the start (cost-formula.json `traits`).
+  const traitCost = Object.entries(traits).reduce((t, [k, on]) => t + (on ? (f.traits?.[k] ?? 0) : 0), 0);
+  const budget = START_VALUE - HALL_VALUE - helper.cost - traitCost;
   const battle: string[] = [];
   let spent = 0;
   for (let misses = 0; misses < 6;) {

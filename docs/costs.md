@@ -174,6 +174,22 @@ Recorded with embarking in (PR #124) and equal starts (Tidecourt's pond, Thornwi
 
 **Chimeras** (99 of 100 generated factions, seed `navy`, every real faction on both seats, scale 1.05): mean score **0.605**, up from about 0.48 before the navy, so Chimeras gained more from embarking than the real factions did (they had only a Raft before). Two features now pass |z| > 3: **ranged −0.49 (z −3.9)** and **ambush −0.44 (z −3.3)**: at their formula prices they're worth less than melee now that melee can sail to the fight. Next closest: beach stride +0.13 (z 2.4), stiff −0.27 (−2.1), Delvers that move 2 +0.12 (2.1), forest stride +0.12 (2.0). No price changes yet.
 
+**Formula update after the navy.** Ranged −0.286 (a premium on top of the range curve, now a discount), ambush −0.254 and stiff −0.150 in log price (each score effect turned into mana at the run's own +0.065 score per mana, as a share of a 30-mana army), re-anchored so the real units keep their average level; `chimeraScale` back to **1**; and a new `traits` table in `cost-formula.json` pricing faction traits for the generator: beach stride, forest stride and Delvers that move 2, **2 mana each** (a Chimera that draws one starts with that much less). Real factions' starts stay equal (36): traits are to be balanced by buffs and nerfs within the faction, not by smaller starts.
+
+The same 99 Chimeras again: mean **0.579**, and nothing flagged at |z| > 3:
+
+| Feature                  | Before | After  |
+| ------------------------ | ------ | ------ |
+| Ranged                   | −0.485 | −0.048 |
+| Ambush                   | −0.437 | −0.241 |
+| Stiff                    | −0.272 | −0.183 |
+| Beach stride             | +0.130 | +0.098 |
+| Forest stride            | +0.122 | +0.068 |
+| Delvers that move 2      | +0.122 | +0.054 |
+| (largest now) Camouflage | −0.258 | −0.328 |
+
+Starting mana's effect came out at −0.017 this time, so the conversion rate is shaky: ambush and the traits moved about halfway. No real price changes yet.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.

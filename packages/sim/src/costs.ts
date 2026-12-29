@@ -418,6 +418,11 @@ export type CostFormula = {
    * are worth less than designed ones, so this is calibrated in matches until Chimeras break even.
    */
   chimeraScale?: number | undefined;
+  /**
+   * Faction traits' worth in mana, from the Chimera fits (e.g. strideBeach): a Chimera that draws
+   * one starts with that much less, the way a real faction's start would pay for it.
+   */
+  traits?: Record<string, number> | undefined;
 };
 
 /** A unit's formula price (unrounded). Features the formula doesn't know count as 0. */
