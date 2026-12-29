@@ -1480,6 +1480,27 @@ export function canBoard(s: OwState, unitId: string, carrierId: string): string 
   return null;
 }
 
+/**
+ * Where a unit too far from one of its carriers can walk this turn to climb aboard, or null
+ * (the cheapest spot within boarding reach of it).
+ */
+export function boardSpot(s: OwState, unitId: string, carrierId: string): Vec | null {
+  const u = s.units[unitId];
+  const c = s.units[carrierId];
+  if (!u || !c || canBoard(s, unitId, carrierId) !== 'too far away to climb aboard') return null;
+  const r = unitDef(u).radius + unitDef(c).radius;
+  const f = unitCostField(s, u);
+  let best: { pos: Vec; cost: number } | null = null;
+  for (const g of [BOARD_REACH - 4, BOARD_REACH / 2, 2])
+    for (let k = 0; k < 32; k++) {
+      const a = (k / 32) * Math.PI * 2;
+      const p = roundVec({ x: c.pos.x + (r + g) * Math.cos(a), y: c.pos.y + (r + g) * Math.sin(a) });
+      const plan = planMove(s, u, p, f);
+      if (plan && (!best || plan.cost < best.cost)) best = { pos: p, cost: plan.cost };
+    }
+  return best?.pos ?? null;
+}
+
 /** Can a carrier put its rider ashore at `to`? Null if so, else why not. */
 export function canUnload(s: OwState, carrierId: string, to: Vec, riderId?: string): string | null {
   const c = s.units[carrierId];
@@ -1725,6 +1746,15 @@ export function applyOwCommand(
       break;
     }
     case 'board': {
+      // Too far away but in reach this turn: walk over first, then climb aboard (one command).
+      const walk = boardSpot(s, cmd.unitId, cmd.carrierId);
+      const version = s.version; // one command, one version step
+      if (walk) {
+        const m = applyOwCommand(s, { type: 'move', unitId: cmd.unitId, to: walk }, { inPlace: true });
+        if (!m.ok) return m;
+        events.push(...m.events);
+        if (!s.units[cmd.unitId] || s.status !== 'playing') break; // burned to death on the way
+      }
       const why = canBoard(s, cmd.unitId, cmd.carrierId);
       if (why) return fail(why);
       const u = s.units[cmd.unitId]!;
@@ -1737,6 +1767,7 @@ export function applyOwCommand(
       u.pos = { ...c.pos };
       c.cargo = [...aboard(c), u];
       events.push({ t: 'boarded', unitId: u.id, carrierId: c.id });
+      s.version = version;
       break;
     }
     case 'unload': {

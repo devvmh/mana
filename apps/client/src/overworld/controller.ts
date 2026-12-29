@@ -22,6 +22,7 @@ import {
   roundVec,
   unloadSpots,
   aboard,
+  boardSpot,
   capacityOf,
   canTrainFrom,
   planRite,
@@ -520,16 +521,25 @@ export class OwController {
         );
       return;
     }
-    // Tapping your own carrier with a rider selected: climb aboard.
-    if (
-      sel &&
-      hit &&
-      hit.owner === s.activePlayer &&
-      hit.id !== sel.id &&
-      canBoard(s, sel.id, hit.id) === null
-    ) {
-      this.dispatch({ type: 'board', unitId: sel.id, carrierId: hit.id });
-      return;
+    // Tapping your own carrier with a rider selected: climb aboard (walking over first if it's
+    // in reach this turn). Selecting the carrier and tapping a unit loads that unit the same way.
+    if (sel && hit && hit.owner === s.activePlayer && hit.id !== sel.id) {
+      const load = unitDef(sel).keywords.includes('carry') && !unitDef(hit).keywords.includes('carry');
+      const [rider, carrier] = load ? [hit, sel] : [sel, hit];
+      if (canBoard(s, rider.id, carrier.id) === null || boardSpot(s, rider.id, carrier.id)) {
+        this.dispatch({ type: 'board', unitId: rider.id, carrierId: carrier.id });
+        return;
+      }
+      // A carrier that can't take this rider: say why rather than quietly selecting it.
+      const why = canBoard(s, rider.id, carrier.id);
+      if (unitDef(carrier).keywords.includes('carry') && why && !/can't ride|not your/.test(why)) {
+        toast(
+          why === 'too far away to climb aboard'
+            ? `${unitDef(rider).name} can't reach the ${unitDef(carrier).name} this turn.`
+            : why,
+        );
+        return;
+      }
     }
     if (hit && hit.owner === s.activePlayer) {
       this.inspectId = null;
@@ -881,7 +891,8 @@ export class OwController {
         }
       }
       for (const c of Object.values(s.units)) {
-        if (c.owner !== me || c.id === sel.id || canBoard(s, sel.id, c.id) !== null) continue;
+        if (c.owner !== me || c.id === sel.id) continue;
+        if (canBoard(s, sel.id, c.id) !== null && !boardSpot(s, sel.id, c.id)) continue;
         buttons += `<button type="button" data-board="${c.id}" title="Climb aboard; it carries you across the water">Board ${unitDef(c).name}</button>`;
         break;
       }
