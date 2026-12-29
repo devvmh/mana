@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Dry Highlands is open ground; Deepwood is thicker.** Dry Highlands loses its central forest ridges (only two small copses far out on the top and bottom edges) and its bases sit further apart, so a rush has a long walk; Deepwood's rift clearing and side glades are smaller, so fights spill into the trees. Thornwild now wins more in Deepwood (66 → 75%) than in Dry Highlands (78 → 63%).
 - **Every Overworld price is halved; Hell pays the same.** Units, buildings, the Hall rebuild (3), the Rite (10), the Pact of Embers (15) and starting mana are all divided by two, so mana from Hell buys twice as much. Thralls are now 2 for 1 mana (prices go in halves; a pair is a whole mana). Full games start worth 36, skirmish armies 25–30. The cost formula and Chimeras are halved to match.
 - **A premium on ranged units:** Longbow 10, Wind-Caller 6, Harpooner 8, Priest 6, Siren 8, Leviathan 18, Spitter 8. The Pyromancer stays 16 (its premium is offset by its friendly fire). Skirmish armies, still 50–60: Skyhold a Gryphon, 3 Longbows, 3 Spearmen; Tidecourt 3 Harpooners, 3 Reefguard, a Priest, a Siren; Thornwild 4 Spitters, 2 Treewalkers, 2 Wolfkin. Starting mana keeps every full game at 72.
 - **Walking through fire burns.** A ground unit whose path crosses a fire takes its damage, friend or foe, as one ending its turn there does. Fire hurts a unit at most once a turn.
