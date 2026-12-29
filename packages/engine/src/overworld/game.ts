@@ -1677,18 +1677,18 @@ export function unloadSpots(s: OwState, carrierId: string, riderId?: string): Ve
   return spots;
 }
 
-/** The finished bridges of this unit's owner that it's close enough to embark from. */
+/** The finished bridges of this unit's owner that it stands on (it embarks from the deck). */
 function launchBridges(s: OwState, u: OwUnit): { a: Vec; b: Vec }[] {
-  const r = unitDef(u).radius;
   return Object.values(s.buildings)
     .filter((b) => b.owner === u.owner && b.remaining === 0 && !!b.span)
     .map((b) => b.span!)
-    .filter((sp) => distToSegment(u.pos, sp.a, sp.b) - BRIDGE_HALF_WIDTH - r <= EMBARK_REACH);
+    .filter((sp) => distToSegment(u.pos, sp.a, sp.b) <= BRIDGE_HALF_WIDTH);
 }
 
 /**
  * Why this unit can't embark (take to the water at `to`) now, or null if it can. Any land unit
- * can, for EMBARK_COST mana: from beside one of its own bridges, or (Thornwild) from any shore.
+ * can, for EMBARK_COST mana: standing on one of its own bridges (the boat sets off beside it), or
+ * (Thornwild) from any shore.
  * Leave `to` out to ask only whether it could embark somewhere from here.
  */
 export function canEmbark(s: OwState, unitId: string, to?: Vec): string | null {
@@ -1701,14 +1701,14 @@ export function canEmbark(s: OwState, unitId: string, to?: Vec): string | null {
   if ((s.mana[u.owner] ?? 0) < EMBARK_COST) return `embarking costs ${EMBARK_COST} mana`;
   const anywhere = factionOf(s.factions?.[u.owner]).embark === 'anywhere';
   const bridges = anywhere ? [] : launchBridges(s, u);
-  if (!anywhere && !bridges.length) return 'embark beside one of your bridges';
+  if (!anywhere && !bridges.length) return 'stand on one of your bridges to embark';
   if (!to) return null;
   if (dist(u.pos, to) > 2 * d.radius + EMBARK_REACH) return 'too far from the water';
   if (
     !anywhere &&
     !bridges.some((sp) => distToSegment(to, sp.a, sp.b) - BRIDGE_HALF_WIDTH - d.radius <= EMBARK_REACH)
   )
-    return 'embark beside one of your bridges';
+    return 'stand on one of your bridges to embark';
   if (!siteClear(s, to, d.radius, undefined, true, u.id)) return 'no room on the water there';
   return null;
 }
