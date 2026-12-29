@@ -228,8 +228,7 @@ export const TWIN_ISLES: OwMap = shrink({
 
 /**
  * Lake Heart: a great lake fills the middle, and the map's one rift sits on an islet at its heart,
- * about 190 from the north and south shores (a bridge reaches). Land runs round the lake, and a
- * small pond sits behind each base (Tidecourt's home water, away from the front).
+ * about 190 from the north and south shores (a bridge reaches). Land runs round the lake.
  */
 export const LAKE_HEART: OwMap = shrink({
   id: 'lake-heart',
@@ -242,8 +241,6 @@ export const LAKE_HEART: OwMap = shrink({
     ...pair('forest', blob(800, 170, 220, 90)),
     ...pair('forest', blob(250, 400, 120, 140)),
     ...pair('forest', blob(1700, 230, 160, 80)),
-    // A home pond behind each start, so Tidecourt can settle back from the front.
-    ...pair('water', blob(150, 1110, 110, 100, 0.05)),
   ],
   starts: [
     { x: 290, y: 900 },
