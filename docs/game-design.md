@@ -134,7 +134,6 @@ Koster's four needs, applied:
   - **Heal:** action: restore HP to friendly units in a radius.
   - **Convert:** action: take control of a weakened enemy unit (expensive, rare).
   - **Hide:** invisible to enemies beyond a short range while in forest (needs fog of war).
-  - **Carry:** transports other units (for mods: no faction fields a carrier now; land units embark instead).
 - **Air:** ignores terrain. Only ranged, magic, and anti-air attacks can hit it.
 - **Water:** naval units are restricted to water polygons. Amphibious units can use both.
 - **Embarking:** any land unit (not fliers, swimmers or Sovereigns' sea beasts) can take to the water in its faction's boat, for **1 mana**: standing on one of its own finished bridges (the boat sets off beside it), or, for Thornwild, from any shore. Embarking takes the rest of its move. Afloat it sails at a fixed **200**, behind a **heavy** hull (its own HP), and keeps its weapon and range, so archers shoot and Pyromancers burn from the water; it leaves on land what only works there (Fortify, Camouflage, calling up units, Rites, Foraging). It **lands** on any shore beside it, which also ends its move (it can still attack). Galleys, Rafts and the Thresher's saddle are gone: embarked units replaced them.

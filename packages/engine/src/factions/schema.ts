@@ -25,8 +25,6 @@ const Keyword = z.enum([
   'convert',
   'forage',
   'rite',
-  'carry',
-  'deck',
 ]);
 
 const UnitSchema = z.object({
@@ -60,13 +58,6 @@ const UnitSchema = z.object({
     .describe(
       'Siege power: damage against buildings and bridges is multiplied by this, on top of the attack type.',
     ),
-  capacity: z
-    .number()
-    .int()
-    .min(1)
-    .max(6)
-    .default(1)
-    .describe('Carriers (the carry keyword): how many units fit aboard.'),
   vsAir: z
     .number()
     .min(0)
