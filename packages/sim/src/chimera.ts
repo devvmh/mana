@@ -79,7 +79,7 @@ export function randomUnit(
     sovereign: false,
     builder: false,
     trains: [],
-    cost: Math.max(1, Math.round(formulaCost(f, stats) * (f.chimeraScale ?? 1))),
+    cost: Math.max(0.5, Math.round(formulaCost(f, stats) * (f.chimeraScale ?? 1) * 2) / 2),
     foodBonus: 0,
     foodCap: 0,
     blurb: '',
@@ -94,8 +94,8 @@ export const CHASSIS = ['buildings', 'none'] as const;
 export type Chassis = (typeof CHASSIS)[number];
 
 /** Every full game starts worth this much: army, mana, helpers and the Hall (or no buildings). */
-const START_VALUE = 72;
-const HALL_VALUE = 6;
+const START_VALUE = 36;
+const HALL_VALUE = 3;
 
 /** A part copied from a real faction under a Chimera id (a Builder, an Elder, a Raft, a building). */
 const part = <T extends { id: string }>(xs: readonly T[], find: (x: T) => boolean, id: string): T => ({
@@ -168,7 +168,7 @@ export function makeChimera(
     wanderingGate: r() < 0.25,
   };
   if (traits.claimsRifts) sov.keywords = [...(sov.keywords ?? []), 'rite'];
-  // Pricing boats: the carrier at a random price, 3 to 20 mana, or (one time in four) none at all,
+  // Pricing boats: the carrier at a random price, 1.5 to 10 mana, or (one time in four) none at all,
   // so a fit can find the price where it's worth its cost.
   const boatFeatures: ChimeraFeatures = {};
   if (opts.boats) {
@@ -177,7 +177,7 @@ export function makeChimera(
       for (const u of units) u.trains = (u.trains ?? []).filter((t) => t !== carrier.id);
       boatFeatures.boat = 0;
     } else {
-      carrier.cost = Math.round(Math.exp(Math.log(3) + r() * (Math.log(20) - Math.log(3))));
+      carrier.cost = Math.round(Math.exp(Math.log(1.5) + r() * (Math.log(10) - Math.log(1.5))) * 2) / 2;
       boatFeatures.boat = 1;
       boatFeatures.boatCost = carrier.cost;
     }
@@ -188,7 +188,7 @@ export function makeChimera(
   let spent = 0;
   for (let misses = 0; misses < 6;) {
     const u = pick(r, fighters);
-    if (spent + u.cost <= budget - 2) {
+    if (spent + u.cost <= budget - 1) {
       battle.push(u.id);
       spent += u.cost;
     } else misses++;

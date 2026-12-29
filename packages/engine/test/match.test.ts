@@ -61,14 +61,14 @@ describe('overworld economy', () => {
     expect(hall(s)).toBeDefined();
     expect(hall(s, 'p2')).toBeDefined();
     expect(mine(s, 'builder')).toBeDefined();
-    expect(s.mana.p1).toBe(10);
+    expect(s.mana.p1).toBe(5);
   });
 
   it('trains a unit next to a building, once per turn, for mana', () => {
     let s = newMatchOverworld({ seed: 'eco' });
     const h = hall(s);
     s = ow(s, { type: 'train', buildingId: h.id, defId: 'footman' });
-    expect(s.mana.p1).toBe(5);
+    expect(s.mana.p1).toBe(2.5);
     const fresh = Object.values(s.units).filter((u) => u.owner === 'p1' && u.defId === 'footman');
     expect(fresh).toHaveLength(3);
     expect(applyOwCommand(s, { type: 'train', buildingId: h.id, defId: 'archer' }).ok).toBe(false);
@@ -82,7 +82,7 @@ describe('overworld economy', () => {
     expect(planBuild(s, b.id, 'barracks', site).ok).toBe(true);
     expect(planBuild(s, b.id, 'barracks', { x: b.pos.x + 400, y: b.pos.y }).ok).toBe(false);
     s = ow(s, { type: 'build', unitId: b.id, defId: 'barracks', pos: site });
-    expect(s.mana.p1).toBe(10 - GENERIC_BUILDINGS.barracks!.cost);
+    expect(s.mana.p1).toBe(5 - GENERIC_BUILDINGS.barracks!.cost);
     const barracks = Object.values(s.buildings).find((x) => x.defId === 'barracks')!;
     expect(barracks.remaining).toBe(2);
     expect(applyOwCommand(s, { type: 'train', buildingId: barracks.id, defId: 'rider' }).ok).toBe(false);

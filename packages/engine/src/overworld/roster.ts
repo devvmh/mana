@@ -11,7 +11,7 @@ export const DAMAGE_TABLE: Record<AttackType, Record<ArmorType, number>> = {
 
 export const RETALIATION_FACTOR = 0.5;
 /** A Sovereign can rebuild its faction's Hall once it has been destroyed: this cost and time. */
-export const HALL_REBUILD = { cost: 6, turns: 2 };
+export const HALL_REBUILD = { cost: 3, turns: 2 };
 export const FORTIFY_FACTOR = 1 / 1.5;
 export const SPLASH_RADIUS = 70;
 export const SPLASH_FACTOR = 0.5;
@@ -48,7 +48,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   footman: def({
     id: 'footman',
-    cost: 5,
+    cost: 2.5,
     name: 'Footman',
     glyph: 'F',
     radius: 12,
@@ -63,7 +63,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   archer: def({
     id: 'archer',
-    cost: 6,
+    cost: 3,
     name: 'Archer',
     glyph: 'A',
     radius: 11,
@@ -77,7 +77,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   rider: def({
     id: 'rider',
-    cost: 8,
+    cost: 4,
     name: 'Rider',
     glyph: 'R',
     radius: 13,
@@ -92,7 +92,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   gryphon: def({
     id: 'gryphon',
-    cost: 10,
+    cost: 5,
     name: 'Gryphon',
     glyph: 'G',
     radius: 14,
@@ -110,7 +110,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
     id: 'builder',
     name: 'Builder',
     glyph: 'B',
-    cost: 4,
+    cost: 2,
     radius: 11,
     hp: 8,
     move: 170,
@@ -123,7 +123,7 @@ export const GENERIC_ROSTER: Record<string, UnitDef> = {
   }),
   catapult: def({
     id: 'catapult',
-    cost: 10,
+    cost: 5,
     name: 'Catapult',
     glyph: 'C',
     radius: 15,
@@ -172,7 +172,7 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     glyph: 'K',
     radius: 26,
     hp: 25,
-    cost: 8,
+    cost: 4,
     buildTurns: 2,
     trains: ['footman', 'archer', 'rider', 'catapult'],
     blurb: 'Trains the full line: footmen, archers, riders, catapults.',
@@ -183,7 +183,7 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     glyph: 'Æ',
     radius: 24,
     hp: 20,
-    cost: 12,
+    cost: 6,
     buildTurns: 3,
     trains: ['gryphon'],
     blurb: 'Trains gryphons.',
@@ -194,7 +194,7 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     glyph: 'G',
     radius: 20,
     hp: 15,
-    cost: 6,
+    cost: 3,
     buildTurns: 2,
     foodBonus: 0.5,
     foodCap: 1,
@@ -206,7 +206,7 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     glyph: '◎',
     radius: 18,
     hp: 15,
-    cost: 6,
+    cost: 3,
     buildTurns: 2,
     onRift: true,
     blurb: 'Claims a rift site. Upgrade it to a Rift Anchor for a second Hellgate.',
@@ -217,7 +217,7 @@ export const GENERIC_BUILDINGS: Record<string, BuildingDef> = {
     glyph: '⚓',
     radius: 18,
     hp: 22,
-    cost: 12,
+    cost: 6,
     buildTurns: 3,
     onRift: true,
     upgradeOf: 'riftStone',
@@ -242,7 +242,7 @@ export const SKIRMISH_ARMY: { defId: string; dx: number; dy: number }[] = [
 
 /** Starting position in a full match: a Hall and a small force (offsets face east for seat 0). */
 export const MATCH_START = {
-  mana: 10,
+  mana: 5,
   hall: { dx: -150, dy: 0 },
   army: [
     { defId: 'sovereign', dx: -60, dy: 0 },

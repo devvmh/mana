@@ -74,7 +74,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `heal`       | An action instead of attacking: +4 HP to wounded friends within 110.                                                                                                               |
 | `convert`    | An action: take over an enemy in range at 40% HP or less (never a Sovereign).                                                                                                      |
 | `forage`     | An action in a forest: +0.5 Hell Food this turn.                                                                                                                                   |
-| `rite`       | An action on a claimed rift site (20 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it.                                                           |
+| `rite`       | An action on a claimed rift site (10 mana): raises a second Gate-Shade. Enemy ground units ending a turn on it break it.                                                           |
 
 ### Buildings
 
