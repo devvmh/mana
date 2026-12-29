@@ -73,23 +73,12 @@
           },
           "attackType": {
             "type": "string",
-            "enum": [
-              "melee",
-              "ranged",
-              "siege",
-              "magic",
-              "antiair"
-            ],
+            "enum": ["melee", "ranged", "siege", "magic", "antiair"],
             "description": "Damage type; see DAMAGE_TABLE for multipliers against each armor."
           },
           "armor": {
             "type": "string",
-            "enum": [
-              "light",
-              "heavy",
-              "air",
-              "structure"
-            ]
+            "enum": ["light", "heavy", "air", "structure"]
           },
           "air": {
             "default": false,
@@ -100,11 +89,7 @@
             "default": "ground",
             "description": "Surface movement: land only, water only, or both.",
             "type": "string",
-            "enum": [
-              "ground",
-              "naval",
-              "amphibious"
-            ]
+            "enum": ["ground", "naval", "amphibious"]
           },
           "keywords": {
             "default": [],
@@ -242,16 +227,7 @@
           },
           "role": {
             "type": "string",
-            "enum": [
-              "hall",
-              "barracks",
-              "aerie",
-              "granary",
-              "riftStone",
-              "riftAnchor",
-              "harbor",
-              "bridge"
-            ],
+            "enum": ["hall", "barracks", "aerie", "granary", "riftStone", "riftAnchor", "harbor", "bridge"],
             "description": "What the building is for. Bots plan by role, so give each role at most one building."
           },
           "radius": {
@@ -356,16 +332,7 @@
             "maxLength": 200
           }
         },
-        "required": [
-          "id",
-          "name",
-          "glyph",
-          "role",
-          "radius",
-          "hp",
-          "cost",
-          "buildTurns"
-        ]
+        "required": ["id", "name", "glyph", "role", "radius", "hp", "cost", "buildTurns"]
       }
     },
     "claimsRifts": {
@@ -379,11 +346,7 @@
       "type": "array",
       "items": {
         "type": "string",
-        "enum": [
-          "forest",
-          "beach",
-          "water"
-        ]
+        "enum": ["forest", "beach", "water"]
       }
     },
     "forestGuard": {
@@ -410,11 +373,7 @@
           "default": "land",
           "description": "Where the starting force gathers: at the map start (land), in the nearest lake (water: units afloat, buildings on the shore) or in the nearest forest.",
           "type": "string",
-          "enum": [
-            "land",
-            "water",
-            "forest"
-          ]
+          "enum": ["land", "water", "forest"]
         },
         "hall": {
           "description": "Starting building; factions without buildings leave it out.",
@@ -431,11 +390,7 @@
               "pattern": "^[a-z][a-zA-Z0-9-]*$"
             }
           },
-          "required": [
-            "dx",
-            "dy",
-            "defId"
-          ]
+          "required": ["dx", "dy", "defId"]
         },
         "army": {
           "minItems": 1,
@@ -458,11 +413,7 @@
                 "type": "boolean"
               }
             },
-            "required": [
-              "dx",
-              "dy",
-              "defId"
-            ]
+            "required": ["dx", "dy", "defId"]
           }
         },
         "battle": {
@@ -482,10 +433,7 @@
           }
         }
       },
-      "required": [
-        "mana",
-        "army"
-      ]
+      "required": ["mana", "army"]
     },
     "hell": {
       "default": {
@@ -534,13 +482,7 @@
       }
     }
   },
-  "required": [
-    "schema",
-    "id",
-    "name",
-    "units",
-    "start"
-  ],
+  "required": ["schema", "id", "name", "units", "start"],
   "title": "Mana faction",
   "description": "One faction for Mana. See docs/modding.md."
 }
