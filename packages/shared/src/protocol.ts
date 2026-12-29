@@ -8,7 +8,7 @@ const Hex = z.object({ q: z.number().int(), r: z.number().int() });
 
 const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('move'), unitId: Id, to: Vec }),
-  z.object({ type: z.literal('attack'), unitId: Id, targetId: Id, riderId: Id.optional() }),
+  z.object({ type: z.literal('attack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('moveAttack'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('order'), unitId: Id, to: Vec }),
   z.object({ type: z.literal('cancelOrder'), unitId: Id }),
@@ -21,8 +21,6 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('forage'), unitId: Id }),
   z.object({ type: z.literal('rite'), unitId: Id }),
   z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
-  z.object({ type: z.literal('board'), unitId: Id, carrierId: Id }),
-  z.object({ type: z.literal('unload'), carrierId: Id, to: Vec, riderId: Id.optional() }),
   z.object({ type: z.literal('embark'), unitId: Id, to: Vec }),
   z.object({ type: z.literal('land'), unitId: Id, to: Vec }),
 ]);

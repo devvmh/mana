@@ -45,9 +45,7 @@ export type Keyword =
   | 'heal'
   | 'convert'
   | 'forage'
-  | 'rite'
-  | 'carry'
-  | 'deck';
+  | 'rite';
 
 /** Terrain a faction's units cross at full speed (most units are slowed there). */
 export type Stride = 'forest' | 'beach' | 'water';
@@ -64,8 +62,6 @@ export type UnitDef = {
   vsAir?: number | undefined;
   /** Hits anything on the water (ships, sea beasts, embarked units) at this multiplier. */
   vsNaval?: number | undefined;
-  /** Carriers: how many units fit aboard (default 1). */
-  capacity?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
   name: string;
@@ -188,8 +184,6 @@ export type OwUnit = {
   revealed?: boolean;
   /** Pact of Embers: commanded by its owner until the start of their turn `until`, then it breaks free. */
   pact?: { until: number };
-  /** Carriers (the carry keyword): the units riding along, off the map until they land. Read it with `aboard`. */
-  cargo?: OwUnit[];
   /** A land unit afloat in its own boat (it embarked): it sails, fights from the water, and lands again. */
   embarked?: boolean;
 };
@@ -225,8 +219,7 @@ export type OwState = {
 
 export type OwCommand =
   | { type: 'move'; unitId: string; to: Vec }
-  /** With a Fighting-deck carrier, `riderId` picks who aboard strikes (default: whoever hits hardest). */
-  | { type: 'attack'; unitId: string; targetId: string; riderId?: string | undefined }
+  | { type: 'attack'; unitId: string; targetId: string }
   /** Set a standing move order (multi-turn), or replace one. */
   | { type: 'order'; unitId: string; to: Vec }
   | { type: 'cancelOrder'; unitId: string }
@@ -244,10 +237,6 @@ export type OwCommand =
   | { type: 'forage'; unitId: string }
   | { type: 'rite'; unitId: string }
   | { type: 'convert'; unitId: string; targetId: string }
-  /** A ground unit climbs aboard a friendly carrier next to it. */
-  | { type: 'board'; unitId: string; carrierId: string }
-  /** A carrier puts a passenger (`riderId`, default the first aboard) ashore at `to`, on land within reach. */
-  | { type: 'unload'; carrierId: string; to: Vec; riderId?: string | undefined }
   /** A land unit takes to the water at `to` (from on one of its bridges, or any shore for some factions), for a little mana. */
   | { type: 'embark'; unitId: string; to: Vec }
   /** An embarked unit goes ashore at `to`, on land beside it. */
@@ -270,8 +259,6 @@ export type OwEvent =
   | { t: 'queueDropped'; unitId: string; defId: string; reason: string }
   | { t: 'claimBroken'; owner: string; pos: Vec }
   | { t: 'drowned'; unitId: string }
-  | { t: 'boarded'; unitId: string; carrierId: string }
-  | { t: 'unloaded'; unitId: string; carrierId: string; pos: Vec }
   | { t: 'embarked'; unitId: string; pos: Vec; cost: number }
   | { t: 'landed'; unitId: string; pos: Vec }
   | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
@@ -285,8 +272,6 @@ export type OwEvent =
       killed: boolean;
       retaliation: number;
       attackerKilled: boolean;
-      /** A Fighting deck: the unit aboard the attacker (a carrier) that struck. */
-      riderId?: string;
     }
   | { t: 'splashed'; unitId: string; damage: number; killed: boolean }
   | { t: 'buildStarted'; buildingId: string; defId: string; owner: string; cost: number }

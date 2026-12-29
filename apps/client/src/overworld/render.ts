@@ -24,7 +24,6 @@ import {
   BURN_RADIUS,
   BURN_REACH,
   inForest,
-  aboard,
 } from '@mana/engine';
 import { Container, Graphics, Matrix, Sprite, Text, type Texture } from 'pixi.js';
 import { artTexture, isPainted } from '../art.ts';
@@ -874,14 +873,10 @@ export class OwRenderer {
     const pose = this.anim?.pose(u);
     const { x, y } = pose?.pos ?? u.pos;
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
-    // A beast carrying a rider has its own picture (the rider on its back), if painted. Boats
-    // instead show whoever is actually aboard, standing on the deck (drawn below).
     // An embarked unit is drawn as its faction's boat (<prefix>-boat) with the unit standing in it.
     const artId = u.embarked ? `${u.defId.split('-')[0]}-boat` : u.defId;
-    const riders = u.embarked ? [{ ...u, embarked: false }] : aboard(u);
-    const tex =
-      (riders.length && d.domain !== 'naval' ? artTexture(`${u.defId}-loaded`) : undefined) ??
-      artTexture(artId);
+    const riders = u.embarked ? [{ ...u, embarked: false }] : [];
+    const tex = artTexture(artId);
     // A boat is drawn at least galley-sized, whoever is in it.
     const hull = u.embarked ? Math.max(BOAT_RADIUS, d.radius) : d.radius;
     const camo = camouflaged(s, u);

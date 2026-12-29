@@ -12,11 +12,9 @@ import {
   canHit,
   targetOf,
   calledCost,
-  canBoard,
   canForage,
   canScorch,
   canActOw,
-  canUnload,
   canEmbark,
   canLand,
   embarkSpots,
@@ -25,10 +23,6 @@ import {
   forestGuardAt,
   friendsInFire,
   roundVec,
-  unloadSpots,
-  aboard,
-  boardSpot,
-  capacityOf,
   canTrainFrom,
   planRite,
   RITE_COST,
@@ -118,22 +112,17 @@ export class OwController {
     if (n > 0)
       toast(`Careful: the fire will burn ${n === 1 ? 'one of your units' : `${n} of your units`} too.`);
   }
-  /** A loaded carrier is choosing where to put its rider ashore. */
-  private unloading = false;
   /** The selected unit is choosing where to take to the water (embark) or come ashore (land). */
   private shoring: 'embark' | 'land' | null = null;
-  /** The green spots on show: where to unload, embark or land (none unless choosing). */
+  /** The green spots on show: where to embark or land (none unless choosing). */
   greenSpots(): Vec[] {
     const s = this.state;
     if (!this.selectedId) return [];
-    if (this.unloading) return unloadSpots(s, this.selectedId, this.unloadRider);
     return this.shoring ? this.shoreSpots(s, this.selectedId) : [];
   }
   private shoreSpots(s: OwState, id: string): Vec[] {
     return this.shoring === 'embark' ? embarkSpots(s, id) : this.shoring === 'land' ? landSpots(s, id) : [];
   }
-  /** Which rider the Unload is for (a carrier can hold several). */
-  private unloadRider: string | undefined;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
   private hoverPoint: Vec | null = null;
   private hoverPath: PathResult | null = null;
@@ -319,14 +308,9 @@ export class OwController {
       const b = before.buildings[id] ?? this.state.buildings[id];
       return b ? `${who(b.owner)} ${buildingDef(b).name}` : 'unit';
     };
-    const riderName = (carrierId: string, riderId: string) => {
-      const c = before.units[carrierId] ?? this.state.units[carrierId];
-      const r = c && aboard(c).find((o) => o.id === riderId);
-      return r ? unitDef(r).name : 'rider';
-    };
     switch (e.t) {
       case 'attacked':
-        return `${name(e.attackerId)}${e.riderId ? ` (its ${riderName(e.attackerId, e.riderId)})` : ''} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}${
+        return `${name(e.attackerId)} hits ${name(e.targetId)} for ${e.damage}${e.killed ? ', <b class="red">destroying it</b>' : ''}${
           e.retaliation
             ? `; takes ${e.retaliation} back${e.attackerKilled ? ' and <b class="red">dies</b>' : ''}`
             : ''
@@ -345,10 +329,6 @@ export class OwController {
         const called = UNIT_DEFS[e.defId]?.name ?? e.defId;
         return `${name(e.trainerId)} calls up ${/^[aeiou]/i.test(called) ? 'an' : 'a'} ${called} (−${e.cost} mana).`;
       }
-      case 'boarded':
-        return `${name(e.unitId)} climbs aboard ${name(e.carrierId)}.`;
-      case 'unloaded':
-        return `${name(e.unitId)} comes ashore.`;
       case 'embarked':
         return `${name(e.unitId)} takes to the water (−${e.cost} mana).`;
       case 'landed':
@@ -491,24 +471,6 @@ export class OwController {
       }
       return;
     }
-    if (sel && this.unloading) {
-      this.unloading = false;
-      // Snap to the nearest landing spot if the tap was close to one.
-      const spots = unloadSpots(s, sel.id, this.unloadRider);
-      const near = spots.reduce<Vec | null>(
-        (best, q) => (!best || dist(q, p) < dist(best, p) ? q : best),
-        null,
-      );
-      const rider = this.unloadRider;
-      const to =
-        canUnload(s, sel.id, roundVec(p), rider) === null ? p : near && dist(near, p) < 40 ? near : null;
-      if (to) this.dispatch({ type: 'unload', carrierId: sel.id, to, riderId: rider });
-      else {
-        toast('Land on a green spot: solid ground right beside the carrier.');
-        this.update();
-      }
-      return;
-    }
     if (sel && this.scorching) {
       this.scorching = false;
       const why = canScorch(s, sel, p);
@@ -564,26 +526,6 @@ export class OwController {
                 })(),
         );
       return;
-    }
-    // Tapping your own carrier with a rider selected: climb aboard (walking over first if it's
-    // in reach this turn). Selecting the carrier and tapping a unit loads that unit the same way.
-    if (sel && hit && hit.owner === s.activePlayer && hit.id !== sel.id) {
-      const load = unitDef(sel).keywords.includes('carry') && !unitDef(hit).keywords.includes('carry');
-      const [rider, carrier] = load ? [hit, sel] : [sel, hit];
-      if (canBoard(s, rider.id, carrier.id) === null || boardSpot(s, rider.id, carrier.id)) {
-        this.dispatch({ type: 'board', unitId: rider.id, carrierId: carrier.id });
-        return;
-      }
-      // A carrier that can't take this rider: say why rather than quietly selecting it.
-      const why = canBoard(s, rider.id, carrier.id);
-      if (unitDef(carrier).keywords.includes('carry') && why && !/can't ride|not your/.test(why)) {
-        toast(
-          why === 'too far away to climb aboard'
-            ? `${unitDef(rider).name} can't reach the ${unitDef(carrier).name} this turn.`
-            : why,
-        );
-        return;
-      }
     }
     if (hit && hit.owner === s.activePlayer) {
       this.inspectId = null;
@@ -767,7 +709,6 @@ export class OwController {
     if (this.training) this.training = null;
     else if (this.converting) this.converting = false;
     else if (this.scorching) this.scorching = false;
-    else if (this.unloading) this.unloading = false;
     else if (this.shoring) this.shoring = null;
     else if (this.placing) this.placing = null;
     else this.clearSelection();
@@ -905,7 +846,7 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.shoring === 'embark' ? `Embark (${EMBARK_COST} mana): tap a green spot on the water. Esc to cancel.` : this.shoring === 'land' ? 'Land: tap a green spot on the shore. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.shoring === 'embark' ? `Embark (${EMBARK_COST} mana): tap a green spot on the water. Esc to cancel.` : this.shoring === 'land' ? 'Land: tap a green spot on the shore. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -918,24 +859,6 @@ export class OwController {
           })
           .join('');
       }
-      const riders = aboard(sel);
-      if (riders.length) {
-        const room = capacityOf(d);
-        const deck = d.keywords.includes('deck');
-        info.innerHTML += `<br>Carrying${room > 1 ? ` ${riders.length}/${room}` : ''}: ${riders
-          .map((r) => {
-            const rd = unitDef(r);
-            const ready =
-              deck && rd.attack > 0 && !r.hasAttacked ? ' <span class="gold">ready to fight</span>' : '';
-            return `<b>${rd.name}</b> HP ${r.hp}/${rd.hp}${ready}`;
-          })
-          .join(' · ')}`;
-        for (const r of riders) {
-          const rd = unitDef(r);
-          const on = this.unloading && (this.unloadRider ?? riders[0]!.id) === r.id;
-          buttons += `<button type="button" data-unload="${r.id}" aria-pressed="${on}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload${riders.length > 1 ? ` ${rd.name}` : ''}</button>`;
-        }
-      }
       // Take to the water (from on your bridge, or any shore for Thornwild), or come ashore again.
       if (sel.embarked) {
         const spots = landSpots(s, sel.id);
@@ -946,12 +869,6 @@ export class OwController {
         // Shown (greyed out, with the reason) for any unit that could embark somewhere.
         if (!why || !/can't embark|not your unit|already afloat/.test(why))
           buttons += `<button type="button" data-act="embark" aria-pressed="${this.shoring === 'embark'}" ${spots.length ? `title="Take to the water in a boat: sail, fight from the water and land on any shore (ends its move; it can still attack)"` : `disabled title="${why ?? 'No open water within reach'}"`}>Embark <span class="cost">${EMBARK_COST}</span></button>`;
-      }
-      for (const c of Object.values(s.units)) {
-        if (c.owner !== me || c.id === sel.id) continue;
-        if (canBoard(s, sel.id, c.id) !== null && !boardSpot(s, sel.id, c.id)) continue;
-        buttons += `<button type="button" data-board="${c.id}" title="Climb aboard; it carries you across the water">Board ${unitDef(c).name}</button>`;
-        break;
       }
       if (sel.queued) {
         const q = sel.queued;
@@ -1067,16 +984,8 @@ export class OwController {
       if (btn.dataset.call && sel) this.train(btn.dataset.call, 'unit');
       if (btn.dataset.callAt && sel?.order)
         this.dispatch({ type: 'queue', unitId: sel.id, defId: btn.dataset.callAt, pos: sel.order });
-      if (btn.dataset.board && sel)
-        this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
       if ((btn.dataset.act === 'embark' || btn.dataset.act === 'land') && sel) {
         this.shoring = this.shoring === btn.dataset.act ? null : btn.dataset.act;
-        this.update();
-      }
-      if (btn.dataset.unload && sel) {
-        const same = this.unloading && this.unloadRider === btn.dataset.unload;
-        this.unloading = !same;
-        this.unloadRider = btn.dataset.unload;
         this.update();
       }
       if (btn.dataset.act === 'scorch' && sel) {
