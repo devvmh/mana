@@ -155,7 +155,7 @@ export class OwRenderer {
   private readonly overlay = new Graphics({ label: 'overlay' });
   /** Burning ground: an animated flame picture per fire, masked to the ground that can burn. */
   private readonly fires = new Container({ label: 'fires' });
-  private fireSprites = new Map<string, { sp: Sprite; mask: Graphics; phase: number }>();
+  private fireSprites = new Map<string, { sp: Sprite; mask: Graphics; phase: number; cells: Vec[] }>();
   private readonly bodies = new Graphics({ label: 'bodies' });
   /** Team marks, drawn over everything (accessibility). */
   private readonly marks = new Graphics({ label: 'marks' });
@@ -421,8 +421,8 @@ export class OwRenderer {
   }
 
   /**
-   * Fires: the flame picture, shown only where the ground can burn (not on water, beaches or bridge
-   * decks; the engine's rule). Without art, an orange wash over the same ground.
+   * Fires: the flame picture, shown only where the ground can burn (land off the shore's sand; not
+   * water or bridge decks: the engine's rule). Without art, an orange wash over the same ground.
    */
   private drawFires(s: OwState) {
     const frames = FLAME_FRAMES.map((id) => artTexture(id));
@@ -430,6 +430,7 @@ export class OwRenderer {
     for (const f of s.burns ?? []) {
       const cells = burnCells(s, f);
       const alpha = Math.min(1, 0.6 + 0.2 * f.turnsLeft);
+      this.fireBadge(f, cells);
       if (!frames[0]) {
         for (const c of cells) this.overlay.rect(c.x, c.y, FIRE_CELL, FIRE_CELL);
         this.overlay.fill({ color: 0xff6a1a, alpha: 0.2 + 0.08 * f.turnsLeft });
@@ -439,16 +440,21 @@ export class OwRenderer {
       let fire = this.fireSprites.get(f.id);
       if (!fire) {
         const mask = new Graphics();
-        for (const c of cells) mask.rect(c.x, c.y, FIRE_CELL, FIRE_CELL);
-        mask.fill(0xffffff);
         const sp = new Sprite(frames[0]);
         sp.anchor.set(0.5);
         sp.mask = mask;
         this.fires.addChild(mask, sp);
         let phase = 0;
         for (const ch of f.id) phase = (phase * 31 + ch.charCodeAt(0)) % 997;
-        fire = { sp, mask, phase };
+        fire = { sp, mask, phase, cells: [] };
         this.fireSprites.set(f.id, fire);
+      }
+      // The mask covers the burnable ground (drawn once per fire).
+      if (fire.cells !== cells) {
+        fire.cells = cells;
+        fire.mask.clear();
+        for (const c of cells) fire.mask.rect(c.x, c.y, FIRE_CELL, FIRE_CELL);
+        fire.mask.fill(0xffffff);
       }
       // The picture's flames fill ~94% of its frame: size it so they cover the zone.
       fire.sp.position.set(f.pos.x, f.pos.y);
@@ -461,6 +467,20 @@ export class OwRenderer {
       fire.mask.destroy();
       this.fireSprites.delete(id);
     }
+  }
+
+  /**
+   * How many of its owner's turns a fire has left (it goes out at the start of their turn when this
+   * reaches 0): a small badge in the middle of the ground that's actually burning.
+   */
+  private fireBadge(f: { turnsLeft: number }, cells: Vec[]) {
+    if (cells.length === 0) return;
+    const x = cells.reduce((t, c) => t + c.x, 0) / cells.length + FIRE_CELL / 2;
+    const y = cells.reduce((t, c) => t + c.y, 0) / cells.length + FIRE_CELL / 2;
+    this.marks.circle(x, y, 9).fill({ color: 0x231c19, alpha: 0.85 }).stroke({ width: 2, color: 0xffa040 });
+    const t = label(String(f.turnsLeft), 12, 0xffd27a);
+    t.position.set(x, y);
+    this.texts.addChild(t);
   }
 
   /** Per-frame idle bob: only moves sprites, no redraw. */

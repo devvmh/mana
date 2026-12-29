@@ -1290,8 +1290,8 @@ function burnUnit(s: OwState, u: OwUnit, fire: { damage: number }[], events: OwE
 
 /**
  * The fires burning a unit of radius `r` standing at `p`. Fire only takes on dry land: not on
- * water, beaches or bridge decks (a Pyromancer's strike still hurts there; the ground just won't
- * catch).
+ * water, the sand along a shore or bridge decks (a Pyromancer's strike still hurts there; the
+ * ground just won't catch). Bridges don't burn: a strike destroys one anyway.
  */
 export function firesAt(s: Pick<OwState, 'burns' | 'map'>, p: Vec, r = 0): NonNullable<OwState['burns']> {
   const near = (s.burns ?? []).filter((f) => dist(f.pos, p) <= f.r + r);
@@ -1858,18 +1858,6 @@ export function applyOwCommand(
         if (u.owner !== s.activePlayer) continue;
         burnUnit(s, u, firesAt(s, u.pos, unitDef(u).radius), events);
         delete u.burned;
-      }
-      // Enemy fire on this player's bridges burns them too.
-      for (const b of Object.values(s.buildings)) {
-        if (b.owner !== s.activePlayer || !b.span) continue;
-        const fire = (s.burns ?? []).filter(
-          (f) => f.owner !== b.owner && distToSegment(f.pos, b.span!.a, b.span!.b) <= f.r + BRIDGE_HALF_WIDTH,
-        );
-        if (fire.length === 0) continue;
-        const dmg = Math.max(...fire.map((f) => f.damage)) * FIRE_MULT;
-        b.hp -= dmg;
-        events.push({ t: 'burned', unitId: b.id, damage: dmg, killed: b.hp <= 0 });
-        if (b.hp <= 0) removeTarget(s, b.id, events);
       }
       if (s.status !== 'playing') break;
       // Demons this player let loose take their turn now.

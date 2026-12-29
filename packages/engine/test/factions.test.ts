@@ -7,6 +7,7 @@ import {
   friendsInFire,
   applyHellCommand,
   applyOwCommand,
+  BRIDGE_HALF_WIDTH,
   FIRE_SHORE,
   firesAt,
   planMove,
@@ -294,6 +295,36 @@ describe('new keywords', () => {
     if (!r.ok) throw new Error(r.error);
     expect(r.state.units[onBeach.id]!.hp).toBe(onBeach.hp);
     expect(r.state.units[inField.id]!.hp).toBe(inField.hp - 2);
+  });
+
+  it("Burn: fire doesn't take on a bridge: neither the bridge nor who stands on it burns", () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    // Bridge the river at y = 400, from bank to bank.
+    const west = fromWater(s, (d) => d < 0);
+    let x = west.x;
+    while (terrainDist(s.map, { x, y: 400 }, 'water') < 0) x++;
+    const a = { x: west.x - 10, y: 400 };
+    const b = { x: x + 10, y: 400 };
+    const mid = { x: (a.x + b.x) / 2, y: 400 };
+    s.map = { ...s.map, bridges: [{ id: 'br', a, b, halfWidth: BRIDGE_HALF_WIDTH }] };
+    s.buildings.br = {
+      id: 'br',
+      owner: 'p1',
+      defId: 'sky-bridge',
+      pos: mid,
+      hp: 2,
+      remaining: 0,
+      trainedThisTurn: false,
+      span: { a, b },
+    };
+    s.burns = [{ id: 'f', owner: 'p2', pos: mid, r: 45, damage: 2, turnsLeft: 2 }];
+    expect(firesAt(s, mid, 10)).toEqual([]);
+    const spear = put(s, 'sky-spearman', 'p1', mid.x, mid.y);
+    const r = applyOwCommand(s, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[spear.id]!.hp).toBe(spear.hp);
+    expect(r.state.buildings.br!.hp).toBe(2);
   });
 
   it('Units walk right down the beach, overlapping the water a little (WADE), but no further', () => {
