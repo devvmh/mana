@@ -6,15 +6,7 @@
  * Its starting army is drawn from its own fighters, worth the same as a real faction's start.
  * If the formula is right, no feature should predict whether a Chimera wins.
  */
-import {
-  CINDER,
-  CONCORD,
-  type FactionData,
-  registerFaction,
-  THORNWILD,
-  UNIT_DEFS,
-  type UnitDef,
-} from '@mana/engine';
+import { CINDER, CONCORD, type FactionData, registerFaction, THORNWILD, type UnitDef } from '@mana/engine';
 import { COMBAT_KEYWORDS, type CostFormula, formulaCost } from './costs.ts';
 
 /** mulberry32: a small seeded random source. */
@@ -93,13 +85,6 @@ export function randomUnit(
     blurb: '',
   };
 }
-
-const fights = (u: UnitData) =>
-  u.attack > 0 &&
-  !u.builder &&
-  !u.sovereign &&
-  !(u.trains ?? []).length &&
-  !(u.keywords ?? []).includes('carry');
 
 /** What a Chimera drew: the regression's inputs. */
 export type ChimeraFeatures = Record<string, number>;
