@@ -129,9 +129,7 @@ test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu'
   await expect(page.locator('[data-build="tide-harbor"]')).toBeVisible();
 });
 
-test('Thornwild: no hall and no Elder; the Elder Mother calls up an Elder beside herself', async ({
-  page,
-}) => {
+test('Thornwild: no hall; its starting Elder calls up a Wolfkin beside itself', async ({ page }) => {
   await page.goto('./');
   await page.locator('#your-faction').selectOption('thornwild');
   await page.locator('#game-start').click();
@@ -140,16 +138,15 @@ test('Thornwild: no hall and no Elder; the Elder Mother calls up an Elder beside
   const s = await state(page);
   expect(Object.values(s.ow.buildings).filter((b) => b.owner === 'p1')).toHaveLength(0);
   const before = Object.values(s.ow.units).filter((u) => u.owner === 'p1').length;
-  expect(Object.values(s.ow.units).some((u) => u.defId === 'thorn-elder')).toBe(false);
-  const elder = Object.values(s.ow.units).find((u) => u.defId === 'thorn-sovereign')!;
+  const elder = Object.values(s.ow.units).find((u) => u.defId === 'thorn-elder')!;
   const at = await toScreen(page, elder.pos);
   await page.mouse.click(at.x, at.y);
-  // Hovering the button shows the Elder's stats; picking it waits for you to place it.
-  await page.locator('[data-call="thorn-elder"]').hover();
-  await expect(page.locator('#ow-inspect')).toContainText('Elder');
-  await page.locator('[data-call="thorn-elder"]').click();
-  await expect(page.locator('[data-call="thorn-elder"]')).toHaveAttribute('aria-pressed', 'true');
-  // Place it: try spots around her, inside the ring, until one takes.
+  // Hovering the button shows the Wolfkin's stats; picking it waits for you to place it.
+  await page.locator('[data-call="thorn-wolfkin"]').hover();
+  await expect(page.locator('#ow-inspect')).toContainText('Wolfkin');
+  await page.locator('[data-call="thorn-wolfkin"]').click();
+  await expect(page.locator('[data-call="thorn-wolfkin"]')).toHaveAttribute('aria-pressed', 'true');
+  // Place it: try spots around the Elder, inside the ring, until one takes.
   let placed = false;
   for (const [dx, dy] of [
     [0, -60],
@@ -170,10 +167,10 @@ test('Thornwild: no hall and no Elder; the Elder Mother calls up an Elder beside
     }
   }
   expect(placed).toBe(true);
-  await expect(page.locator('#ow-log')).toContainText('calls up an Elder');
+  await expect(page.locator('#ow-log')).toContainText('calls up a Wolfkin');
   const after = await state(page);
   expect(Object.values(after.ow.units).filter((u) => u.owner === 'p1').length).toBe(before + 1);
-  expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 8); // its plain cost
+  expect(after.ow.mana.p1).toBe(s.ow.mana.p1! - 4); // its plain cost
 });
 
 test('vs the computer: Red plays itself, with no pass-the-device screen', async ({ page }) => {
