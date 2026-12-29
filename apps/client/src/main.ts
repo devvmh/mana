@@ -66,6 +66,8 @@ export type ManaTestHook = {
   art: () => string[];
   /** Offline match: its replay so far. */
   recording?: () => unknown;
+  /** Match mode: the green spots on show (where to unload, embark or land). */
+  spots?: () => Vec[];
   /** Online: the game socket (tests cut it to check reconnecting). */
   socket?: ManaSocket;
 };
@@ -394,6 +396,7 @@ async function start(hook: ManaTestHook): Promise<void> {
       return { x: g.x, y: g.y };
     };
     hook.view = () => match.view;
+    hook.spots = () => match.ow.greenSpots();
     hook.recording = () => match.recording();
   }
 

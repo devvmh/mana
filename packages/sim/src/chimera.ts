@@ -6,7 +6,7 @@
  * Its starting army is drawn from its own fighters, worth the same as a real faction's start.
  * If the formula is right, no feature should predict whether a Chimera wins.
  */
-import { CINDER, CONCORD, type FactionData, registerFaction, THORNWILD, type UnitDef } from '@mana/engine';
+import { CONCORD, type FactionData, registerFaction, THORNWILD, type UnitDef } from '@mana/engine';
 import { COMBAT_KEYWORDS, type CostFormula, formulaCost } from './costs.ts';
 
 /** mulberry32: a small seeded random source. */
@@ -107,7 +107,7 @@ const part = <T extends { id: string }>(xs: readonly T[], find: (x: T) => boolea
 export function makeChimera(
   seed: string,
   f: CostFormula,
-  opts: { chassis?: string[]; boats?: boolean } = {},
+  opts: { chassis?: string[] } = {},
 ): { data: FactionData; features: ChimeraFeatures } {
   const r = rand(seed);
   const chassis = pick(r, (opts.chassis ?? CHASSIS) as readonly Chassis[]);
@@ -117,8 +117,6 @@ export function makeChimera(
   const flier = randomUnit(r, 'chi-u4', 'air', f);
   const fighters = [...ground, flier];
   const g = ground.map((u) => u.id);
-  // A carrier, so water maps can be crossed: a Raft (launched from a Bridge, or called up by an Elder).
-  const carrier = { ...part(CINDER.units, (u) => u.id === 'cin-raft', 'chi-carrier'), name: 'Raft' };
   const sov: UnitData = {
     ...part(CONCORD.units, (u) => !!u.sovereign, 'chi-sovereign'),
     name: 'Chimera Sovereign',
@@ -126,7 +124,8 @@ export function makeChimera(
     trains: [],
   };
   delete sov.vsBuildings;
-  const units: UnitData[] = [sov, ...fighters, carrier];
+  // Water maps are crossed by embarking: from its Bridges, or (no buildings) from any shore.
+  const units: UnitData[] = [sov, ...fighters];
   let buildings: FactionData['buildings'] = [];
   let helper: UnitData;
   if (buildingsChassis) {
@@ -143,12 +142,12 @@ export function makeChimera(
       role('granary', []),
       role('riftStone', []),
       { ...role('riftAnchor', []), upgradeOf: 'chi-riftStone' },
-      role('bridge', [carrier.id]),
+      role('bridge', []),
     ];
   } else {
     // No buildings: the Sovereign calls up Elders (and a few fighters), Elders the rest.
     helper = { ...part(THORNWILD.units, (u) => u.id === 'thorn-elder', 'chi-elder'), name: 'Elder' };
-    helper.trains = [...g, carrier.id];
+    helper.trains = [...g];
     sov.trains = ['chi-elder', g[3]!, flier.id];
   }
   units.push(helper);
@@ -168,20 +167,6 @@ export function makeChimera(
     wanderingGate: r() < 0.25,
   };
   if (traits.claimsRifts) sov.keywords = [...(sov.keywords ?? []), 'rite'];
-  // Pricing boats: the carrier at a random price, 1.5 to 10 mana, or (one time in four) none at all,
-  // so a fit can find the price where it's worth its cost.
-  const boatFeatures: ChimeraFeatures = {};
-  if (opts.boats) {
-    if (r() < 0.25) {
-      for (const b of buildings) b.trains = (b.trains ?? []).filter((t) => t !== carrier.id);
-      for (const u of units) u.trains = (u.trains ?? []).filter((t) => t !== carrier.id);
-      boatFeatures.boat = 0;
-    } else {
-      carrier.cost = Math.round(Math.exp(Math.log(1.5) + r() * (Math.log(10) - Math.log(1.5))) * 2) / 2;
-      boatFeatures.boat = 1;
-      boatFeatures.boatCost = carrier.cost;
-    }
-  }
   // An even start, like the real factions: random fighters up to the budget, the rest as mana.
   const budget = START_VALUE - HALL_VALUE - helper.cost;
   const battle: string[] = [];
@@ -203,6 +188,7 @@ export function makeChimera(
     forestGuard: traits.forestGuard,
     pact: traits.pact,
     claimsRifts: traits.claimsRifts,
+    embark: buildingsChassis ? 'bridge' : 'anywhere',
     stride: [
       ...(traits.strideForest ? (['forest'] as const) : []),
       ...(traits.strideBeach ? (['beach'] as const) : []),
@@ -239,7 +225,6 @@ export function makeChimera(
     ),
     ranged: fighters.filter((u) => u.range > 100).length / fighters.length,
     heavy: fighters.filter((u) => u.armor === 'heavy').length / fighters.length,
-    ...boatFeatures,
   };
   return { data, features };
 }

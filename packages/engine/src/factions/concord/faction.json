@@ -102,23 +102,6 @@
       "vsBuildings": 1.5,
       "cost": 6,
       "blurb": "The Concord’s pride: fast fliers that strike and keep moving, and rule the sky: half as much damage again against other fliers."
-    },
-    {
-      "id": "sky-galley",
-      "name": "Galley",
-      "glyph": "G",
-      "radius": 18,
-      "hp": 22,
-      "move": 200,
-      "range": 0,
-      "attack": 0,
-      "attackType": "ranged",
-      "armor": "heavy",
-      "domain": "naval",
-      "keywords": ["carry", "deck"],
-      "capacity": 3,
-      "cost": 4,
-      "blurb": "A broad-decked war galley. Water only and unarmed itself: it carries three, and those aboard fight from its deck with their own weapons. If it sinks, all aboard drown."
     }
   ],
   "buildings": [
@@ -209,8 +192,7 @@
       "cost": 1,
       "buildTurns": 1,
       "bridge": true,
-      "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier if it's too far. Launches galleys. Ships can’t pass under. Fragile (2 HP); fire burns it double.",
-      "trains": ["sky-galley"]
+      "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier. Your land units embark beside it (1 mana) to sail and fight. Ships can’t pass under. Fragile (2 HP); fire burns it double."
     }
   ],
   "start": {

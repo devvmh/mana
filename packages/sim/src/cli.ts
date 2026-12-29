@@ -27,7 +27,6 @@ const { values } = parseArgs({
     shard: { type: 'string' },
     chassis: { type: 'string' },
     maps: { type: 'string' },
-    boats: { type: 'boolean', default: false },
     in: { type: 'string' },
     pool: { type: 'string' },
     write: { type: 'boolean', default: false },
@@ -167,7 +166,7 @@ if (values.mode === 'chimera') {
   for (let i = k!; i < count; i += n!) {
     const seed = `${values.seed}-c${i}`;
     const chassis = values.chassis?.split(',');
-    const { features } = makeChimera(seed, formula, { ...(chassis ? { chassis } : {}), boats: values.boats });
+    const { features } = makeChimera(seed, formula, chassis ? { chassis } : {});
     let wins = 0;
     let draws = 0;
     let games = 0;

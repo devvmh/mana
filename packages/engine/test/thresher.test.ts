@@ -14,6 +14,7 @@ import {
   unloadSpots,
   UNIT_DEFS,
 } from '../src/index.ts';
+import './carriers.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number) => {
   const d = UNIT_DEFS[defId]!;
@@ -41,7 +42,7 @@ function setup() {
   // Walk east from the west bank until the river is deep enough to float a Thresher.
   let x = 900;
   while (exactClearance(s.map, { x, y }, 'naval') < 16) x += 2;
-  const shark = put(s, 'thorn-thresher', 'p1', x + 4, y);
+  const shark = put(s, 'test-thresher', 'p1', x + 4, y);
   let bx = x - 30;
   while (exactClearance(s.map, { x: bx, y }, 'ground') < 12) bx -= 2;
   const wolf = put(s, 'thorn-wolfkin', 'p1', bx, y);

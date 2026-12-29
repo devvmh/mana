@@ -143,6 +143,12 @@
             "minimum": 0,
             "maximum": 3
           },
+          "vsNaval": {
+            "description": "Hits anything on the water (ships, sea beasts, embarked units) at this multiplier, whatever the attack type (default: the attack type's).",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 3
+          },
           "sovereign": {
             "default": false,
             "description": "Exactly one per faction. If it dies, you lose.",
@@ -355,6 +361,12 @@
         "type": "string",
         "enum": ["forest", "beach", "water"]
       }
+    },
+    "embark": {
+      "default": "bridge",
+      "description": "Where this faction’s land units can take to the water (embark, for a little mana): from one of its own bridges, or from any shore.",
+      "type": "string",
+      "enum": ["bridge", "anywhere"]
     },
     "forestGuard": {
       "default": 0,

@@ -23,6 +23,8 @@ const OwAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('convert'), unitId: Id, targetId: Id }),
   z.object({ type: z.literal('board'), unitId: Id, carrierId: Id }),
   z.object({ type: z.literal('unload'), carrierId: Id, to: Vec, riderId: Id.optional() }),
+  z.object({ type: z.literal('embark'), unitId: Id, to: Vec }),
+  z.object({ type: z.literal('land'), unitId: Id, to: Vec }),
 ]);
 
 const HellAction = z.discriminatedUnion('type', [

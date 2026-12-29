@@ -16,6 +16,11 @@ import {
   calledCost,
   camouflaged,
   unloadSpots,
+  afloatDef,
+  embarkSpots,
+  landSpots,
+  EMBARK_COST,
+  BRIDGE_HALF_WIDTH,
   planBridge,
   aboard,
   capacityOf,
@@ -208,7 +213,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     if (d.air) return true;
     const start = standNear(s, d, from);
     if (!start) return false;
-    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${d.id}:${Math.round(target.x / CELL)},${Math.round(target.y / CELL)}:${within}`;
+    const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${d.id}:${d.domain ?? 'ground'}:${Math.round(target.x / CELL)},${Math.round(target.y / CELL)}:${within}`;
     // One search answers for every cell it reaches (same unit kind, so the same ground), so a
     // unit that moved within its region needs no new search.
     const regions = reachCache.get(key) ?? [];
@@ -240,17 +245,112 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return { mine: hall(true) ?? sov(true) ?? start, theirs: sov(false) ?? hall(false) ?? mirror };
   }
 
-  /** Can a unit of this kind, trained at home, strike the enemy's home? */
+  /** Can a unit of this kind, trained at home, strike the enemy's home (on foot, or by boat)? */
   const strikeRange = (d: UnitDef) => d.range + d.radius + 30;
   function defReaches(s: OwState, me: string, id: string): boolean {
     const d = UNIT_DEFS[id];
     if (!d) return false;
     const h = homes(s, me);
-    return canReach(s, d, h.mine, h.theirs, strikeRange(d));
+    return canReach(s, d, h.mine, h.theirs, strikeRange(d)) || sailReaches(s, me, d, h.theirs);
   }
-  /** Can this unit, from where it is, strike the enemy's home? */
+  /** Can this unit, from where it is, strike the enemy's home (on foot, or by boat)? */
   function unitReaches(s: OwState, me: string, u: OwUnit): boolean {
-    return canReach(s, unitDef(u), u.pos, homes(s, me).theirs, strikeRange(unitDef(u)));
+    const theirs = homes(s, me).theirs;
+    if (canReach(s, unitDef(u), u.pos, theirs, strikeRange(unitDef(u)))) return true;
+    return u.embarked
+      ? canReach(s, unitDef(u), u.pos, theirs, SAIL_WITHIN)
+      : sailReaches(s, me, unitDef(u), theirs);
+  }
+
+  // ── Embarking: any land unit takes to the water, from our bridges (or any shore, Thornwild) ──
+
+  /**
+   * Ties between spots near `from`, broken the same way for both seats on a mirrored map: forward
+   * (toward the map centre) first, then one fixed side. (Scan order or x/y order isn't mirrored.)
+   */
+  function mirrorTie(s: OwState, from: Vec): (a: Vec, b: Vec) => number {
+    const cx = s.map.width / 2 - from.x;
+    const cy = s.map.height / 2 - from.y;
+    const fwd = (p: Vec) => (p.x - from.x) * cx + (p.y - from.y) * cy;
+    const side = (p: Vec) => (p.x - from.x) * cy - (p.y - from.y) * cx;
+    return (a, b) => fwd(b) - fwd(a) || side(a) - side(b);
+  }
+
+  /** A boat gets close enough to a goal ashore when it can land within this of it. */
+  const SAIL_WITHIN = 500;
+  /** Water to set out from: beside each of our finished bridges (both sides), or by home. */
+  function launchWaters(s: OwState, me: string, d: UnitDef): Vec[] {
+    const boat = afloatDef(d);
+    if (factionOf(s.factions?.[me]).embark === 'anywhere') {
+      const p = standNear(s, boat, homes(s, me).mine);
+      return p ? [p] : [];
+    }
+    const out: Vec[] = [];
+    for (const b of Object.values(s.buildings)) {
+      if (b.owner !== me || b.remaining > 0 || !b.span) continue;
+      const { a, b: e } = b.span;
+      const len = Math.max(1, dist(a, e));
+      const n = { x: -(e.y - a.y) / len, y: (e.x - a.x) / len };
+      const mid = { x: (a.x + e.x) / 2, y: (a.y + e.y) / 2 };
+      const off = BRIDGE_HALF_WIDTH + boat.radius + 6;
+      for (const k of [1, -1]) {
+        const p = { x: mid.x + n.x * off * k, y: mid.y + n.y * off * k };
+        if (exactClearance(s.map, p, 'naval') >= boat.radius) out.push(p);
+      }
+    }
+    return out;
+  }
+  /** Can a land unit of this kind get within landing distance of `goal` by boat from where we launch? */
+  function sailReaches(s: OwState, me: string, d: UnitDef, goal: Vec): boolean {
+    if (d.air || (d.domain ?? 'ground') !== 'ground' || d.sovereign) return false;
+    return launchWaters(s, me, d).some((p) => canReach(s, afloatDef(d), p, goal, SAIL_WITHIN));
+  }
+
+  /**
+   * Take to the water when walking there is the long way round (or no way at all): embark right
+   * here if we can, else walk to one of our bridges (or, Thornwild, the nearest shore) first.
+   */
+  function embarkFor(s: OwState, me: string, u: OwUnit, goal: Vec): OwAction | null {
+    const d = unitDef(u);
+    if (u.embarked || d.air || (d.domain ?? 'ground') !== 'ground' || d.sovereign || u.movesLeft <= 0)
+      return null;
+    if ((s.mana[me] ?? 0) < EMBARK_COST) return null;
+    const straight = dist(u.pos, goal);
+    const walk = goalDistance(s, u, goal)(u.pos);
+    if (!(walk > straight * 1.6 && walk - straight > 250)) return null;
+    const boat = afloatDef(d);
+    const sails = (p: Vec) => canReach(s, boat, p, goal, SAIL_WITHIN);
+    const tie = mirrorTie(s, u.pos);
+    const spot = embarkSpots(s, u.id)
+      .filter(sails)
+      .sort((a, b) => Math.round(dist(a, goal) - dist(b, goal)) || tie(a, b))[0];
+    if (spot) return { type: 'embark', unitId: u.id, to: spot };
+    // Walk to where we can set out: the nearest of our bridges, or the nearest shore.
+    const waters = launchWaters(s, me, d).filter(sails);
+    if (factionOf(s.factions?.[me]).embark === 'anywhere') {
+      const water = standNear(s, boat, u.pos);
+      if (water && sails(water)) waters.unshift(water);
+    }
+    const near = waters.sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
+    const shore = near && standNear(s, d, near);
+    return shore ? stepToward(s, u, shore, 0) : null;
+  }
+
+  /**
+   * An embarked unit comes ashore: near the goal (a short march on), or, when the boat can get no
+   * closer (`stuck`), anywhere that's nearer the goal on foot than where it is.
+   */
+  function landFor(s: OwState, u: OwUnit, goal: Vec, stuck: boolean): OwAction | null {
+    if (!u.embarked) return null;
+    const far = goalDistance(s, { ...u, embarked: false }, goal);
+    const tie = mirrorTie(s, u.pos);
+    const best = landSpots(s, u.id)
+      .map((p) => ({ p, d: far(p) }))
+      .filter((x) => x.d < 1e5)
+      .sort((a, b) => Math.round(a.d - b.d) || tie(a.p, b.p))[0];
+    if (!best) return null;
+    if (best.d < 450 || stuck) return { type: 'land', unitId: u.id, to: best.p };
+    return null;
   }
 
   /** Cut off: none of the ground (or sea) fighters our Hall and barracks train can get at the enemy. */
@@ -275,7 +375,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
 
   /** Rift sites still free that our builders can get to: on foot, or by boat if we have one. */
   function freeRiftsFor(s: OwState, me: string): Vec[] {
-    const boat = Object.values(s.units).some((c) => c.owner === me && capacityOf(unitDef(c)) > 0);
+    const boat =
+      Object.values(s.units).some((c) => c.owner === me && capacityOf(unitDef(c)) > 0) ||
+      factionOf(s.factions?.[me]).embark === 'anywhere' ||
+      Object.values(s.buildings).some((b) => b.owner === me && b.remaining === 0 && !!b.span);
     return riftsFor(s, me).filter((r) => boat || walkableRift(s, me, r));
   }
   /** Free rift sites (no building on them yet). */
@@ -305,19 +408,26 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const placeCache = new Map<string, boolean>();
   /** Water near home where a bridge (or pier) would fit, nearest home first. Cached per map and home. */
   const bridgeCache = new Map<string, Vec[]>();
+  const BRIDGE_SITES = 8;
   function bridgeSites(s: OwState, me: string): Vec[] {
     const home = homes(s, me).mine;
     const key = `${s.map.id}:${(s.map.bridges ?? []).length}:${Math.round(home.x / 50)},${Math.round(home.y / 50)}`;
     const hit = bridgeCache.get(key);
     if (hit) return hit;
-    const sites: Vec[] = [];
+    const water: Vec[] = [];
     for (let y = 20; y < s.map.height; y += 40)
       for (let x = 20; x < s.map.width; x += 40) {
         const p = { x, y };
-        if (dist(p, home) < 700 && exactClearance(s.map, p, 'naval') >= 20 && planBridge(s.map, p))
-          sites.push(p);
+        if (dist(p, home) < 700 && exactClearance(s.map, p, 'naval') >= 20) water.push(p);
       }
-    sites.sort((a, b) => dist(a, home) - dist(b, home) || a.x - b.x || a.y - b.y);
+    const tie = mirrorTie(s, home);
+    water.sort((a, b) => Math.round(dist(a, home) - dist(b, home)) || tie(a, b));
+    // Planning a bridge is slow: try the nearest water first, and stop at a few good sites.
+    const sites: Vec[] = [];
+    for (const p of water) {
+      if (planBridge(s.map, p)) sites.push(p);
+      if (sites.length >= BRIDGE_SITES) break;
+    }
     bridgeCache.set(key, sites);
     return sites;
   }
@@ -361,8 +471,12 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const have = ownedDefs(s, me);
     const count = (id: string) => have.filter((d) => d === id).length;
     // Cut off from the enemy? Buildings whose units can get there (an aerie, a harbour) come first.
+    // A bridge is somewhere to embark from (for factions that embark from bridges).
+    const fromBridges = factionOf(s.factions?.[me]).embark === 'bridge';
     const reaches = (role: string) =>
-      (BUILDING_DEFS[forRole(s, me, role) ?? '']?.trains ?? []).some((id) => defReaches(s, me, id));
+      role === 'bridge'
+        ? fromBridges
+        : (BUILDING_DEFS[forRole(s, me, role) ?? '']?.trains ?? []).some((id) => defReaches(s, me, id));
     const isCutOff = cutOff(s, me);
     // Enemy fliers about, and our aerie trains fliers that outfight them (air superiority)? It
     // goes up right after the barracks.
@@ -383,8 +497,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const def = forRole(s, me, id);
       if (!def) continue; // this faction has no such building
       if (!placeable(s, me, def)) continue; // nowhere to put it on this map
-      // Bridges are built only to launch boats (the bots don't bridge rivers).
-      if (id === 'bridge' && !(BUILDING_DEFS[def]?.trains ?? []).length) continue;
+      // Bridges are built only to embark from when the army can't walk there (the bots don't
+      // bridge rivers), and fliers come first: boats full of infantry are easy to sink.
+      if (id === 'bridge' && (!isCutOff || !fromBridges || (forRole(s, me, 'aerie') && count('aerie') === 0)))
+        continue;
       // A dock that only launches ferries is wasted mana while the army can walk there.
       const trains = BUILDING_DEFS[def]?.trains ?? [];
       // Cut off, fliers first: a ferry full of infantry is easy to sink.
@@ -613,9 +729,13 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     if (!goal) return null;
     if (planBuild(s, u.id, want, goal).ok) return { type: 'build', unitId: u.id, defId: want, pos: goal };
-    // A rift out at sea: ride a boat there.
+    // A rift out at sea: sail there (or ride a boat), and land beside it if it can't build from the water.
     if (d.onRift && !canReach(s, unitDef(u), u.pos, goal, BUILD_REACH + unitDef(u).radius)) {
-      const ride = ferryFor(s, me, u, goal);
+      if (u.embarked) {
+        const landing = landFor(s, u, goal, false);
+        if (landing) return landing;
+      }
+      const ride = embarkFor(s, me, u, goal) ?? ferryFor(s, me, u, goal);
       if (ride) return ride;
     }
     return u.movesLeft > 0 ? stepToward(s, u, goal, d.radius + unitDef(u).radius + 10) : null;
@@ -709,7 +829,23 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       (saveUp || mustSave) && best && bestCost > (s.mana[me] ?? 0) && army >= 3 && (!underThreat || mustSave)
         ? bestCost
         : 0;
-    const reserve = (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor;
+    // Fighters that can only get there by boat: keep the mana for them to embark (a few at a time).
+    const theirs = homes(s, me).theirs;
+    const sailors = units.filter((u) => {
+      const ud = unitDef(u);
+      return (
+        !u.embarked &&
+        !ud.builder &&
+        !ud.sovereign &&
+        !ud.air &&
+        ud.attack > 0 &&
+        !canReach(s, ud, u.pos, theirs, strikeRange(ud)) &&
+        sailReaches(s, me, ud, theirs)
+      );
+    }).length;
+    const sailReserve = Math.min(sailors, 3) * EMBARK_COST;
+    const reserve =
+      (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor + sailReserve;
     // Cut off with fighters stuck at home who can't get there: a boat for them comes before saving.
     const carriers = units.filter((u) => unitDef(u).keywords.includes('carry')).length;
     const wantCarriers = isCutOff ? 3 : 1;
@@ -961,7 +1097,18 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     }
     if (!goal) return null;
     const keep = d.range > 100 ? d.range * 0.8 : 0;
-    // The long way round the water? Climb aboard a friendly carrier close by (a Thresher).
+    // Afloat: sail for the water nearest the goal, and land once close (or when it can go no further).
+    if (u.embarked) {
+      const landing = landFor(s, u, goal, false);
+      if (landing) return landing;
+      const water = standNear(s, d, goal);
+      const step = u.movesLeft > 0 && water ? stepToward(s, u, water, 0) : null;
+      return step ?? landFor(s, u, goal, true);
+    }
+    // The long way round the water? Take to it (from our bridge, or any shore), or climb aboard a
+    // friendly carrier close by.
+    const sail = embarkFor(s, me, u, goal);
+    if (sail) return sail;
     const ride = ferryFor(s, me, u, goal);
     if (ride) return ride;
     return stepToward(s, u, goal, keep);

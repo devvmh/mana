@@ -73,6 +73,14 @@ const UnitSchema = z.object({
     .max(3)
     .optional()
     .describe("Flak: hits fliers at this multiplier, whatever the attack type (default: the attack type's)."),
+  vsNaval: z
+    .number()
+    .min(0)
+    .max(3)
+    .optional()
+    .describe(
+      "Hits anything on the water (ships, sea beasts, embarked units) at this multiplier, whatever the attack type (default: the attack type's).",
+    ),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
   trains: z
@@ -172,6 +180,12 @@ export const FactionSchema = z.object({
     .describe(
       'Terrain this faction’s units cross faster: full speed in forests (others pay double) or on beaches (others pay half again), and double speed in water.',
     ),
+  embark: z
+    .enum(['bridge', 'anywhere'])
+    .default('bridge')
+    .describe(
+      'Where this faction’s land units can take to the water (embark, for a little mana): from one of its own bridges, or from any shore.',
+    ),
   forestGuard: z
     .number()
     .int()
@@ -255,6 +269,8 @@ export type FactionDef = {
   stride: Stride[];
   /** Flat damage off each hit on its ground units in a forest. */
   forestGuard: number;
+  /** Where its land units can embark: from its own bridges, or from any shore. */
+  embark: 'bridge' | 'anywhere';
   /** Can perform the Pact of Embers (Cinder Throne). */
   pact: boolean;
   start: {
@@ -307,6 +323,7 @@ export function loadFaction(data: unknown): FactionDef {
     claimsRifts: f.claimsRifts,
     stride: f.stride,
     forestGuard: f.forestGuard,
+    embark: f.embark,
     pact: f.pact,
     start: f.start,
     hell: f.hell,

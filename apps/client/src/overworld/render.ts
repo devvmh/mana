@@ -143,6 +143,8 @@ export const PAINTED_AIR = 4.2;
 export const FEET = 0.55;
 /** Where people aboard a painted boat stand, in its 256 px frame. */
 const DECK_Y = 168;
+/** An embarked unit's boat is drawn at least this big (a radius, like a galley's). */
+const BOAT_RADIUS = 18;
 
 /** A painted building's frame size, in multiples of its footprint radius. */
 export const PAINTED_BUILDING = 3.2;
@@ -874,10 +876,14 @@ export class OwRenderer {
     // With art, the token is a dark disc ringed in the team colour, so the picture reads on any team.
     // A beast carrying a rider has its own picture (the rider on its back), if painted. Boats
     // instead show whoever is actually aboard, standing on the deck (drawn below).
-    const riders = aboard(u);
+    // An embarked unit is drawn as its faction's boat (<prefix>-boat) with the unit standing in it.
+    const artId = u.embarked ? `${u.defId.split('-')[0]}-boat` : u.defId;
+    const riders = u.embarked ? [{ ...u, embarked: false }] : aboard(u);
     const tex =
       (riders.length && d.domain !== 'naval' ? artTexture(`${u.defId}-loaded`) : undefined) ??
-      artTexture(u.defId);
+      artTexture(artId);
+    // A boat is drawn at least galley-sized, whoever is in it.
+    const hull = u.embarked ? Math.max(BOAT_RADIUS, d.radius) : d.radius;
     const camo = camouflaged(s, u);
     const body = tex ? 0x231c19 : color;
     const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };
@@ -905,7 +911,7 @@ export class OwRenderer {
         .stroke({ width: 2, color: 0x000000 });
     else if (d.domain === 'naval') {
       // Ships: a hull shape with a wake.
-      const r = d.radius;
+      const r = hull;
       g.ellipse(x, y + r * 0.2, r * 1.25, r * 0.95).fill({ color: 0xbfe6ff, alpha: 0.25 });
       if (tex)
         g.ellipse(x, y, r * 1.15, r * 0.85)
@@ -949,13 +955,13 @@ export class OwRenderer {
         .stroke(edge);
     if (u.demon) {
       // Drawn above.
-    } else if (tex && isPainted(u.defId)) {
+    } else if (tex && isPainted(artId)) {
       // A painted figure stands on its token: feet (the 7/8 line of the frame) just below centre.
-      const frame = d.radius * (d.air ? PAINTED_AIR : PAINTED_FRAME);
+      const frame = hull * (d.air ? PAINTED_AIR : PAINTED_FRAME);
       this.sprite(
         tex,
         x + (pose?.dx ?? 0),
-        y + d.radius * 0.55 + (pose?.dy ?? 0),
+        y + hull * 0.55 + (pose?.dy ?? 0),
         frame * (pose?.scale ?? 1),
         camo ? 0.5 : spent ? 0.6 : 1,
         {
@@ -966,7 +972,8 @@ export class OwRenderer {
           anchorY: d.air ? 0.5 : 7 / 8,
         },
       );
-      if (d.domain === 'naval' && riders.length) this.drawDeck(u, riders, x, y, frame, pose, camo, spent);
+      if (d.domain === 'naval' && riders.length)
+        this.drawDeck(u, riders, x, y, frame, hull, pose, camo, spent);
     } else if (tex) {
       const size = d.domain === 'naval' ? d.radius * 2.3 : d.radius * (d.sovereign ? 1.95 : 1.9);
       this.sprite(
@@ -993,10 +1000,10 @@ export class OwRenderer {
     // A painted figure's height depends on its size class (docs/sprites.md); fliers are centred.
     const figure = figureShare(d.radius);
     const barY =
-      tex && isPainted(u.defId)
+      tex && isPainted(artId)
         ? d.air
           ? y - d.radius * 2.1 * figure - 6
-          : y + d.radius * FEET - d.radius * PAINTED_FRAME * figure - 2
+          : y + hull * FEET - hull * PAINTED_FRAME * figure - 2
         : y - d.radius - 8;
     g.rect(x - w / 2, barY, w, 4).fill({ color: 0x000000, alpha: 0.6 });
     g.rect(x - w / 2, barY, (w * Math.max(0, u.hp)) / d.hp, 4).fill({
@@ -1023,14 +1030,14 @@ export class OwRenderer {
     x: number,
     y: number,
     frame: number,
+    radius: number,
     pose: ReturnType<OwAnimator['pose']> | undefined,
     camo: boolean,
     spent: boolean,
   ) {
-    const d = unitDef(u);
     const facing = pose?.facing === -1 ? -1 : 1;
     // Deck line and middle in the boat's 256 px frame (docs/sprites.md: waterline at 192).
-    const feetY = y + d.radius * FEET + (pose?.dy ?? 0) + ((DECK_Y - 224) / 256) * frame;
+    const feetY = y + radius * FEET + (pose?.dy ?? 0) + ((DECK_Y - 224) / 256) * frame;
     const mid = x + (pose?.dx ?? 0) - facing * 0.03 * frame;
     const n = riders.length;
     const gap = Math.min(frame * 0.17, (frame * 0.5) / Math.max(1, n - 1));
@@ -1048,7 +1055,7 @@ export class OwRenderer {
         {
           flip: facing === -1,
           flash: pose?.flash ?? 0,
-          bob: d.radius * 0.03,
+          bob: radius * 0.03,
           seed: u.id,
           anchorY: painted ? 7 / 8 : 0.5,
         },

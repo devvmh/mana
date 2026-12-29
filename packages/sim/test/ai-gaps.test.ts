@@ -39,7 +39,7 @@ const only = (s: MatchState, keep: OwUnit[]) => {
 };
 
 describe('computer opponent', () => {
-  it('ferries a unit across the water with a Thresher when the walk round is long', () => {
+  it('embarks a unit when the walk round the water is long, and lands one afloat near its goal', () => {
     const s = newMatch({
       seed: 'f',
       factions: { p1: 'thornwild', p2: 'concord' },
@@ -54,12 +54,20 @@ describe('computer opponent', () => {
     sov.pos = fromSheet(700, 900);
     wolf.pos = fromSheet(760, 940);
     spear.pos = fromSheet(1000, 1300);
-    const thresher = { ...wolf, id: 'thr', defId: 'thorn-thresher', hp: 10, pos: fromSheet(790, 1010) };
-    only(s, [sov, wolf, foeSov, spear, thresher]);
-    s.ow.mana.p1 = 0;
-    const { cmds } = play(s, 3);
-    expect(cmds).toContain('board');
-    expect(cmds).toContain('unload');
+    only(s, [sov, wolf, foeSov, spear]);
+    s.ow.mana.p1 = 2;
+    // The Spearman is across the water: the Spitter takes to it rather than walk round.
+    const before = structuredClone(s);
+    expect(play(s, 2).cmds).toContain('embark');
+    // Afloat with nothing to shoot, it comes ashore to muster by its Sovereign.
+    const boat = Object.values(play(before, 1).s.ow.units).find((u) => u.id === wolf.id && u.embarked)!;
+    const s2 = newMatch({
+      seed: 'f',
+      factions: { p1: 'thornwild', p2: 'concord' },
+      map: OW_MAPS['river-delta']!,
+    });
+    only(s2, [{ ...sov }, { ...boat, movesLeft: 200, hasAttacked: false }, find('p2', 'sky-sovereign')]);
+    expect(play(s2, 1).cmds).toContain('land');
   });
 
   it('sets the ground alight with Pyromancers when enemies close in out of reach', () => {

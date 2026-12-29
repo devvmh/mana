@@ -110,14 +110,16 @@
       "attackType": "melee",
       "armor": "heavy",
       "domain": "naval",
-      "keywords": ["carry"],
+      "keywords": [],
       "cost": 4,
-      "blurb": "A great pike-shark of the rivers. Water only: savages ships and anything on the shore, and carries one beast across on its back. If it dies, its rider drowns."
+      "blurb": "A great pike-shark of the rivers. Water only, and fast: savages anything on the water (half again the damage to ships, sea beasts and embarked units) and anything on the shore.",
+      "vsNaval": 1.5
     }
   ],
   "buildings": [],
   "claimsRifts": true,
   "stride": ["forest"],
+  "embark": "anywhere",
   "forestGuard": 1,
   "start": {
     "battle": [
