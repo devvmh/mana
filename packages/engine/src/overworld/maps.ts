@@ -182,23 +182,21 @@ const pair = (kind: TerrainPoly['kind'], points: Vec[]): TerrainPoly[] => [
 ];
 
 /**
- * Dry Highlands: no water at all. Ridges of forest break up open ground, with the one rift in
- * the middle. Tidecourt has no harbours or boats here, only its land army.
+ * Dry Highlands: no water at all, and almost no cover: open ground from base to base, with the one
+ * rift in the middle. Two small copses sit far out on the top and bottom edges, off the lanes,
+ * so the fighting happens in the open (bad ground for the Thornwild), and the bases sit far apart,
+ * so a rush has a long walk. Tidecourt has no harbours
+ * or boats here, only its land army.
  */
 export const DRY_HIGHLANDS: OwMap = shrink({
   id: 'dry-highlands',
   name: 'Dry Highlands',
   width: W,
   height: H,
-  terrain: [
-    ...pair('forest', blob(700, 380, 190, 120)),
-    ...pair('forest', blob(1000, 1150, 140, 200)),
-    ...pair('forest', blob(1180, 560, 120, 150)),
-    ...pair('forest', blob(400, 1350, 160, 100)),
-  ],
+  terrain: [...pair('forest', blob(380, 1420, 150, 90)), ...pair('forest', blob(900, 160, 150, 80))],
   starts: [
-    { x: 510, y: 830 },
-    { x: W - 510, y: H - 830 },
+    { x: 330, y: 830 },
+    { x: W - 330, y: H - 830 },
   ],
   rifts: [{ x: W / 2, y: H / 2 }],
 });
@@ -269,8 +267,9 @@ const creekPath = [
 const creek = ribbon(creekPath, 34 / SHRINK);
 
 /**
- * Deepwood: forest everywhere but for a few clearings, two with lakes, joined by trails. Two small
- * ponds sit in the trees, and a thin creek feeds each lake glade.
+ * Deepwood: forest everywhere but for a few clearings, two with lakes, joined by trails. The
+ * rift's clearing is small, so a fight for it spills into the trees (the Thornwild's home ground).
+ * Two small ponds sit in the trees, and a thin creek feeds each lake glade.
  */
 export const DEEPWOOD: OwMap = shrink({
   id: 'deepwood',
@@ -279,10 +278,10 @@ export const DEEPWOOD: OwMap = shrink({
   height: H,
   terrain: [
     { kind: 'forest', points: poly(0, 0, W, 0, W, H, 0, H) },
-    { kind: 'clearing', points: blob(mid.x, mid.y, 200, 170) },
+    { kind: 'clearing', points: blob(mid.x, mid.y, 110, 95) },
     ...pair('clearing', blob(homeGlade.x, homeGlade.y, 290, 260)),
     ...pair('clearing', blob(lakeGlade.x, lakeGlade.y, 260, 200)),
-    ...pair('clearing', blob(sideGlade.x, sideGlade.y, 170, 140)),
+    ...pair('clearing', blob(sideGlade.x, sideGlade.y, 120, 100)),
     ...pair('clearing', strip(homeGlade, lakeGlade, 80 / SHRINK)),
     ...pair('clearing', strip(homeGlade, sideGlade, 80 / SHRINK)),
     ...pair('clearing', strip(lakeGlade, mid, 80 / SHRINK)),
