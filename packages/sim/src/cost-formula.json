@@ -28,6 +28,6 @@
     -3.1399, 0.7061, 0.524, 0.1151, 1.4, 1.2132, 0.213, 0.3098, 0, 0.2141, 0.3, 0.1626, 0.15, 0.0112, 0.4168,
     0.1021, 0.1, -0.1221, 0.2461, 0.2534
   ],
-  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant \u2212 ln 2).",
-  "chimeraScale": 1.715
+  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant \u2212 ln 2). chimeraScale 1.05 on 2026-12-29 (composed Chimeras: 1.1 gave 0.455, 1.25 gave 0.305).",
+  "chimeraScale": 1.05
 }
