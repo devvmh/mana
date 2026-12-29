@@ -32,6 +32,8 @@ async function vsComputer(page: Page, name: string) {
 }
 
 test('two players on two devices: create, invite, play, reconnect', async ({ browser }) => {
+  // Two browsers, a server round-trip per move and a reconnect: it runs 20–40 s, near the default limit.
+  test.setTimeout(60_000);
   const ana = await (await browser.newContext()).newPage();
   const bo = await (await browser.newContext()).newPage();
 
