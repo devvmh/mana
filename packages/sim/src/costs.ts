@@ -18,6 +18,7 @@ import {
   convertTargets,
   costField,
   type CostField,
+  DAMAGE_TABLE,
   dist,
   exactClearance,
   gaitOf,
@@ -388,9 +389,23 @@ export const FORMULA_FEATURES = [
   // Ranged (range over 100): a premium on top of the range curve, which the skirmishes underrate.
   'ranged',
   ...COMBAT_KEYWORDS,
+  // Attack types other than melee and ranged.
+  'magic',
+  'siege',
+  'antiair',
+  // Water only (ships, sea beasts), and land-and-water (swimmers).
+  'naval',
+  'amphibious',
+  // Its own multipliers: against fliers (flak) and anything on the water, over what its attack
+  // type would do, and ln of its multiplier against buildings.
+  'vsAir',
+  'vsNaval',
+  'ln vsBuildings',
 ] as const;
-type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'>;
+type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'> &
+  Partial<Pick<UnitDef, 'attackType' | 'domain' | 'vsAir' | 'vsNaval' | 'vsBuildings'>>;
 export function features(d: Stats): number[] {
+  const type = d.attackType ?? 'melee';
   return [
     1,
     Math.log(d.hp),
@@ -401,6 +416,14 @@ export function features(d: Stats): number[] {
     d.armor === 'heavy' ? 1 : 0,
     d.range > 100 ? 1 : 0,
     ...COMBAT_KEYWORDS.map((k) => (d.keywords.includes(k) ? 1 : 0)),
+    type === 'magic' ? 1 : 0,
+    type === 'siege' ? 1 : 0,
+    type === 'antiair' ? 1 : 0,
+    d.domain === 'naval' ? 1 : 0,
+    d.domain === 'amphibious' ? 1 : 0,
+    d.vsAir !== undefined ? d.vsAir - DAMAGE_TABLE[type].air : 0,
+    d.vsNaval !== undefined ? d.vsNaval - 1 : 0,
+    Math.log(d.vsBuildings ?? 1),
   ];
 }
 

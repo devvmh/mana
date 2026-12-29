@@ -6,8 +6,8 @@
  * Its starting army is drawn from its own fighters, worth the same as a real faction's start.
  * If the formula is right, no feature should predict whether a Chimera wins.
  */
-import { CONCORD, type FactionData, registerFaction, THORNWILD, type UnitDef } from '@mana/engine';
-import { COMBAT_KEYWORDS, type CostFormula, formulaCost } from './costs.ts';
+import { CONCORD, type FactionData, registerFaction, THORNWILD } from '@mana/engine';
+import { COMBAT_KEYWORDS, type CostFormula, features, FORMULA_FEATURES, formulaCost } from './costs.ts';
 
 /** mulberry32: a small seeded random source. */
 export function rand(seed: string): () => number {
@@ -29,7 +29,7 @@ type UnitData = FactionData['units'][number];
 export function randomUnit(
   r: () => number,
   id: string,
-  kind: 'ground' | 'air' | 'naval',
+  kind: 'ground' | 'air' | 'naval' | 'amphibious',
   f: CostFormula,
 ): UnitData {
   const air = kind === 'air';
@@ -57,10 +57,25 @@ export function randomUnit(
     const k = pick(r, allowed);
     if (!keywords.includes(k)) keywords.push(k);
   }
-  const stats = { hp, attack, move, range, air, armor, keywords } as Pick<
-    UnitDef,
-    'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'
-  >;
+  // Its own multipliers, now and then: flak, against anything on the water, against buildings.
+  const vsAir = !air && r() < 0.2 ? Math.round((0.5 + r() * 2) * 10) / 10 : undefined;
+  const vsNaval = r() < 0.2 ? Math.round((1 + r()) * 10) / 10 : undefined;
+  const vsBuildings = r() < 0.15 ? Math.round((1.5 + r() * 2.5) * 10) / 10 : undefined;
+  const domain = naval ? 'naval' : kind === 'amphibious' ? 'amphibious' : 'ground';
+  const stats = {
+    hp,
+    attack,
+    move,
+    range,
+    air,
+    armor,
+    keywords,
+    attackType,
+    domain,
+    vsAir,
+    vsNaval,
+    vsBuildings,
+  } as Parameters<typeof formulaCost>[1];
   return {
     id,
     name: `Chimera ${id.split('-').pop()}`,
@@ -73,8 +88,11 @@ export function randomUnit(
     attackType,
     armor,
     air,
-    domain: naval ? 'naval' : 'ground',
+    domain,
     keywords,
+    ...(vsAir !== undefined ? { vsAir } : {}),
+    ...(vsNaval !== undefined ? { vsNaval } : {}),
+    ...(vsBuildings !== undefined ? { vsBuildings } : {}),
     bulky: false,
     sovereign: false,
     builder: false,
@@ -85,6 +103,12 @@ export function randomUnit(
     blurb: '',
   };
 }
+
+/** Formula terms the Chimera fit reports as averages over a Chimera's fighters. */
+const NEW_TERMS = ['magic', 'siege', 'antiair', 'naval', 'amphibious', 'vsAir', 'vsNaval', 'ln vsBuildings'];
+const featureStats = (u: UnitData) =>
+  ({ ...u, air: !!u.air, keywords: u.keywords ?? [] }) as Parameters<typeof formulaCost>[1];
+const featuresOf = (u: UnitData) => features(featureStats(u));
 
 /** What a Chimera drew: the regression's inputs. */
 export type ChimeraFeatures = Record<string, number>;
@@ -112,11 +136,22 @@ export function makeChimera(
   const r = rand(seed);
   const chassis = pick(r, (opts.chassis ?? CHASSIS) as readonly Chassis[]);
   const buildingsChassis = chassis === 'buildings';
-  // Fighters: four on the ground and a flier, all random, priced by the formula.
-  const ground = [0, 1, 2, 3].map((i) => randomUnit(r, `chi-u${i}`, 'ground', f));
+  // Fighters: four on the surface (now and then a ship or a swimmer) and a flier, all random,
+  // priced by the formula. Each Chimera's prices are then nudged up or down together (up to
+  // ±35%), so the fit can measure what a price change is worth in score.
+  const surface = (): 'ground' | 'naval' | 'amphibious' => {
+    const x = r();
+    return x < 0.15 ? 'naval' : x < 0.3 ? 'amphibious' : 'ground';
+  };
+  const ground = [0, 1, 2, 3].map((i) => randomUnit(r, `chi-u${i}`, surface(), f));
   const flier = randomUnit(r, 'chi-u4', 'air', f);
   const fighters = [...ground, flier];
+  const jitter = Math.exp((r() * 2 - 1) * 0.35);
+  for (const u of fighters) u.cost = Math.max(0.5, Math.round(u.cost * jitter * 2) / 2);
   const g = ground.map((u) => u.id);
+  // Ships launch from water: at the Bridge (with buildings), or from an Elder by the shore.
+  const ships = ground.filter((u) => u.domain === 'naval').map((u) => u.id);
+  const land = g.filter((id) => !ships.includes(id));
   const sov: UnitData = {
     ...part(CONCORD.units, (u) => !!u.sovereign, 'chi-sovereign'),
     name: 'Chimera Sovereign',
@@ -136,13 +171,13 @@ export function makeChimera(
       ...(trains.length ? { trains } : {}),
     });
     buildings = [
-      role('hall', ['chi-builder', g[0]!, g[1]!]),
-      role('barracks', g),
+      role('hall', ['chi-builder', ...land.slice(0, 2)]),
+      role('barracks', land),
       role('aerie', [flier.id]),
       role('granary', []),
       role('riftStone', []),
       { ...role('riftAnchor', []), upgradeOf: 'chi-riftStone' },
-      role('bridge', []),
+      role('bridge', ships),
     ];
   } else {
     // No buildings: the Sovereign calls up Elders (and a few fighters), Elders the rest.
@@ -160,6 +195,8 @@ export function makeChimera(
     strideForest: r() < 0.25,
     strideBeach: r() < 0.25,
     strideWater: r() < 0.25,
+    // Without buildings there are no bridges: it always embarks from any shore.
+    embarkAnywhere: !buildingsChassis || r() < 0.5,
     delverMove2: r() < 0.25,
     hellsworn: r() < 0.25,
     offering: r() < 0.25,
@@ -169,12 +206,17 @@ export function makeChimera(
   if (traits.claimsRifts) sov.keywords = [...(sov.keywords ?? []), 'rite'];
   // An even start, like the real factions: random fighters up to the budget, the rest as mana.
   // Valuable faction traits are paid for out of the start (cost-formula.json `traits`).
-  const traitCost = Object.entries(traits).reduce((t, [k, on]) => t + (on ? (f.traits?.[k] ?? 0) : 0), 0);
+  const traitCost = Object.entries({ ...traits, buildings: buildingsChassis }).reduce(
+    (t, [k, on]) => t + (on ? (f.traits?.[k] ?? 0) : 0),
+    0,
+  );
   const budget = START_VALUE - HALL_VALUE - helper.cost - traitCost;
   const battle: string[] = [];
   let spent = 0;
+  // (Ships aren't in it: a start is on land.)
+  const starters = fighters.filter((u) => u.domain !== 'naval');
   for (let misses = 0; misses < 6;) {
-    const u = pick(r, fighters);
+    const u = pick(r, starters);
     if (spent + u.cost <= budget - 1) {
       battle.push(u.id);
       spent += u.cost;
@@ -190,7 +232,7 @@ export function makeChimera(
     forestGuard: traits.forestGuard,
     pact: traits.pact,
     claimsRifts: traits.claimsRifts,
-    embark: buildingsChassis ? 'bridge' : 'anywhere',
+    embark: traits.embarkAnywhere ? 'anywhere' : 'bridge',
     stride: [
       ...(traits.strideForest ? (['forest'] as const) : []),
       ...(traits.strideBeach ? (['beach'] as const) : []),
@@ -227,6 +269,20 @@ export function makeChimera(
     ),
     ranged: fighters.filter((u) => u.range > 100).length / fighters.length,
     heavy: fighters.filter((u) => u.armor === 'heavy').length / fighters.length,
+    // The newer formula terms, averaged over its fighters (the formula's own feature values).
+    ...Object.fromEntries(
+      NEW_TERMS.map((name) => {
+        const j = (FORMULA_FEATURES as readonly string[]).indexOf(name);
+        const mean = fighters.reduce((t, u) => t + featuresOf(u)[j]!, 0) / fighters.length;
+        return [name, mean];
+      }),
+    ),
+    // How far its prices were nudged from the formula (ln): what a price change is worth.
+    priceLevel:
+      fighters.reduce(
+        (t, u) => t + Math.log(u.cost / (formulaCost(f, featureStats(u)) * (f.chimeraScale ?? 1))),
+        0,
+      ) / fighters.length,
   };
   return { data, features };
 }

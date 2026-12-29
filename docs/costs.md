@@ -190,6 +190,18 @@ The same 99 Chimeras again: mean **0.579**, and nothing flagged at |z| > 3:
 
 Starting mana's effect came out at −0.017 this time, so the conversion rate is shaky: ambush and the traits moved about halfway. No real price changes yet.
 
+## Every trait in the formula (29 December 2026)
+
+The formula now has a term for every trait a fighter can have, not only stats and combat keywords: **attack type** (magic, siege, anti-air; melee and ranged were already in), **water only** (ships, sea beasts), **amphibious**, and a unit's own multipliers (**vsAir** over its attack type's, **vsNaval**, ln **vsBuildings**). The Chimeras now draw all of them: a surface fighter is a ship 15% of the time and a swimmer 15% (ships launch from the Chimera's Bridge, or an Elder by the shore, and aren't in the starting army), and multipliers turn up now and then. Embarking from any shore is a drawn trait too. Carrying is gone from the game (no unit used it).
+
+Each Chimera's prices are also nudged together, up or down by up to 35% (`priceLevel`, the mean ln of price over formula). That measures directly what a price change is worth: **1.136 score per ln of price** (z −17.7), which replaces the starting-mana estimate the earlier conversions leaned on. Faction traits are turned into mana at 1.136 / 30 = **0.038 score per mana** (a 30-mana starting army).
+
+159 Chimeras (seed `terms`), mean 0.454. Effects with |z| ≥ 2: Dash −0.47 (z −4.2), water only −0.41 (−3.7), vsAir +0.23 (+3.0), embarking anywhere −0.12 (−2.9), Ambush −0.22 (−2.5).
+
+**Formula update.** Each effect turned into log price (effect / 1.136) and shrunk by z²/(z²+1), so weak readings move little; then re-anchored so the real units cost what they do now on average. A pure upside can't make a unit cheaper: Dash, Ambush and Camouflage go to 0 (they measured negative, which says the bots underuse them, not that they hurt), and vsNaval and vsBuildings stay 0. Biggest changes: water only **−0.335**, vsAir **+0.179** per point over the attack type's, magic **+0.099**, burn 0.10 → 0.24, swarm 0.16 → 0.03, amphibious +0.064. Faction traits in the generator: beach and forest stride 1 mana each (down from 2), Delvers that move 2: 3 (up from 2), a Chimera with buildings 1 mana cheaper, the rest 0 (embarking anywhere measured −3 but is a pure upside).
+
+Real units by formula, before → now (prices unchanged): Leviathan 20.2 → **15.4** (price 9), Gryphon 11.2 → 9.9 (6), Pyromancer 6.3 → 7.7 (8), Siren 2.5 → 2.8 (4), Thresher 3.0 → 2.1 (4), Wolfkin 1.9 → 1.4 (2). The Leviathan is still the furthest under its formula; how much a ship is worth depends heavily on the map's water, which the formula can only average.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
