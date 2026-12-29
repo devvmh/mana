@@ -37,7 +37,7 @@ export const KEYWORD_TEXT: Record<string, string> = {
   deck: 'Fighting deck: each unit aboard can attack from it once a turn, with its own weapon and range; strikes back hit the carrier',
   heal: 'Heal: an action that restores HP to wounded friends nearby',
   convert: 'Convert: an action that takes over a badly wounded enemy',
-  burn: 'Burn: leaves the ground on fire for two turns (any ground unit ending a turn inside takes damage, your own too). Can also attack open ground to set it alight ("Set fire"). Fire does double to flammable things',
+  burn: 'Burn: leaves the ground on fire for two turns (any ground unit walking through it or ending a turn inside takes damage once a turn, your own too). Can also attack open ground to set it alight ("Set fire"). Fire does double to flammable things',
   flammable: 'Flammable: fire (Burn attacks and burning ground) does double damage to it',
 };
 

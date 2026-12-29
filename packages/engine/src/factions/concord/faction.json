@@ -66,7 +66,7 @@
       "attackType": "ranged",
       "armor": "light",
       "vsBuildings": 1.5,
-      "cost": 8,
+      "cost": 10,
       "blurb": "Long-range archers. Good against fliers."
     },
     {
@@ -82,7 +82,7 @@
       "armor": "light",
       "keywords": ["stiff"],
       "vsBuildings": 1.5,
-      "cost": 4,
+      "cost": 6,
       "blurb": "Whips up gales that tear fliers from the sky. Weak against ground troops."
     },
     {
@@ -219,7 +219,6 @@
       "sky-longbow",
       "sky-longbow",
       "sky-longbow",
-      "sky-spearman",
       "sky-spearman",
       "sky-spearman",
       "sky-spearman"

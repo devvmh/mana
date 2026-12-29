@@ -66,7 +66,7 @@
       "attack": 4,
       "attackType": "antiair",
       "armor": "light",
-      "cost": 6,
+      "cost": 8,
       "blurb": "Barbed harpoons on long lines. Deadly against fliers, poor against ground troops."
     },
     {
@@ -81,7 +81,7 @@
       "attackType": "magic",
       "armor": "light",
       "keywords": ["heal", "stiff"],
-      "cost": 4,
+      "cost": 6,
       "blurb": "Heals nearby friends (an action instead of attacking). Wades through water. Never strikes back.",
       "domain": "amphibious"
     },
@@ -98,7 +98,7 @@
       "armor": "light",
       "domain": "amphibious",
       "keywords": ["convert", "stiff"],
-      "cost": 6,
+      "cost": 8,
       "blurb": "Sings a badly wounded enemy (40% HP or less, not a Sovereign) over to your side."
     },
     {
@@ -115,7 +115,7 @@
       "domain": "naval",
       "keywords": ["splash", "stiff"],
       "vsAir": 0.8,
-      "cost": 14,
+      "cost": 18,
       "blurb": "A war-beast of the deep. Water only: shells shores and buildings from the river."
     },
     {
@@ -220,15 +220,13 @@
       "tide-harpooner",
       "tide-harpooner",
       "tide-harpooner",
-      "tide-harpooner",
-      "tide-reefguard",
       "tide-reefguard",
       "tide-reefguard",
       "tide-reefguard",
       "tide-priest",
       "tide-siren"
     ],
-    "mana": 4,
+    "mana": 6,
     "home": "water",
     "hall": {
       "defId": "tide-hall",

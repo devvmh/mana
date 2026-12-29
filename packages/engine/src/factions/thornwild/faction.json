@@ -64,7 +64,7 @@
       "attack": 4,
       "attackType": "ranged",
       "armor": "light",
-      "cost": 6,
+      "cost": 8,
       "blurb": "Spits barbed thorns from cover. Good against fliers."
     },
     {
@@ -125,13 +125,12 @@
       "thorn-spitter",
       "thorn-spitter",
       "thorn-spitter",
-      "thorn-spitter",
       "thorn-treewalker",
       "thorn-treewalker",
       "thorn-wolfkin",
       "thorn-wolfkin"
     ],
-    "mana": 4,
+    "mana": 2,
     "home": "forest",
     "army": [
       {
