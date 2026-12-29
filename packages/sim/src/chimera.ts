@@ -1,9 +1,9 @@
 /**
  * The Chimera: a new random faction for every series of games, to check that the cost formula
- * prices features fairly. It takes one real faction's chassis (buildings, economy, Builder,
- * Sovereign and helpers like Elders and Fishing Boats), swaps every fighting unit for a random one
- * in the same slot (same building, same call-up list, same place in the starting army; ships stay
- * ships, fliers stay fliers), draws random faction traits, and prices each unit by the formula.
+ * prices features fairly. It's composed, not borrowed: one of two chassis (with buildings: a
+ * Hall, a Builder, a barracks, an Aerie and the rest; or without: Elders call units up), five
+ * random fighters priced by the formula, a carrier, and faction traits each drawn on their own.
+ * Its starting army is drawn from its own fighters, worth the same as a real faction's start.
  * If the formula is right, no feature should predict whether a Chimera wins.
  */
 import {
@@ -12,18 +12,10 @@ import {
   type FactionData,
   registerFaction,
   THORNWILD,
-  TIDECOURT,
   UNIT_DEFS,
   type UnitDef,
 } from '@mana/engine';
 import { COMBAT_KEYWORDS, type CostFormula, formulaCost } from './costs.ts';
-
-export const CHASSIS: Record<string, FactionData> = {
-  concord: CONCORD,
-  cinder: CINDER,
-  tidecourt: TIDECOURT,
-  thornwild: THORNWILD,
-};
 
 /** mulberry32: a small seeded random source. */
 export function rand(seed: string): () => number {
@@ -112,6 +104,20 @@ const fights = (u: UnitData) =>
 /** What a Chimera drew: the regression's inputs. */
 export type ChimeraFeatures = Record<string, number>;
 
+/** The two chassis: a faction with buildings (a Hall, a Builder) or without (Elders call units up). */
+export const CHASSIS = ['buildings', 'none'] as const;
+export type Chassis = (typeof CHASSIS)[number];
+
+/** Every full game starts worth this much: army, mana, helpers and the Hall (or no buildings). */
+const START_VALUE = 72;
+const HALL_VALUE = 6;
+
+/** A part copied from a real faction under a Chimera id (a Builder, an Elder, a Raft, a building). */
+const part = <T extends { id: string }>(xs: readonly T[], find: (x: T) => boolean, id: string): T => ({
+  ...structuredClone(xs.find(find)!),
+  id,
+});
+
 /** A fresh Chimera from a seed: registered as faction 'chimera', ready for newMatch. */
 export function makeChimera(
   seed: string,
@@ -119,37 +125,54 @@ export function makeChimera(
   opts: { chassis?: string[]; boats?: boolean } = {},
 ): { data: FactionData; features: ChimeraFeatures } {
   const r = rand(seed);
-  const chassisId = pick(r, opts.chassis ?? Object.keys(CHASSIS));
-  const base = structuredClone(CHASSIS[chassisId]!) as FactionData;
-  const pre = base.units[0]!.id.split('-')[0]!;
-  const rename = (id: string) => `chi-${id.slice(pre.length + 1)}`;
-  // Every fighter becomes a random unit in the same slot.
-  const swap = new Map<string, string>();
-  const units: UnitData[] = [];
-  let n = 0;
-  for (const u of base.units) {
-    if (!fights(u)) {
-      units.push({ ...u, id: rename(u.id), trains: (u.trains ?? []).map((t) => t) });
-      continue;
-    }
-    const kind = u.air ? 'air' : u.domain === 'naval' ? 'naval' : 'ground';
-    const id = `chi-u${n++}`;
-    swap.set(u.id, id);
-    units.push(randomUnit(r, id, kind, f));
+  const chassis = pick(r, (opts.chassis ?? CHASSIS) as readonly Chassis[]);
+  const buildingsChassis = chassis === 'buildings';
+  // Fighters: four on the ground and a flier, all random, priced by the formula.
+  const ground = [0, 1, 2, 3].map((i) => randomUnit(r, `chi-u${i}`, 'ground', f));
+  const flier = randomUnit(r, 'chi-u4', 'air', f);
+  const fighters = [...ground, flier];
+  const g = ground.map((u) => u.id);
+  // A carrier, so water maps can be crossed: a Raft (launched from a Bridge, or called up by an Elder).
+  const carrier = { ...part(CINDER.units, (u) => u.id === 'cin-raft', 'chi-carrier'), name: 'Raft' };
+  const sov: UnitData = {
+    ...part(CONCORD.units, (u) => !!u.sovereign, 'chi-sovereign'),
+    name: 'Chimera Sovereign',
+    keywords: [],
+    trains: [],
+  };
+  delete sov.vsBuildings;
+  const units: UnitData[] = [sov, ...fighters, carrier];
+  let buildings: FactionData['buildings'] = [];
+  let helper: UnitData;
+  if (buildingsChassis) {
+    helper = { ...part(CONCORD.units, (u) => !!u.builder, 'chi-builder'), name: 'Builder' };
+    delete helper.vsBuildings;
+    const role = (r0: string, trains: string[]) => ({
+      ...part(CONCORD.buildings ?? [], (b) => b.role === r0, `chi-${r0}`),
+      ...(trains.length ? { trains } : {}),
+    });
+    buildings = [
+      role('hall', ['chi-builder', g[0]!, g[1]!]),
+      role('barracks', g),
+      role('aerie', [flier.id]),
+      role('granary', []),
+      role('riftStone', []),
+      { ...role('riftAnchor', []), upgradeOf: 'chi-riftStone' },
+      role('bridge', [carrier.id]),
+    ];
+  } else {
+    // No buildings: the Sovereign calls up Elders (and a few fighters), Elders the rest.
+    helper = { ...part(THORNWILD.units, (u) => u.id === 'thorn-elder', 'chi-elder'), name: 'Elder' };
+    helper.trains = [...g, carrier.id];
+    sov.trains = ['chi-elder', g[3]!, flier.id];
   }
-  const map = (id: string) => swap.get(id) ?? rename(id);
-  for (const u of units) u.trains = (u.trains ?? []).map(map);
-  const buildings = (base.buildings ?? []).map((b) => ({
-    ...b,
-    id: rename(b.id),
-    trains: (b.trains ?? []).map(map),
-    ...(b.upgradeOf ? { upgradeOf: rename(b.upgradeOf) } : {}),
-  }));
-  // Faction traits, each drawn independently.
+  units.push(helper);
+  // Faction traits, each drawn independently. (No buildings means no Rift Anchor: the Rite is its
+  // second gate, so it always claims rifts.)
   const traits = {
     forestGuard: r() < 0.5 ? 1 : 0,
     pact: r() < 0.25,
-    claimsRifts: chassisId === 'thornwild' || r() < 0.2,
+    claimsRifts: !buildingsChassis || r() < 0.2,
     strideForest: r() < 0.25,
     strideBeach: r() < 0.25,
     strideWater: r() < 0.25,
@@ -157,30 +180,39 @@ export function makeChimera(
     hellsworn: r() < 0.25,
     offering: r() < 0.25,
     cleansing: r() < 0.25,
+    wanderingGate: r() < 0.25,
   };
-  // Pricing boats: the chassis keeps its carrier (Raft, Galley) at a random price, 3 to 20 mana,
-  // or (one time in four) goes without, so a fit can find the price where it's worth its cost.
+  if (traits.claimsRifts) sov.keywords = [...(sov.keywords ?? []), 'rite'];
+  // Pricing boats: the carrier at a random price, 3 to 20 mana, or (one time in four) none at all,
+  // so a fit can find the price where it's worth its cost.
   const boatFeatures: ChimeraFeatures = {};
-  const boat = opts.boats ? units.find((u) => (u.keywords ?? []).includes('carry')) : undefined;
-  if (boat) {
+  if (opts.boats) {
     if (r() < 0.25) {
-      for (const b of buildings) b.trains = b.trains.filter((t) => t !== boat.id);
-      for (const u of units) u.trains = (u.trains ?? []).filter((t) => t !== boat.id);
-      boatFeatures[`boat:${chassisId}`] = 0;
+      for (const b of buildings) b.trains = (b.trains ?? []).filter((t) => t !== carrier.id);
+      for (const u of units) u.trains = (u.trains ?? []).filter((t) => t !== carrier.id);
+      boatFeatures.boat = 0;
     } else {
-      boat.cost = Math.round(Math.exp(Math.log(3) + r() * (Math.log(20) - Math.log(3))));
-      boatFeatures[`boat:${chassisId}`] = 1;
-      boatFeatures[`boatCost:${chassisId}`] = boat.cost;
+      carrier.cost = Math.round(Math.exp(Math.log(3) + r() * (Math.log(20) - Math.log(3))));
+      boatFeatures.boat = 1;
+      boatFeatures.boatCost = carrier.cost;
     }
   }
-  const sov = units.find((u) => u.sovereign)!;
-  if (traits.claimsRifts && !(sov.keywords ?? []).includes('rite'))
-    sov.keywords = [...(sov.keywords ?? []), 'rite'];
+  // An even start, like the real factions: random fighters up to the budget, the rest as mana.
+  const budget = START_VALUE - HALL_VALUE - helper.cost;
+  const battle: string[] = [];
+  let spent = 0;
+  for (let misses = 0; misses < 6;) {
+    const u = pick(r, fighters);
+    if (spent + u.cost <= budget - 2) {
+      battle.push(u.id);
+      spent += u.cost;
+    } else misses++;
+  }
   const data: FactionData = {
-    ...base,
+    ...structuredClone(CONCORD),
     id: 'chimera',
     name: 'Chimera',
-    blurb: `Generated from ${seed} on the ${chassisId} chassis.`,
+    blurb: `Generated from ${seed}, ${buildingsChassis ? 'with buildings' : 'without buildings'}.`,
     units,
     buildings,
     forestGuard: traits.forestGuard,
@@ -192,26 +224,28 @@ export function makeChimera(
       ...(traits.strideWater ? (['water'] as const) : []),
     ],
     start: {
-      ...base.start,
-      ...(base.start.hall ? { hall: { ...base.start.hall, defId: rename(base.start.hall.defId) } } : {}),
-      army: base.start.army.map((a) => ({ ...a, defId: map(a.defId) })),
-      ...(base.start.battle ? { battle: base.start.battle.map(map) } : {}),
+      mana: budget - spent,
+      home: 'land',
+      ...(buildingsChassis ? { hall: { defId: 'chi-hall', dx: -150, dy: 0 } } : {}),
+      army: [
+        { defId: 'chi-sovereign', dx: -60, dy: 0 },
+        { defId: helper.id, dx: -90, dy: -80 },
+      ],
+      battle,
     },
     hell: {
-      ...base.hell,
       delverMove: traits.delverMove2 ? 2 : null,
       hellsworn: traits.hellsworn,
       offering: traits.offering,
       cleansing: traits.cleansing,
+      wanderingGate: traits.wanderingGate,
     },
   };
   registerFaction(data);
-  const fighters = units.filter(fights);
-  const startMana = base.start.army.reduce((t, a) => t + (UNIT_DEFS[map(a.defId)]?.cost ?? 0), 0);
   const features: ChimeraFeatures = {
-    [`chassis:${chassisId}`]: 1,
+    buildings: buildingsChassis ? 1 : 0,
     ...Object.fromEntries(Object.entries(traits).map(([k, v]) => [k, Number(v)])),
-    startMana,
+    startMana: budget - spent,
     ...Object.fromEntries(
       COMBAT_KEYWORDS.map((k) => [
         `kw:${k}`,
@@ -274,13 +308,11 @@ export type ChimeraRow = {
 
 /**
  * Linear model of a Chimera's score (wins + half the draws, over games) on what it drew, with a
- * light ridge and bootstrap errors. The Skyhold (concord) chassis is the baseline. A feature's
+ * light ridge and bootstrap errors. The without-buildings chassis is the baseline. A feature's
  * effect is how much having it (or, for shares and mana, one unit more of it) moves the score.
  */
 export function fitChimeras(rows: ChimeraRow[], boots = 200) {
-  const names = [...new Set(rows.flatMap((r) => Object.keys(r.features)))]
-    .filter((n) => n !== 'chassis:concord')
-    .sort();
+  const names = [...new Set(rows.flatMap((r) => Object.keys(r.features)))].sort();
   const X = rows.map((r) => [1, ...names.map((n) => r.features[n] ?? 0)]);
   const y = rows.map((r) => (r.wins + r.draws / 2) / r.games);
   const fit = (idx: number[]) => {

@@ -255,6 +255,29 @@ describe('new keywords', () => {
     r = r.ok ? applyOwCommand(r.state, { type: 'endTurn' }) : r;
     expect(r.ok && r.state.burns).toHaveLength(0);
   });
+
+  it('Burn: walking through fire burns too, but fire hurts a unit at most once a turn', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const spear = put(s, 'sky-spearman', 'p1', 300, 400);
+    const other = put(s, 'sky-spearman', 'p1', 300, 520);
+    s.burns = [{ id: 'f', owner: 'p2', pos: { x: 400, y: 400 }, r: 40, damage: 2, turnsLeft: 2 }];
+    const hp = spear.hp;
+    spear.movesLeft = 400; // room to walk back in
+    // Straight through the fire and out the far side.
+    let r = applyOwCommand(s, { type: 'move', unitId: spear.id, to: { x: 480, y: 400 } });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[spear.id]!.hp).toBe(hp - 2);
+    expect(r.events).toContainEqual(expect.objectContaining({ t: 'burned', unitId: spear.id, damage: 2 }));
+    // Back into it to end the turn there: no second burn this turn.
+    r = applyOwCommand(r.state, { type: 'move', unitId: spear.id, to: { x: 400, y: 400 } });
+    if (!r.ok) throw new Error(r.error);
+    r = applyOwCommand(r.state, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[spear.id]!.hp).toBe(hp - 2);
+    // A path that stays clear of the fire doesn't burn.
+    expect(r.state.units[other.id]!.hp).toBe(other.hp);
+  });
 });
 
 describe('siege power', () => {

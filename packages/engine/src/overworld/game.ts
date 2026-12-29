@@ -1276,6 +1276,27 @@ export function runOrders(s: OwState, events: OwEvent[]): void {
   }
 }
 
+/** Fire damage for a ground unit, at most once a turn: walking through a fire, or ending the turn in one. */
+function burnUnit(s: OwState, u: OwUnit, fire: { damage: number }[], events: OwEvent[]): void {
+  if (fire.length === 0 || u.burned || unitDef(u).air) return;
+  const dmg =
+    Math.max(...fire.map((f) => f.damage)) * (unitDef(u).keywords.includes('flammable') ? FIRE_MULT : 1);
+  u.hp -= dmg;
+  u.burned = true;
+  events.push({ t: 'burned', unitId: u.id, damage: dmg, killed: u.hp <= 0 });
+  if (u.hp <= 0) removeTarget(s, u.id, events);
+}
+
+/** Walking through fire burns too (friend's or foe's): any fire the path touches. */
+function burnAlong(s: OwState, u: OwUnit, path: Vec[], events: OwEvent[]): void {
+  const r = unitDef(u).radius;
+  const pts = path.length ? path : [u.pos];
+  const fire = (s.burns ?? []).filter((f) =>
+    pts.some((p, i) => (i === 0 ? dist(f.pos, p) : distToSegment(f.pos, pts[i - 1]!, p)) <= f.r + r),
+  );
+  burnUnit(s, u, fire, events);
+}
+
 /** One turn's walk along a standing order; false if there was no step to take. */
 function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]): boolean {
   const to = orderStep(s, u);
@@ -1288,6 +1309,8 @@ function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]): boolean {
   u.movedThisTurn = true;
   u.fortified = false;
   events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+  burnAlong(s, u, plan.path, events);
+  if (!s.units[u.id]) return true;
   if (dist(to, order) < 1) {
     delete u.order;
     events.push({ t: 'orderDone', unitId: u.id });
@@ -1544,6 +1567,7 @@ export function applyOwCommand(
         const m = applyOwCommand(s, { type: 'move', unitId: u.id, to }, { inPlace: true });
         if (!m.ok) return m;
         events.push(...m.events);
+        if (!s.units[u.id] || s.status !== 'playing') break; // burned to death on the way
       }
       const a = applyOwCommand(
         s,
@@ -1569,6 +1593,7 @@ export function applyOwCommand(
       u.movedThisTurn = true;
       u.fortified = false;
       events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+      burnAlong(s, u, plan.path, events);
       break;
     }
     case 'attack': {
@@ -1779,17 +1804,16 @@ export function applyOwCommand(
         }
       }
       // Burn: ground units ending their turn in fire take damage, whoever lit it (careless
-      // Pyromancers burn their own side too).
+      // Pyromancers burn their own side too), unless walking through a fire burned them already.
       for (const u of Object.values(s.units)) {
-        if (u.owner !== s.activePlayer || unitDef(u).air) continue;
-        const fire = (s.burns ?? []).filter((f) => dist(f.pos, u.pos) <= f.r + unitDef(u).radius);
-        if (fire.length === 0) continue;
-        const dmg =
-          Math.max(...fire.map((f) => f.damage)) *
-          (unitDef(u).keywords.includes('flammable') ? FIRE_MULT : 1);
-        u.hp -= dmg;
-        events.push({ t: 'burned', unitId: u.id, damage: dmg, killed: u.hp <= 0 });
-        if (u.hp <= 0) removeTarget(s, u.id, events);
+        if (u.owner !== s.activePlayer) continue;
+        burnUnit(
+          s,
+          u,
+          (s.burns ?? []).filter((f) => dist(f.pos, u.pos) <= f.r + unitDef(u).radius),
+          events,
+        );
+        delete u.burned;
       }
       // Enemy fire on this player's bridges burns them too.
       for (const b of Object.values(s.buildings)) {

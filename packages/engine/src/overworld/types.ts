@@ -161,6 +161,8 @@ export type OwUnit = {
   movesLeft: number;
   hasAttacked: boolean;
   movedThisTurn: boolean;
+  /** Fire already burned it this turn (walking through one): fire hurts at most once a turn. */
+  burned?: boolean | undefined;
   /** Fortified units take less damage: set when the unit ends its owner's turn without moving. */
   fortified: boolean;
   /**

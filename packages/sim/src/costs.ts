@@ -385,6 +385,8 @@ export const FORMULA_FEATURES = [
   'ln(1 + range/100)',
   'air',
   'heavy',
+  // Ranged (range over 100): a premium on top of the range curve, which the skirmishes underrate.
+  'ranged',
   ...COMBAT_KEYWORDS,
 ] as const;
 type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'>;
@@ -397,6 +399,7 @@ export function features(d: Stats): number[] {
     Math.log(1 + d.range / 100),
     d.air ? 1 : 0,
     d.armor === 'heavy' ? 1 : 0,
+    d.range > 100 ? 1 : 0,
     ...COMBAT_KEYWORDS.map((k) => (d.keywords.includes(k) ? 1 : 0)),
   ];
 }
