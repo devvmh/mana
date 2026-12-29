@@ -138,6 +138,26 @@ What's still flagged after calibration (|z| ≥ 2):
 - **`chassis:cinder`** (+0.29) and **`startMana`** (z = 5.6) come from the generator. Cinder's 6 starting Thrall slots become 6 random fighters, so that chassis starts with far more army. Next fix: scale the starting army to the chassis's original mana.
 - **Delvers that move 2** (+0.13) and **cleansing** (+0.11) are Hell traits worth pricing.
 
+## Lock-in before the navy (29 December 2026)
+
+Recorded after the price halving and the map changes (open Dry Highlands, thicker Deepwood, Lake Heart's home ponds), before embarked units replace boats.
+
+**Win rates** (normal bots, every pairing, both seats, 4 games each; win %):
+
+| Map            | Skyhold | Cinder | Tidecourt | Thornwild | Draws |
+| -------------- | ------- | ------ | --------- | --------- | ----- |
+| River Crossing | 38      | 72     | 31        | 53        | 2/64  |
+| River Delta    | 34      | 34     | 53        | 53        | 8/64  |
+| Dry Highlands  | 41      | 56     | 31        | 63        | 3/64  |
+| Lake Heart     | 59      | 22     | 50        | 44        | 8/64  |
+| Deepwood       | 31      | 44     | 41        | 75        | 3/64  |
+| Twin Isles     | 69      | 13     | 59        | 50        | 3/64  |
+| **Average**    | **45**  | **40** | **44**    | **56**    |       |
+
+**Chimera scale.** Chimeras are now composed from two chassis (with or without buildings) and start with the same value as the real factions, so the old scale (1.715, set when random starts made them stronger) left them far too weak: mean 0.07. The same 100 Chimeras (1,600 games each run) scored 0.455 at a scale of 1.1 and 0.305 at 1.25, and earlier runs gave 0.59 at 1.0. `chimeraScale` is now **1.05**.
+
+At 1.1 no feature reached |z| = 3, which passes the recalibration SOP. Closest: Fortify (−0.32, z −2.7), Escape (+0.33, z 2.7), ranged share (−0.25, z −2.5), and having buildings (+0.13, z 2.1).
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
@@ -153,3 +173,4 @@ Units and factions priced outside the formula on purpose. See the balance SOP.
 | ---------- | ------------------ | ----------------- | ---------- | -------------------- | ------------------------------------------------------------- |
 | 2026-12-26 | stats only         | 18                | 1,644      | not run              | none                                                          |
 | 2026-12-26 | stats and keywords | 18 + 30 generated | 4,644      | 0.655 (100 Chimeras) | overall scale; Delvers that move 2; Thornwild chassis; ranged |
+| 2026-12-29 | scale only (1.05)  | composed Chimeras | none       | 0.455 at 1.1 (100)   | none at abs(z) > 3                                            |
