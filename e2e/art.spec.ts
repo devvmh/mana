@@ -30,6 +30,10 @@ const SHARED = [
   'terrain-water',
   'terrain-forest',
   'terrain-scorch',
+  'terrain-flames-0',
+  'terrain-flames-1',
+  'terrain-flames-2',
+  'terrain-flames-3',
 ];
 
 function expected(id: string): string[] {

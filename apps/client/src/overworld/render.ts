@@ -6,6 +6,8 @@ import {
   seenBy,
   type OwEvent,
   type OwState,
+  burnable,
+  dist,
   type OwUnit,
   type PathResult,
   type TerrainPoly,
@@ -106,6 +108,31 @@ const TERRAIN_SCALE = 0.32;
 /** World units per texel for the edge bands. */
 const EDGE_SCALE = 0.16;
 
+/** The flame picture's frames (painted terrain), and how fast they flicker. */
+const FLAME_FRAMES = ['terrain-flames-0', 'terrain-flames-1', 'terrain-flames-2', 'terrain-flames-3'];
+const FLAME_FPS = 7;
+/** Burning ground is drawn in cells this size: the ones whose centre can burn. */
+const FIRE_CELL = 6;
+const burnCellCache = new Map<string, Vec[]>();
+
+/** The top-left corners of the cells inside a fire where the ground can burn (cached per fire). */
+function burnCells(s: OwState, f: { id: string; pos: Vec; r: number }): Vec[] {
+  const key = `${s.map.id}:${f.id}:${f.pos.x},${f.pos.y},${f.r}`;
+  const hit = burnCellCache.get(key);
+  if (hit) return hit;
+  const out: Vec[] = [];
+  const x0 = Math.floor((f.pos.x - f.r) / FIRE_CELL) * FIRE_CELL;
+  const y0 = Math.floor((f.pos.y - f.r) / FIRE_CELL) * FIRE_CELL;
+  for (let y = y0; y < f.pos.y + f.r; y += FIRE_CELL)
+    for (let x = x0; x < f.pos.x + f.r; x += FIRE_CELL) {
+      const c = { x: x + FIRE_CELL / 2, y: y + FIRE_CELL / 2 };
+      if (dist(c, f.pos) <= f.r && burnable(s.map, c)) out.push({ x, y });
+    }
+  if (burnCellCache.size > 200) burnCellCache.clear();
+  burnCellCache.set(key, out);
+  return out;
+}
+
 /** A painted figure's height as a share of its frame, by size class (docs/sprites.md). */
 export const figureShare = (radius: number) =>
   radius >= 18 ? 0.97 : radius >= 14 ? 0.88 : radius >= 12 ? 0.8 : 0.7;
@@ -126,6 +153,9 @@ export class OwRenderer {
   private readonly terrain = new Graphics({ label: 'terrain' });
   private readonly terrainMask = new Graphics({ label: 'terrain-mask' });
   private readonly overlay = new Graphics({ label: 'overlay' });
+  /** Burning ground: an animated flame picture per fire, masked to the ground that can burn. */
+  private readonly fires = new Container({ label: 'fires' });
+  private fireSprites = new Map<string, { sp: Sprite; mask: Graphics; phase: number }>();
   private readonly bodies = new Graphics({ label: 'bodies' });
   /** Team marks, drawn over everything (accessibility). */
   private readonly marks = new Graphics({ label: 'marks' });
@@ -143,6 +173,7 @@ export class OwRenderer {
     this.root.addChild(
       this.terrainMask,
       this.terrain,
+      this.fires,
       this.overlay,
       this.bodies,
       this.sprites,
@@ -226,24 +257,7 @@ export class OwRenderer {
     }
 
     this.drawFx(s, ui);
-    const scorch = artTexture('terrain-scorch');
-    for (const f of s.burns ?? []) {
-      if (scorch) {
-        // The decal's opaque disc is ~0.65 of its frame; size it so that matches the zone.
-        const k = (f.r * 2) / (scorch.width * 0.82);
-        this.overlay.circle(f.pos.x, f.pos.y, f.r * 1.15).fill({
-          texture: scorch,
-          textureSpace: 'global',
-          matrix: new Matrix(k, 0, 0, k, f.pos.x - (scorch.width * k) / 2, f.pos.y - (scorch.height * k) / 2),
-          alpha: Math.min(1, 0.55 + 0.15 * f.turnsLeft),
-        });
-        this.overlay.circle(f.pos.x, f.pos.y, f.r).stroke({ width: 2, color: 0xffa040, alpha: 0.5 });
-      } else
-        this.overlay
-          .circle(f.pos.x, f.pos.y, f.r)
-          .fill({ color: 0xff6a1a, alpha: 0.12 + 0.06 * f.turnsLeft })
-          .stroke({ width: 2, color: 0xffa040, alpha: 0.7 });
-    }
+    this.drawFires(s);
     for (const r of s.map.rifts) this.drawRift(r);
     // Thornwild: claimed rift sites (owner ring) and Rites (a brighter, double ring).
     for (const c of s.claims ?? []) {
@@ -406,8 +420,59 @@ export class OwRenderer {
     sp.tint = (255 << 16) | (gb << 8) | gb;
   }
 
+  /**
+   * Fires: the flame picture, shown only where the ground can burn (not on water, beaches or bridge
+   * decks; the engine's rule). Without art, an orange wash over the same ground.
+   */
+  private drawFires(s: OwState) {
+    const frames = FLAME_FRAMES.map((id) => artTexture(id));
+    const live = new Set<string>();
+    for (const f of s.burns ?? []) {
+      const cells = burnCells(s, f);
+      const alpha = Math.min(1, 0.6 + 0.2 * f.turnsLeft);
+      if (!frames[0]) {
+        for (const c of cells) this.overlay.rect(c.x, c.y, FIRE_CELL, FIRE_CELL);
+        this.overlay.fill({ color: 0xff6a1a, alpha: 0.2 + 0.08 * f.turnsLeft });
+        continue;
+      }
+      live.add(f.id);
+      let fire = this.fireSprites.get(f.id);
+      if (!fire) {
+        const mask = new Graphics();
+        for (const c of cells) mask.rect(c.x, c.y, FIRE_CELL, FIRE_CELL);
+        mask.fill(0xffffff);
+        const sp = new Sprite(frames[0]);
+        sp.anchor.set(0.5);
+        sp.mask = mask;
+        this.fires.addChild(mask, sp);
+        let phase = 0;
+        for (const ch of f.id) phase = (phase * 31 + ch.charCodeAt(0)) % 997;
+        fire = { sp, mask, phase };
+        this.fireSprites.set(f.id, fire);
+      }
+      // The picture's flames fill ~94% of its frame: size it so they cover the zone.
+      fire.sp.position.set(f.pos.x, f.pos.y);
+      fire.sp.width = fire.sp.height = (f.r * 2) / 0.94;
+      fire.sp.alpha = alpha;
+    }
+    for (const [id, fire] of this.fireSprites) {
+      if (live.has(id)) continue;
+      fire.sp.destroy();
+      fire.mask.destroy();
+      this.fireSprites.delete(id);
+    }
+  }
+
   /** Per-frame idle bob: only moves sprites, no redraw. */
   idle(t: number) {
+    // Flames flicker through their four frames, each fire out of step with the others.
+    if (this.fireSprites.size) {
+      const frames = FLAME_FRAMES.map((id) => artTexture(id));
+      for (const fire of this.fireSprites.values()) {
+        const tex = frames[Math.floor(t * FLAME_FPS + fire.phase) % frames.length];
+        if (tex) fire.sp.texture = tex;
+      }
+    }
     for (let i = 0; i < this.spriteCount; i++) {
       const b = this.bob[i];
       const sp = this.sprites.children[i];
