@@ -115,7 +115,8 @@ test('Tidecourt on River Delta: map pick, Heal button, Bridge in the build menu'
         ow: { map: { id: string }; units: Record<string, { defId: string; pos: { x: number; y: number } }> };
       },
   );
-  expect(s.ow.map.id).toBe('river-delta');
+  // Tidecourt brings a pond to its start, which tags the map's id (river-delta~w1).
+  expect(s.ow.map.id).toMatch(/^river-delta(~|$)/);
   const units = Object.values(s.ow.units);
   const priest = units.find((u) => u.defId === 'tide-priest')!;
   let at = await page.evaluate((v) => window.__mana!.worldToScreen(v), priest.pos);
