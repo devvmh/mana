@@ -11,12 +11,9 @@ import {
   type OwUnit,
   UNIT_DEFS,
   unloadSpots,
-  OW_MAPS,
-  planBridge,
-  canTrain,
-  dist,
   fromSheet,
 } from '../src/index.ts';
+import './carriers.ts';
 
 const put = (s: OwState, defId: string, owner: string, x: number, y: number) => {
   const d = UNIT_DEFS[defId]!;
@@ -60,7 +57,7 @@ function river(f1: string, boat: string) {
 
 describe('ferries', () => {
   it('a Raft carries five, no more, and all drown if it sinks', () => {
-    const { s, c, bank } = river('cinder', 'cin-raft');
+    const { s, c, bank } = river('cinder', 'test-raft');
     let st = s;
     const ids: string[] = [];
     for (let i = 0; i < 6; i++) {
@@ -91,20 +88,20 @@ describe('ferries', () => {
   });
 
   it("a Galley's riders fight from its deck, once each, with their own range; strikes back hit the Galley", () => {
-    const { s, c, bank } = river('concord', 'sky-galley');
+    const { s, c, bank } = river('concord', 'test-galley');
     let st = s;
     const bow = put(st, 'sky-longbow', 'p1', bank.x, bank.y - 4);
     const spear = put(st, 'sky-spearman', 'p1', bank.x, bank.y + 4);
     st = ok(st, { type: 'board', unitId: bow.id, carrierId: c.id });
     st = ok(st, { type: 'board', unitId: spear.id, carrierId: c.id });
     // The Ferry has no weapon of its own, but the Longbowman reaches 240 from its hull.
-    expect(UNIT_DEFS['sky-galley']!.attack).toBe(0);
+    expect(UNIT_DEFS['test-galley']!.attack).toBe(0);
     const ferry = st.units[c.id]!;
     const far = put(
       st,
       'thorn-wolfkin',
       'p2',
-      ferry.pos.x + UNIT_DEFS['sky-galley']!.radius + 200,
+      ferry.pos.x + UNIT_DEFS['test-galley']!.radius + 200,
       ferry.pos.y,
     );
     expect(attackableTargets(st, ferry).map((t) => t.id)).toEqual([far.id]);
@@ -125,14 +122,14 @@ describe('ferries', () => {
     const hit2 = r2.events.find((e) => e.t === 'attacked') as { riderId?: string; retaliation: number };
     expect(hit2.riderId).toBe(spear.id);
     expect(hit2.retaliation).toBeGreaterThan(0);
-    expect(r2.state.units[c.id]!.hp).toBe(UNIT_DEFS['sky-galley']!.hp - hit2.retaliation);
+    expect(r2.state.units[c.id]!.hp).toBe(UNIT_DEFS['test-galley']!.hp - hit2.retaliation);
     expect(aboard(r2.state.units[c.id]!).find((u) => u.id === spear.id)!.hp).toBe(
       UNIT_DEFS['sky-spearman']!.hp,
     );
   });
 
   it('reads an old save with a single rider', () => {
-    const { s, c, bank } = river('cinder', 'cin-raft');
+    const { s, c, bank } = river('cinder', 'test-raft');
     const t = put(s, 'cin-thrall', 'p1', bank.x, bank.y);
     delete s.units[t.id];
     (c as unknown as { cargo: OwUnit }).cargo = t;
@@ -140,34 +137,5 @@ describe('ferries', () => {
     const st = ok(s, { type: 'unload', carrierId: c.id, to: bank });
     expect(st.units[t.id]).toBeDefined();
     expect(st.units[c.id]!.cargo).toBeUndefined();
-  });
-});
-
-describe('bridges launch boats', () => {
-  it('with no far bank in reach, a bridge is a pier; once up, it launches a Raft', () => {
-    const m = newMatch({
-      seed: 'pier',
-      factions: { p1: 'cinder', p2: 'concord' },
-      map: OW_MAPS['twin-isles']!,
-    });
-    const s = m.ow;
-    s.activePlayer = 'p1';
-    s.mana.p1 = 50;
-    const builder = Object.values(s.units).find((u) => u.owner === 'p1' && UNIT_DEFS[u.defId]!.builder)!;
-    // Walk west from the builder to the island's shore, then 60 out to sea.
-    let x = builder.pos.x;
-    const y = builder.pos.y;
-    while (exactClearance(s.map, { x, y }, 'ground') >= 0 && x > 0) x -= 2;
-    const at = { x: x - 60, y };
-    const span = planBridge(s.map, at);
-    expect(span).not.toBeNull();
-    expect(dist(span!.b, at)).toBeLessThan(1);
-    builder.pos = { x: x + 20, y };
-    const st = ok(s, { type: 'build', unitId: builder.id, defId: 'cin-bridge', pos: at });
-    const pier = Object.values(st.buildings).find((b) => b.defId === 'cin-bridge')!;
-    pier.remaining = 0;
-    expect(canTrain(st, pier.id, 'cin-raft')).toBeNull();
-    const st2 = ok(st, { type: 'train', buildingId: pier.id, defId: 'cin-raft' });
-    expect(Object.values(st2.units).some((u) => u.defId === 'cin-raft')).toBe(true);
   });
 });

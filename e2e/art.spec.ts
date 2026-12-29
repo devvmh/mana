@@ -45,6 +45,7 @@ function expected(id: string): string[] {
     `${prefix}-delver`,
     `${prefix}-warden`,
     `${prefix}-gate`,
+    `${prefix}-boat`,
   ].filter((x) => !AWAITING_ART.has(x));
 }
 

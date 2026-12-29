@@ -134,9 +134,11 @@ Koster's four needs, applied:
   - **Heal:** action: restore HP to friendly units in a radius.
   - **Convert:** action: take control of a weakened enemy unit (expensive, rare).
   - **Hide:** invisible to enemies beyond a short range while in forest (needs fog of war).
-  - **Carry:** transports other units.
+  - **Carry:** transports other units (for mods: no faction fields a carrier now; land units embark instead).
 - **Air:** ignores terrain. Only ranged, magic, and anti-air attacks can hit it.
 - **Water:** naval units are restricted to water polygons. Amphibious units can use both.
+- **Embarking:** any land unit (not fliers, swimmers or Sovereigns' sea beasts) can take to the water in its faction's boat, for **1 mana**: from beside one of its own finished bridges, or, for Thornwild, from any shore. Embarking takes the rest of its move. Afloat it sails at a fixed **200**, behind a **heavy** hull (its own HP), and keeps its weapon and range, so archers shoot and Pyromancers burn from the water; it leaves on land what only works there (Fortify, Camouflage, calling up units, Rites, Foraging). It **lands** on any shore beside it, which also ends its move (it can still attack). Galleys, Rafts and the Thresher's saddle are gone: embarked units replaced them.
+- **Fighting on the water:** the Thresher (Thornwild) hits anything on the water at ×1.5, and the Leviathan's siege hits heavy hulls at ×1.2 from 260 away, so the water still belongs to Tidecourt (and its amphibious army needs no boats).
 - **Starting forces** are worth 20–30 mana, counting the Hall as 10 (the Sovereign is free): Skyhold a Hall, a Builder, 2 Spearmen and a Longbowman (31: the Longbowman is its anti-air, without which Cinder's Imps had a free hand); Cinder a Hall, a Builder, an Imp and 6 Thralls (25); Thornwild an Elder, 2 Thornspitters and a Treewalker (30). Tidecourt is 33 for now: a Hall, a Builder, 2 Reefguard and a Priest.
 - **Rebuilding the Hall:** if your Hall is destroyed, your Sovereign can raise it again (3 mana, 2 turns).
 - **Buildings** (all factions except Thornwild): placed anywhere valid with a circular footprint. A builder starts them, and they take N turns to complete (the builder must stay within range). They train units (cost mana, appear next turn) and give passive bonuses. Key economic buildings:
@@ -238,8 +240,8 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 ### Skyhold Concord: good, air-first, with solid support
 
 - **Fantasy:** knights of the high cliffs: gryphon riders, wind-callers, sky barges. Their ground and river troops are reliable, if unremarkable.
-- **Overworld:** down to earth, fortified, good builders: solid line infantry and archers behind walls. Air is their element (gryphons: fast, long move radius, fragile vs. anti-air), but not their whole story. River galleys are competent but not specialists.
-- **Sample roster:** Sovereign (the High Warden: Fortify, can fly briefly), Spearman (Fortify), Longbow, Gryphon Rider (Dash, Escape), Wind-Caller (pushes units back), Galley (naval, unarmed, carries 3, Fighting deck: those aboard attack from it with their own weapons and range; launched from a bridge or pier).
+- **Overworld:** down to earth, fortified, good builders: solid line infantry and archers behind walls. Air is their element (gryphons: fast, long move radius, fragile vs. anti-air), but not their whole story. On the water its infantry and archers embark from its bridges: competent, but not specialists.
+- **Sample roster:** Sovereign (the High Warden: Fortify, can fly briefly), Spearman (Fortify), Longbow, Gryphon Rider (Dash, Escape), Wind-Caller (pushes units back). Its land units embark from its bridges and piers to fight from the water.
 - **Hell twist (_Light-footed_):** Delvers move 2 instead of 1. Concord can scramble away from demon intent and reach deep wells for a single turn, then retreat.
 
 ### Tidecourt: good, water
@@ -262,7 +264,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 - **Fantasy:** feral clans, beast-shapers, walking groves. Nothing they make stays in one place.
 - **Overworld:** **no buildings at all.** Units are trained by mobile **Elders**: wandering trainer units that can each train one unit per turn within a short radius, at the normal cost, anywhere on the map. Thornwild has no base to raid, but losing an Elder hurts badly.
 - **No-building economy:** instead of Granaries, an Elder can spend its action to **Forage** in a forest (+0.5 Food this turn). Instead of a Rift Anchor, the Elder Mother can perform a costly **Rite** at a held Rift Stone that raises a second Gate-Shade.
-- **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, **Camouflage**), Stormcrow (air scout, Escape).
+- **Sample roster:** Sovereign (the Elder Mother, also a trainer), Elder (trainer), Wolfkin (fast melee, Dash, Persist), Thornspitter (ranged, Hide), Treewalker (slow heavy, Fortify, **Camouflage**), Stormcrow (air scout, Escape), Thresher (river shark: fast, water only, ×1.5 against anything on the water). Its land units embark from **any shore**, not just a bridge.
 - **Treewalkers and the forest:** a Treewalker starts hidden at a random wooded spot on its own side, within 600 of its start (the same spot, mirrored, for either seat). Thornwild starts in a wood laid at its map start, and Tidecourt in a pond, so every side starts the same distance from the enemy. **Camouflage:** in a forest, only enemies within 80 can attack it (archers can't pick it off from range), and its attacks from a forest draw no retaliation (a forest ambush). Until fog of war arrives (Hide), camouflaged units are drawn faded and leaf-ringed, but both players can see them.
 - **Hell twist (_Wandering Gate_):** the Thornwild Hellgate is a **Gate-Shade** unit that moves 1 hex per turn. It can follow the good wells, but demons can batter it too. If it's overrun, it reforms at the edge after 2 rounds.
 
@@ -271,7 +273,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 - **Map variety:** Overworld maps vary the land/water ratio, the chokepoints, and the Rift Stone placement. Six maps so far:
   - **River Crossing** and **River Delta:** a river or lagoon through the middle, with fords.
   - **Dry Highlands:** no water at all. No Harbors, Fishing Boats or Granaries; Tidecourt fights on land alone.
-  - **Twin Isles:** two small islands in open sea, too far apart to bridge. The war is fought by fliers and ships, plus whatever can swim or be ferried.
+  - **Twin Isles:** two small islands in open sea, too far apart to bridge. The war is fought by fliers and ships, plus whatever can swim or embark (from a pier, for factions that need a bridge).
   - **Lake Heart:** a great lake in the middle, with the one rift on an islet at its heart (a bridge reaches it).
   - **Deepwood:** forest everywhere but for clearings joined by trails, with two lake glades, two forest ponds and a creek feeding each lake. Brutes keep to the clearings and trails.
 - **Hell variety:** Hell maps vary the well layout, the number of demons and where they start, and where gates and rift sites are.

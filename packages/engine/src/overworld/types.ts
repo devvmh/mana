@@ -62,6 +62,8 @@ export type UnitDef = {
   vsBuildings?: number | undefined;
   /** Can hit fliers at this multiplier whatever its attack type (the Leviathan's flak). */
   vsAir?: number | undefined;
+  /** Hits anything on the water (ships, sea beasts, embarked units) at this multiplier. */
+  vsNaval?: number | undefined;
   /** Carriers: how many units fit aboard (default 1). */
   capacity?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
@@ -188,6 +190,8 @@ export type OwUnit = {
   pact?: { until: number };
   /** Carriers (the carry keyword): the units riding along, off the map until they land. Read it with `aboard`. */
   cargo?: OwUnit[];
+  /** A land unit afloat in its own boat (it embarked): it sails, fights from the water, and lands again. */
+  embarked?: boolean;
 };
 
 export type Rite = { id: string; owner: string; pos: Vec };
@@ -244,6 +248,10 @@ export type OwCommand =
   | { type: 'board'; unitId: string; carrierId: string }
   /** A carrier puts a passenger (`riderId`, default the first aboard) ashore at `to`, on land within reach. */
   | { type: 'unload'; carrierId: string; to: Vec; riderId?: string | undefined }
+  /** A land unit takes to the water at `to` (beside one of its bridges, or any shore for some factions), for a little mana. */
+  | { type: 'embark'; unitId: string; to: Vec }
+  /** An embarked unit goes ashore at `to`, on land beside it. */
+  | { type: 'land'; unitId: string; to: Vec }
   | { type: 'endTurn' };
 
 export type OwEvent =
@@ -264,6 +272,8 @@ export type OwEvent =
   | { t: 'drowned'; unitId: string }
   | { t: 'boarded'; unitId: string; carrierId: string }
   | { t: 'unloaded'; unitId: string; carrierId: string; pos: Vec }
+  | { t: 'embarked'; unitId: string; pos: Vec; cost: number }
+  | { t: 'landed'; unitId: string; pos: Vec }
   | { t: 'healed'; unitId: string; healed: { unitId: string; amount: number }[] }
   | { t: 'converted'; unitId: string; targetId: string; from: string; to: string }
   | { t: 'moved'; unitId: string; path: Vec[]; cost: number }

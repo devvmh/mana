@@ -28,6 +28,7 @@ import {
 } from './roster.ts';
 import type {
   ArmorType,
+  Keyword,
   BuildingDef,
   OwApplyResult,
   OwBuilding,
@@ -40,11 +41,43 @@ import type {
   Vec,
 } from './types.ts';
 
-export const unitDef = (u: Pick<OwUnit, 'defId'>): UnitDef => {
+export const unitDef = (u: Pick<OwUnit, 'defId'> & { embarked?: boolean | undefined }): UnitDef => {
   const d = UNIT_DEFS[u.defId];
   if (!d) throw new Error(`unknown unit def ${u.defId}`);
-  return d;
+  return u.embarked ? afloatDef(d) : d;
 };
+
+/** Embarking: the mana it costs to take to the water, and how far a boat sails in a turn. */
+export const EMBARK_COST = 1;
+export const EMBARK_MOVE = 200;
+/** How far (edge to edge) a unit may be from where it takes to the water, or comes ashore. */
+export const EMBARK_REACH = 24;
+/** Traits a unit leaves on land when it embarks: digging in, hiding in trees, rites and foraging. */
+const ASHORE_ONLY: Keyword[] = ['fortify', 'camouflage', 'forage', 'rite'];
+
+const afloat = new WeakMap<UnitDef, UnitDef>();
+/**
+ * A land unit afloat in its boat: it sails (water only) at a fixed speed behind a heavy hull, and
+ * keeps its weapons, but leaves behind what only works on land (fortifying, camouflage, calling
+ * up units, rites and foraging).
+ */
+export function afloatDef(d: UnitDef): UnitDef {
+  let a = afloat.get(d);
+  if (!a) {
+    a = {
+      ...d,
+      domain: 'naval',
+      move: EMBARK_MOVE,
+      armor: 'heavy',
+      stride: [],
+      bulky: false,
+      trains: [],
+      keywords: d.keywords.filter((k) => !ASHORE_ONLY.includes(k)),
+    };
+    afloat.set(d, a);
+  }
+  return a;
+}
 
 export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
   const d = BUILDING_DEFS[b.defId];
@@ -480,6 +513,8 @@ export type Target = {
   span?: { a: Vec; b: Vec };
   /** Fire (Burn attacks and burning ground) does double damage to it: Treewalkers and bridges. */
   flammable?: boolean;
+  /** On the water: a ship, a sea beast or an embarked unit (some attackers hit these harder). */
+  naval?: boolean;
 };
 
 /** The flat damage a player's ground unit here shrugs off (their faction's forestGuard, in a forest). */
@@ -503,6 +538,7 @@ export function targetOf(s: OwState, id: string): Target | null {
       building: false,
       guard: d.air ? 0 : forestGuardAt(s, u.owner, u.pos),
       flammable: d.keywords.includes('flammable'),
+      naval: d.domain === 'naval',
     };
   }
   const b = s.buildings[id];
@@ -534,11 +570,19 @@ export const gap = (a: OwUnit, b: Target | OwUnit): number => {
   return dist(a.pos, b.pos) - unitDef(a).radius - rb;
 };
 
-/** An attacker's damage multiplier against an armor: the attack type's, or its own against fliers (flak). */
-export const damageMult = (attacker: UnitDef, armor: ArmorType): number =>
-  armor === 'air' && attacker.vsAir !== undefined ? attacker.vsAir : DAMAGE_TABLE[attacker.attackType][armor];
+/**
+ * An attacker's damage multiplier against an armor: the attack type's, or its own against fliers
+ * (flak) or against anything on the water (`naval`).
+ */
+export const damageMult = (attacker: UnitDef, armor: ArmorType, naval = false): number =>
+  armor === 'air' && attacker.vsAir !== undefined
+    ? attacker.vsAir
+    : naval && attacker.vsNaval !== undefined
+      ? attacker.vsNaval
+      : DAMAGE_TABLE[attacker.attackType][armor];
 
-export const canHit = (attacker: UnitDef, armor: ArmorType): boolean => damageMult(attacker, armor) > 0;
+export const canHit = (attacker: UnitDef, armor: ArmorType, naval = false): boolean =>
+  damageMult(attacker, armor, naval) > 0;
 
 export function inRange(a: OwUnit, b: Target): boolean {
   return gap(a, b) <= unitDef(a).range + 0.01;
@@ -588,7 +632,7 @@ export function canScorch(s: OwState, u: OwUnit, pos: Vec): string | null {
 
 /** Damage unit `a` deals to target `b`, before any retaliation. Deterministic. */
 export function damage(a: OwUnit, b: Target, factor = 1): number {
-  const mult = damageMult(unitDef(a), b.armor);
+  const mult = damageMult(unitDef(a), b.armor, b.naval);
   if (mult <= 0) return 0;
   const fort = b.fortified ? FORTIFY_FACTOR : 1;
   const fire = b.flammable && unitDef(a).keywords.includes('burn') ? FIRE_MULT : 1;
@@ -857,10 +901,21 @@ function hurt(s: OwState, id: string, amount: number) {
 const hpOf = (s: OwState, id: string) => s.units[id]?.hp ?? s.buildings[id]?.hp ?? 0;
 
 /** Is there room for a body of radius r at p (terrain, units, buildings)? */
-function siteClear(s: OwState, p: Vec, r: number, ignoreBuildingId?: string, onWater = false): boolean {
+function siteClear(
+  s: OwState,
+  p: Vec,
+  r: number,
+  ignoreBuildingId?: string,
+  onWater = false,
+  ignoreUnitId?: string,
+): boolean {
   if (p.x < r || p.y < r || p.x > s.map.width - r || p.y > s.map.height - r) return false;
   if (exactClearance(s.map, p, onWater ? 'naval' : 'ground') < r) return false;
-  if (Object.values(s.units).some((u) => !unitDef(u).air && dist(u.pos, p) < unitDef(u).radius + r))
+  if (
+    Object.values(s.units).some(
+      (u) => u.id !== ignoreUnitId && !unitDef(u).air && dist(u.pos, p) < unitDef(u).radius + r,
+    )
+  )
     return false;
   return Object.values(s.buildings).every(
     (b) => b.id === ignoreBuildingId || dist(b.pos, p) >= buildingDef(b).radius + r + 4,
@@ -1622,6 +1677,83 @@ export function unloadSpots(s: OwState, carrierId: string, riderId?: string): Ve
   return spots;
 }
 
+/** The finished bridges of this unit's owner that it's close enough to embark from. */
+function launchBridges(s: OwState, u: OwUnit): { a: Vec; b: Vec }[] {
+  const r = unitDef(u).radius;
+  return Object.values(s.buildings)
+    .filter((b) => b.owner === u.owner && b.remaining === 0 && !!b.span)
+    .map((b) => b.span!)
+    .filter((sp) => distToSegment(u.pos, sp.a, sp.b) - BRIDGE_HALF_WIDTH - r <= EMBARK_REACH);
+}
+
+/**
+ * Why this unit can't embark (take to the water at `to`) now, or null if it can. Any land unit
+ * can, for EMBARK_COST mana: from beside one of its own bridges, or (Thornwild) from any shore.
+ * Leave `to` out to ask only whether it could embark somewhere from here.
+ */
+export function canEmbark(s: OwState, unitId: string, to?: Vec): string | null {
+  const u = s.units[unitId];
+  if (!u || !canActOw(s, u)) return 'not your unit';
+  if (u.embarked) return 'already afloat';
+  const d = unitDef(u);
+  if (d.air || (d.domain ?? 'ground') !== 'ground' || u.demon) return `${d.name} can't embark`;
+  if (u.movesLeft <= 0) return 'no movement left';
+  if ((s.mana[u.owner] ?? 0) < EMBARK_COST) return `embarking costs ${EMBARK_COST} mana`;
+  const anywhere = factionOf(s.factions?.[u.owner]).embark === 'anywhere';
+  const bridges = anywhere ? [] : launchBridges(s, u);
+  if (!anywhere && !bridges.length) return 'embark beside one of your bridges';
+  if (!to) return null;
+  if (dist(u.pos, to) > 2 * d.radius + EMBARK_REACH) return 'too far from the water';
+  if (
+    !anywhere &&
+    !bridges.some((sp) => distToSegment(to, sp.a, sp.b) - BRIDGE_HALF_WIDTH - d.radius <= EMBARK_REACH)
+  )
+    return 'embark beside one of your bridges';
+  if (!siteClear(s, to, d.radius, undefined, true, u.id)) return 'no room on the water there';
+  return null;
+}
+
+/** Spots on the water where this unit could embark right now (for bots and hints). */
+export function embarkSpots(s: OwState, unitId: string): Vec[] {
+  const u = s.units[unitId];
+  if (!u || canEmbark(s, unitId) !== null) return [];
+  const r = unitDef(u).radius;
+  const spots: Vec[] = [];
+  for (const ring of [2 * r + 4, 2 * r + EMBARK_REACH / 2, 2 * r + EMBARK_REACH - 2])
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const p = roundVec({ x: u.pos.x + ring * Math.cos(a), y: u.pos.y + ring * Math.sin(a) });
+      if (!canEmbark(s, unitId, p) && spots.every((q) => dist(q, p) >= r)) spots.push(p);
+    }
+  return spots;
+}
+
+/** Why this embarked unit can't come ashore at `to`, or null if it can. Any shore will do. */
+export function canLand(s: OwState, unitId: string, to: Vec): string | null {
+  const u = s.units[unitId];
+  if (!u || !canActOw(s, u)) return 'not your unit';
+  if (!u.embarked) return 'not afloat';
+  const r = unitDef(u).radius;
+  if (dist(u.pos, to) > 2 * r + EMBARK_REACH) return 'too far from the shore';
+  if (!siteClear(s, to, r, undefined, false, u.id)) return 'no room to land there';
+  return null;
+}
+
+/** Spots ashore where this embarked unit could land right now (for bots and hints). */
+export function landSpots(s: OwState, unitId: string): Vec[] {
+  const u = s.units[unitId];
+  if (!u?.embarked || !canActOw(s, u)) return [];
+  const r = unitDef(u).radius;
+  const spots: Vec[] = [];
+  for (const ring of [2 * r + 4, 2 * r + EMBARK_REACH / 2, 2 * r + EMBARK_REACH - 2])
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const p = roundVec({ x: u.pos.x + ring * Math.cos(a), y: u.pos.y + ring * Math.sin(a) });
+      if (!canLand(s, unitId, p) && spots.every((q) => dist(q, p) >= r)) spots.push(p);
+    }
+  return spots;
+}
+
 /** `a` strikes `b`; `body` (a itself, or the carrier it fights from) takes any strike back. */
 function strike(s: OwState, a: OwUnit, body: OwUnit, b: Target, events: OwEvent[]): void {
   const p = previewAttack(s, a, b.id, body)!;
@@ -1880,6 +2012,39 @@ export function applyOwCommand(
       u.fortified = false;
       s.units[u.id] = u;
       events.push({ t: 'unloaded', unitId: u.id, carrierId: c.id, pos: to });
+      break;
+    }
+    case 'embark': {
+      const to = roundVec(cmd.to);
+      const why = canEmbark(s, cmd.unitId, to);
+      if (why) return fail(why);
+      const u = s.units[cmd.unitId]!;
+      s.mana[u.owner] = Math.round(((s.mana[u.owner] ?? 0) - EMBARK_COST) * 100) / 100;
+      // Taking to the water takes the rest of its move (it can still strike from the boat).
+      delete u.order;
+      delete u.queued;
+      delete u.revealed;
+      u.embarked = true;
+      u.pos = to;
+      u.movesLeft = 0;
+      u.movedThisTurn = true;
+      u.fortified = false;
+      events.push({ t: 'embarked', unitId: u.id, pos: to, cost: EMBARK_COST });
+      break;
+    }
+    case 'land': {
+      const to = roundVec(cmd.to);
+      const why = canLand(s, cmd.unitId, to);
+      if (why) return fail(why);
+      const u = s.units[cmd.unitId]!;
+      // Landing takes the rest of its move, but it can still strike from the beach.
+      delete u.order;
+      delete u.embarked;
+      u.pos = to;
+      u.movesLeft = 0;
+      u.movedThisTurn = true;
+      u.fortified = false;
+      events.push({ t: 'landed', unitId: u.id, pos: to });
       break;
     }
     case 'order': {

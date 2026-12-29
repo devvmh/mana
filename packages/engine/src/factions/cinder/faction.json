@@ -98,23 +98,6 @@
       "bulky": true,
       "cost": 3,
       "blurb": "Slow, heavy bruiser."
-    },
-    {
-      "id": "cin-raft",
-      "name": "Raft",
-      "glyph": "R",
-      "radius": 18,
-      "hp": 20,
-      "move": 220,
-      "range": 10,
-      "attack": 3,
-      "attackType": "melee",
-      "armor": "heavy",
-      "domain": "naval",
-      "keywords": ["carry"],
-      "capacity": 5,
-      "cost": 4,
-      "blurb": "A broad raft of lashed timbers, poled by thralls. Water only: a weak, fixed attack, but it carries five across. If it sinks, all aboard drown."
     }
   ],
   "buildings": [
@@ -205,8 +188,7 @@
       "cost": 1,
       "buildTurns": 1,
       "bridge": true,
-      "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier if it's too far. Launches rafts. Ships can’t pass under. Fragile (2 HP); fire burns it double.",
-      "trains": ["cin-raft"]
+      "blurb": "Tap water by the builder: spans to the far bank, or juts out as a pier. Your land units embark beside it (1 mana) to sail and fight. Ships can’t pass under. Fragile (2 HP); fire burns it double."
     }
   ],
   "pact": true,

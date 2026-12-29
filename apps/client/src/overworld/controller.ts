@@ -17,6 +17,11 @@ import {
   canScorch,
   canActOw,
   canUnload,
+  canEmbark,
+  canLand,
+  embarkSpots,
+  landSpots,
+  EMBARK_COST,
   forestGuardAt,
   friendsInFire,
   roundVec,
@@ -115,6 +120,18 @@ export class OwController {
   }
   /** A loaded carrier is choosing where to put its rider ashore. */
   private unloading = false;
+  /** The selected unit is choosing where to take to the water (embark) or come ashore (land). */
+  private shoring: 'embark' | 'land' | null = null;
+  /** The green spots on show: where to unload, embark or land (none unless choosing). */
+  greenSpots(): Vec[] {
+    const s = this.state;
+    if (!this.selectedId) return [];
+    if (this.unloading) return unloadSpots(s, this.selectedId, this.unloadRider);
+    return this.shoring ? this.shoreSpots(s, this.selectedId) : [];
+  }
+  private shoreSpots(s: OwState, id: string): Vec[] {
+    return this.shoring === 'embark' ? embarkSpots(s, id) : this.shoring === 'land' ? landSpots(s, id) : [];
+  }
   /** Which rider the Unload is for (a carrier can hold several). */
   private unloadRider: string | undefined;
   private field: { key: string; field: CostField; outline: [Vec, Vec][] } | null = null;
@@ -244,6 +261,7 @@ export class OwController {
     this.selectedBuildingId = null;
     this.training = null;
     this.scorching = false;
+    this.shoring = null;
     this.placing = null;
     this.pendingTouch = null;
     this.hoverPath = null;
@@ -330,6 +348,10 @@ export class OwController {
       case 'boarded':
         return `${name(e.unitId)} climbs aboard ${name(e.carrierId)}.`;
       case 'unloaded':
+        return `${name(e.unitId)} comes ashore.`;
+      case 'embarked':
+        return `${name(e.unitId)} takes to the water (−${e.cost} mana).`;
+      case 'landed':
         return `${name(e.unitId)} comes ashore.`;
       case 'foraged':
         return `${name(e.unitId)} forages: +${e.food} Hell Food.`;
@@ -447,6 +469,28 @@ export class OwController {
         );
       return;
     }
+    if (sel && this.shoring) {
+      const mode = this.shoring;
+      this.shoring = null;
+      // Snap to the nearest green spot if the tap was close to one.
+      const at = roundVec(p);
+      const ok = mode === 'embark' ? canEmbark(s, sel.id, at) === null : canLand(s, sel.id, at) === null;
+      const near = (mode === 'embark' ? embarkSpots(s, sel.id) : landSpots(s, sel.id)).reduce<Vec | null>(
+        (best, q) => (!best || dist(q, p) < dist(best, p) ? q : best),
+        null,
+      );
+      const to = ok ? at : near && dist(near, p) < 40 ? near : null;
+      if (to) this.dispatch({ type: mode, unitId: sel.id, to });
+      else {
+        toast(
+          mode === 'embark'
+            ? 'Embark on a green spot: open water right beside the unit.'
+            : 'Land on a green spot: solid ground right beside the boat.',
+        );
+        this.update();
+      }
+      return;
+    }
     if (sel && this.unloading) {
       this.unloading = false;
       // Snap to the nearest landing spot if the tap was close to one.
@@ -546,6 +590,7 @@ export class OwController {
       this.selectedId = hit.id === this.selectedId ? null : hit.id;
       this.training = null;
       this.scorching = false;
+      this.shoring = null;
       this.selectedBuildingId = null;
       this.pendingTouch = null;
       this.update();
@@ -723,6 +768,7 @@ export class OwController {
     else if (this.converting) this.converting = false;
     else if (this.scorching) this.scorching = false;
     else if (this.unloading) this.unloading = false;
+    else if (this.shoring) this.shoring = null;
     else if (this.placing) this.placing = null;
     else this.clearSelection();
     this.update();
@@ -791,7 +837,7 @@ export class OwController {
         .map((u) => ({ unitId: u.id, path: this.routeFor(u, u.order!)?.path ?? [u.pos, u.order!] })),
       showThreats: this.showThreats,
       viewer: this.viewer,
-      unloadSpots: this.unloading && this.selectedId ? unloadSpots(s, this.selectedId, this.unloadRider) : [],
+      unloadSpots: this.greenSpots(),
       lastEvents: this.lastEvents,
       movedFrom: this.movedFrom,
     });
@@ -859,7 +905,7 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.unloading ? 'Unload: tap a green spot on the bank. Esc to cancel.' : this.shoring === 'embark' ? `Embark (${EMBARK_COST} mana): tap a green spot on the water. Esc to cancel.` : this.shoring === 'land' ? 'Land: tap a green spot on the shore. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -889,6 +935,17 @@ export class OwController {
           const on = this.unloading && (this.unloadRider ?? riders[0]!.id) === r.id;
           buttons += `<button type="button" data-unload="${r.id}" aria-pressed="${on}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload${riders.length > 1 ? ` ${rd.name}` : ''}</button>`;
         }
+      }
+      // Take to the water (beside your bridge, or any shore for Thornwild), or come ashore again.
+      if (sel.embarked) {
+        const spots = landSpots(s, sel.id);
+        buttons += `<button type="button" data-act="land" aria-pressed="${this.shoring === 'land'}" ${spots.length ? 'title="Come ashore on land beside the boat (ends its move; it can still attack)"' : 'disabled title="No room to land within reach: sail up to a shore"'}>Land</button>`;
+      } else {
+        const why = canEmbark(s, sel.id);
+        const spots = why ? [] : embarkSpots(s, sel.id);
+        // Shown (greyed out, with the reason) for any unit that could embark somewhere.
+        if (!why || !/can't embark|not your unit|already afloat/.test(why))
+          buttons += `<button type="button" data-act="embark" aria-pressed="${this.shoring === 'embark'}" ${spots.length ? `title="Take to the water in a boat: sail, fight from the water and land on any shore (ends its move; it can still attack)"` : `disabled title="${why ?? 'No open water within reach'}"`}>Embark <span class="cost">${EMBARK_COST}</span></button>`;
       }
       for (const c of Object.values(s.units)) {
         if (c.owner !== me || c.id === sel.id) continue;
@@ -1012,6 +1069,10 @@ export class OwController {
         this.dispatch({ type: 'queue', unitId: sel.id, defId: btn.dataset.callAt, pos: sel.order });
       if (btn.dataset.board && sel)
         this.dispatch({ type: 'board', unitId: sel.id, carrierId: btn.dataset.board });
+      if ((btn.dataset.act === 'embark' || btn.dataset.act === 'land') && sel) {
+        this.shoring = this.shoring === btn.dataset.act ? null : btn.dataset.act;
+        this.update();
+      }
       if (btn.dataset.unload && sel) {
         const same = this.unloading && this.unloadRider === btn.dataset.unload;
         this.unloading = !same;
