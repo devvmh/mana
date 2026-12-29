@@ -105,10 +105,10 @@ describe('embarking', () => {
     expect(unitDef({ defId: 'thorn-elder', embarked: true }).trains).toEqual([]);
   });
 
-  it('Cinder embarks only beside its own finished bridge, for 1 mana, and it ends the move', () => {
+  it('Cinder embarks only from on its own finished bridge (the boat sets off beside it), for 1 mana, and it ends the move', () => {
     const { s, deck, bridge, shore } = pier();
     const away = put(s, 'cin-brute', 'p1', shore.x + 200, shore.y);
-    expect(canEmbark(s, away.id)).toBe('embark beside one of your bridges');
+    expect(canEmbark(s, away.id)).toBe('stand on one of your bridges to embark');
     const u = put(s, 'cin-brute', 'p1', deck.x, deck.y);
     expect(canEmbark(s, u.id)).toBeNull();
     const spots = embarkSpots(s, u.id);
@@ -124,7 +124,7 @@ describe('embarking', () => {
     // Not from someone else's bridge.
     const s2: OwState = JSON.parse(JSON.stringify(s));
     s2.buildings[bridge.id]!.owner = 'p2';
-    expect(canEmbark(s2, u.id)).toBe('embark beside one of your bridges');
+    expect(canEmbark(s2, u.id)).toBe('stand on one of your bridges to embark');
     // Not without the mana.
     const s3: OwState = JSON.parse(JSON.stringify(s));
     s3.mana.p1 = EMBARK_COST - 0.5;
@@ -140,7 +140,7 @@ describe('embarking', () => {
     expect(canEmbark(s, crow.id)).toMatch(/can't embark/);
     const sky = river('concord');
     const spear = put(sky.s, 'sky-spearman', 'p1', sky.bank.x, sky.bank.y);
-    expect(canEmbark(sky.s, spear.id)).toBe('embark beside one of your bridges');
+    expect(canEmbark(sky.s, spear.id)).toBe('stand on one of your bridges to embark');
     const tide = river('tidecourt');
     const guard = put(tide.s, 'tide-reefguard', 'p1', tide.bank.x, tide.bank.y);
     expect(canEmbark(tide.s, guard.id)).toMatch(/can't embark/);

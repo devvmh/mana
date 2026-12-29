@@ -248,7 +248,7 @@ export type OwCommand =
   | { type: 'board'; unitId: string; carrierId: string }
   /** A carrier puts a passenger (`riderId`, default the first aboard) ashore at `to`, on land within reach. */
   | { type: 'unload'; carrierId: string; to: Vec; riderId?: string | undefined }
-  /** A land unit takes to the water at `to` (beside one of its bridges, or any shore for some factions), for a little mana. */
+  /** A land unit takes to the water at `to` (from on one of its bridges, or any shore for some factions), for a little mana. */
   | { type: 'embark'; unitId: string; to: Vec }
   /** An embarked unit goes ashore at `to`, on land beside it. */
   | { type: 'land'; unitId: string; to: Vec }

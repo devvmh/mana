@@ -936,7 +936,7 @@ export class OwController {
           buttons += `<button type="button" data-unload="${r.id}" aria-pressed="${on}" title="Put the ${rd.name} ashore beside the ${d.name}">Unload${riders.length > 1 ? ` ${rd.name}` : ''}</button>`;
         }
       }
-      // Take to the water (beside your bridge, or any shore for Thornwild), or come ashore again.
+      // Take to the water (from on your bridge, or any shore for Thornwild), or come ashore again.
       if (sel.embarked) {
         const spots = landSpots(s, sel.id);
         buttons += `<button type="button" data-act="land" aria-pressed="${this.shoring === 'land'}" ${spots.length ? 'title="Come ashore on land beside the boat (ends its move; it can still attack)"' : 'disabled title="No room to land within reach: sail up to a shore"'}>Land</button>`;

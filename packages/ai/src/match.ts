@@ -280,12 +280,16 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   const SAIL_WITHIN = 500;
   /** Water to set out from: beside each of our finished bridges (both sides), or by home. */
   function launchWaters(s: OwState, me: string, d: UnitDef): Vec[] {
+    return launches(s, me, d).map((l) => l.water);
+  }
+  /** Where to set out from: the water, and (for bridge factions) the deck to stand on first. */
+  function launches(s: OwState, me: string, d: UnitDef): { water: Vec; deck?: Vec }[] {
     const boat = afloatDef(d);
     if (factionOf(s.factions?.[me]).embark === 'anywhere') {
       const p = standNear(s, boat, homes(s, me).mine);
-      return p ? [p] : [];
+      return p ? [{ water: p }] : [];
     }
-    const out: Vec[] = [];
+    const out: { water: Vec; deck?: Vec }[] = [];
     for (const b of Object.values(s.buildings)) {
       if (b.owner !== me || b.remaining > 0 || !b.span) continue;
       const { a, b: e } = b.span;
@@ -295,7 +299,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       const off = BRIDGE_HALF_WIDTH + boat.radius + 6;
       for (const k of [1, -1]) {
         const p = { x: mid.x + n.x * off * k, y: mid.y + n.y * off * k };
-        if (exactClearance(s.map, p, 'naval') >= boat.radius) out.push(p);
+        if (exactClearance(s.map, p, 'naval') >= boat.radius) out.push({ water: p, deck: mid });
       }
     }
     return out;
@@ -325,15 +329,15 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       .filter(sails)
       .sort((a, b) => Math.round(dist(a, goal) - dist(b, goal)) || tie(a, b))[0];
     if (spot) return { type: 'embark', unitId: u.id, to: spot };
-    // Walk to where we can set out: the nearest of our bridges, or the nearest shore.
-    const waters = launchWaters(s, me, d).filter(sails);
+    // Walk to where we can set out: onto the nearest of our bridges, or to the nearest shore.
+    const outs = launches(s, me, d).filter((l) => sails(l.water));
     if (factionOf(s.factions?.[me]).embark === 'anywhere') {
       const water = standNear(s, boat, u.pos);
-      if (water && sails(water)) waters.unshift(water);
+      if (water && sails(water)) outs.unshift({ water });
     }
-    const near = waters.sort((a, b) => dist(a, u.pos) - dist(b, u.pos))[0];
-    const shore = near && standNear(s, d, near);
-    return shore ? stepToward(s, u, shore, 0) : null;
+    const near = outs.sort((a, b) => dist(a.water, u.pos) - dist(b.water, u.pos))[0];
+    const to = near && (near.deck ?? standNear(s, d, near.water));
+    return to ? stepToward(s, u, to, 0) : null;
   }
 
   /**
