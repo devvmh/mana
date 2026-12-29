@@ -7,6 +7,11 @@ import {
   friendsInFire,
   applyHellCommand,
   applyOwCommand,
+  FIRE_SHORE,
+  firesAt,
+  planMove,
+  terrainDist,
+  WADE,
   buildableBy,
   HALL_REBUILD,
   previewAttack,
@@ -254,6 +259,54 @@ describe('new keywords', () => {
     r = applyOwCommand(r.state, { type: 'endTurn' });
     r = r.ok ? applyOwCommand(r.state, { type: 'endTurn' }) : r;
     expect(r.ok && r.state.burns).toHaveLength(0);
+  });
+
+  /** A point at this distance from the water, walking east from the map's west edge at height y. */
+  const fromWater = (s: OwState, want: (d: number) => boolean, y = 400) => {
+    for (let x = 20; x < s.map.width; x += 1) {
+      const p = { x, y };
+      if (want(terrainDist(s.map, p, 'water'))) return p;
+    }
+    throw new Error('no such point');
+  };
+
+  it("Burn: fire doesn't take on water or beaches (a strike there still hurts)", () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const beach = fromWater(s, (d) => d > 3 && d < FIRE_SHORE - 4);
+    const dry = { x: 200, y: 200 };
+    expect(terrainDist(s.map, dry, 'water')).toBeGreaterThan(FIRE_SHORE + 60);
+    const wet = fromWater(s, (d) => d < -20);
+    s.burns = [beach, dry, wet].map((pos, i) => ({
+      id: `f${i}`,
+      owner: 'p2',
+      pos,
+      r: 45,
+      damage: 2,
+      turnsLeft: 2,
+    }));
+    expect(firesAt(s, beach, 10)).toEqual([]);
+    expect(firesAt(s, wet, 10)).toEqual([]);
+    expect(firesAt(s, dry, 10)).toHaveLength(1);
+    const onBeach = put(s, 'sky-spearman', 'p1', beach.x, beach.y);
+    const inField = put(s, 'sky-spearman', 'p1', dry.x, dry.y);
+    const r = applyOwCommand(s, { type: 'endTurn' });
+    if (!r.ok) throw new Error(r.error);
+    expect(r.state.units[onBeach.id]!.hp).toBe(onBeach.hp);
+    expect(r.state.units[inField.id]!.hp).toBe(inField.hp - 2);
+  });
+
+  it('Units walk right down the beach, overlapping the water a little (WADE), but no further', () => {
+    const s = blank();
+    s.activePlayer = 'p1';
+    const r = UNIT_DEFS['sky-spearman']!.radius;
+    // Its edge a little into the water: fine. Well into it: no.
+    const wading = fromWater(s, (d) => d < r - WADE / 2);
+    const swimming = fromWater(s, (d) => d < r - WADE * 2);
+    const spear = put(s, 'sky-spearman', 'p1', wading.x - 80, wading.y);
+    expect(terrainDist(s.map, spear.pos, 'water')).toBeGreaterThan(40);
+    expect(planMove(s, spear, wading)).not.toBeNull();
+    expect(planMove(s, spear, swimming)).toBeNull();
   });
 
   it('Burn: walking through fire burns too, but fire hurts a unit at most once a turn', () => {

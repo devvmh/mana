@@ -7,6 +7,7 @@ import {
   buildCost,
   canTrain,
   CELL,
+  firesAt,
   dist,
   BUILDING_DEFS,
   approachSpot,
@@ -827,7 +828,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         const dd = dist(foe.pos, u.pos);
         const reach = d.range + d.radius - 5;
         const defending = !!sov && dist(foe.pos, sov.pos) < 500;
-        const burning = (s.burns ?? []).some((f) => f.owner === me && dist(f.pos, foe.pos) < f.r);
+        const burning = firesAt(s, foe.pos).some((f) => f.owner === me);
         if (dd > reach && dd <= reach + 220 && (u.movesLeft <= 0 || defending) && !burning) {
           const k = reach / dd;
           const pos = roundVec({

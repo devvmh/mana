@@ -19,13 +19,17 @@ const SWIM_COST = 0.5;
  * forests and half again on beaches; a faction's stride crosses that terrain at full speed, and a
  * bulky unit can't enter forests at all.
  */
-export type Gait = { stride: readonly Stride[]; bulky: boolean };
+export type Gait = { stride: readonly Stride[]; bulky: boolean; wade?: boolean };
+/** No gait: buildings and placement checks (no wading). */
 export const FREE_GAIT: Gait = { stride: [], bulky: false };
+/** How far a land unit may stand out into the water: right down the beach, feet wet. */
+export const WADE = 6;
 export const gaitOf = (d: Pick<UnitDef, 'stride' | 'bulky'>): Gait => ({
   stride: d.stride ?? [],
   bulky: !!d.bulky,
+  wade: true,
 });
-const gaitKey = (g: Gait) => `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}`;
+const gaitKey = (g: Gait) => `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}${g.wade ? '~' : ''}`;
 
 /** What cuts holes in each kind: islands in water, clearings in forest. */
 const CARVED_BY = { water: 'land', forest: 'clearing' } as const;
@@ -44,6 +48,14 @@ export function terrainDist(map: OwMap, p: Vec, kind: 'water' | 'forest'): numbe
     else if (t.kind === cut) hole = Math.min(hole, signedDistToPolygon(p, t.points));
   }
   return hole === Infinity ? body : Math.max(body, -hole);
+}
+
+/** Fire won't take this close to water: the sand strip painted along every shore. */
+export const FIRE_SHORE = 16;
+
+/** Can fire burn here: dry land off the sand (no fire on water, the shore's sand or bridge decks)? */
+export function burnable(map: OwMap, p: Vec): boolean {
+  return terrainDist(map, p, 'water') >= FIRE_SHORE;
 }
 
 /** Is this point a beach: dry land close to water (bridge decks don't count)? */
@@ -116,7 +128,8 @@ export function exactClearance(
   let d = edge;
   const water = terrainDist(map, p, 'water');
   const depth = -water;
-  if (domain === 'ground') d = Math.min(d, water);
+  // Units wade a little: their edge may overlap the water by WADE.
+  if (domain === 'ground') d = Math.min(d, water + (gait.wade ? WADE : 0));
   // A bulky unit can't push into the trees.
   if (gait.bulky && domain !== 'naval') d = Math.min(d, terrainDist(map, p, 'forest'));
   if (domain === 'naval') {

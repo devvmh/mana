@@ -14,6 +14,7 @@ import {
   pathCost,
   type PathResult,
   terrainDist,
+  burnable,
 } from './nav.ts';
 import { BUILDING_DEFS, factionOf, UNIT_DEFS } from '../factions/index.ts';
 import {
@@ -53,8 +54,8 @@ export const buildingDef = (b: Pick<OwBuilding, 'defId'>): BuildingDef => {
 
 /** Burn zones (Pyromancers): radius, damage per turn ended inside, and owner turns they last. */
 /** A fire's typical radius. Each one rolls its own, BURN_RADIUS ± BURN_RADIUS_SPREAD. */
-export const BURN_RADIUS = 60;
-export const BURN_RADIUS_SPREAD = 15;
+export const BURN_RADIUS = 45;
+export const BURN_RADIUS_SPREAD = 11;
 /** Fire is unruly: it catches up to this far from where it was aimed, in a random direction. */
 export const BURN_SCATTER = 30;
 /** The farthest a fire can reach from its aim point: keep your own units beyond this. */
@@ -1287,14 +1288,31 @@ function burnUnit(s: OwState, u: OwUnit, fire: { damage: number }[], events: OwE
   if (u.hp <= 0) removeTarget(s, u.id, events);
 }
 
-/** Walking through fire burns too (friend's or foe's): any fire the path touches. */
+/**
+ * The fires burning a unit of radius `r` standing at `p`. Fire only takes on dry land: not on
+ * water, beaches or bridge decks (a Pyromancer's strike still hurts there; the ground just won't
+ * catch).
+ */
+export function firesAt(s: Pick<OwState, 'burns' | 'map'>, p: Vec, r = 0): NonNullable<OwState['burns']> {
+  const near = (s.burns ?? []).filter((f) => dist(f.pos, p) <= f.r + r);
+  return near.length && burnable(s.map, p) ? near : [];
+}
+
+/** Walking through fire burns too (friend's or foe's): any burning ground the path crosses. */
 function burnAlong(s: OwState, u: OwUnit, path: Vec[], events: OwEvent[]): void {
   const r = unitDef(u).radius;
   const pts = path.length ? path : [u.pos];
-  const fire = (s.burns ?? []).filter((f) =>
-    pts.some((p, i) => (i === 0 ? dist(f.pos, p) : distToSegment(f.pos, pts[i - 1]!, p)) <= f.r + r),
-  );
-  burnUnit(s, u, fire, events);
+  // Check the path every few units, so a walk that only clips a fire's dry edge still burns.
+  const steps: Vec[] = [pts[0]!];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const n = Math.max(1, Math.ceil(dist(a, b) / 8));
+    for (let k = 1; k <= n; k++)
+      steps.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  const fire = new Set(steps.flatMap((p) => firesAt(s, p, r)));
+  burnUnit(s, u, [...fire], events);
 }
 
 /** One turn's walk along a standing order; false if there was no step to take. */
@@ -1838,12 +1856,7 @@ export function applyOwCommand(
       // Pyromancers burn their own side too), unless walking through a fire burned them already.
       for (const u of Object.values(s.units)) {
         if (u.owner !== s.activePlayer) continue;
-        burnUnit(
-          s,
-          u,
-          (s.burns ?? []).filter((f) => dist(f.pos, u.pos) <= f.r + unitDef(u).radius),
-          events,
-        );
+        burnUnit(s, u, firesAt(s, u.pos, unitDef(u).radius), events);
         delete u.burned;
       }
       // Enemy fire on this player's bridges burns them too.
