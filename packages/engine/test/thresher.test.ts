@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   applyOwCommand,
+  boardSpot,
   canBoard,
   damage,
   exactClearance,
@@ -54,6 +55,23 @@ const ok = (s: OwState, cmd: Parameters<typeof applyOwCommand>[1]) => {
 };
 
 describe('Thresher (carry)', () => {
+  it('a unit out of reach walks over and climbs aboard in one command', () => {
+    const { s, shark, wolf } = setup();
+    wolf.pos = { x: wolf.pos.x - 120, y: wolf.pos.y };
+    expect(canBoard(s, wolf.id, shark.id)).toBe('too far away to climb aboard');
+    expect(boardSpot(s, wolf.id, shark.id)).not.toBeNull();
+    const r = ok(s, { type: 'board', unitId: wolf.id, carrierId: shark.id });
+    expect(r.events.map((e) => e.t)).toEqual(expect.arrayContaining(['moved', 'boarded']));
+    expect(r.state.units[shark.id]!.cargo?.[0]?.id).toBe(wolf.id);
+    // Too far to reach this turn: refused, and nothing moves.
+    const far = setup();
+    far.wolf.pos = { x: far.wolf.pos.x - 700, y: far.wolf.pos.y };
+    expect(boardSpot(far.s, far.wolf.id, far.shark.id)).toBeNull();
+    expect(applyOwCommand(far.s, { type: 'board', unitId: far.wolf.id, carrierId: far.shark.id }).ok).toBe(
+      false,
+    );
+  });
+
   it('Elders can call one up (the Elder Mother calls only Elders, Treewalkers and Stormcrows)', () => {
     expect(UNIT_DEFS['thorn-elder']!.trains).toContain('thorn-thresher');
     expect(UNIT_DEFS['thorn-sovereign']!.trains).not.toContain('thorn-thresher');
