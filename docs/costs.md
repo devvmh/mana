@@ -240,6 +240,18 @@ Cinder goes from 33 to 52, mostly at Skyhold's expense (42 → 35). Lake Heart i
 
 With free Thralls, the same pass is game-for-game identical except on Twin Isles (Tidecourt 56, was 59; 7 draws, was 6): the bots hardly ever embark Thralls.
 
+**Draws.** Every win % in this file so far counts a draw as a loss for both sides, so a map's four numbers add up to less than 200. From now on the sim's table shows **score %** (a draw is half a win; they add up to 200). The free-Thrall pass scored that way:
+
+| Map            | Skyhold | Cinder | Tidecourt | Thornwild |
+| -------------- | ------- | ------ | --------- | --------- |
+| River Crossing | 34      | 78     | 38        | 50        |
+| River Delta    | 22      | 67     | 62        | 48        |
+| Dry Highlands  | 22      | 75     | 38        | 66        |
+| Lake Heart     | 66      | 27     | 75        | 33        |
+| Deepwood       | 38      | 50     | 36        | 77        |
+| Twin Isles     | 42      | 41     | 64        | 53        |
+| **Average**    | 37      | 56     | 52        | 55        |
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
