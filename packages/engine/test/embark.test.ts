@@ -6,6 +6,7 @@ import {
   damage,
   dist,
   EMBARK_COST,
+  embarkCost,
   EMBARK_MOVE,
   embarkSpots,
   exactClearance,
@@ -105,7 +106,7 @@ describe('embarking', () => {
     expect(unitDef({ defId: 'thorn-elder', embarked: true }).trains).toEqual([]);
   });
 
-  it('Cinder embarks only from on its own finished bridge (the boat sets off beside it), for 1 mana, and it ends the move', () => {
+  it('Cinder embarks only from on its own finished bridge (the boat sets off beside it), for free, and it ends the move', () => {
     const { s, deck, bridge, shore } = pier();
     const away = put(s, 'cin-brute', 'p1', shore.x + 200, shore.y);
     expect(canEmbark(s, away.id)).toBe('stand on one of your bridges to embark');
@@ -113,22 +114,27 @@ describe('embarking', () => {
     expect(canEmbark(s, u.id)).toBeNull();
     const spots = embarkSpots(s, u.id);
     expect(spots.length).toBeGreaterThan(0);
-    const mana = s.mana.p1!;
+    s.mana.p1 = 0;
     const st = ok(s, { type: 'embark', unitId: u.id, to: spots[0]! });
     const v = st.units[u.id]!;
     expect(v.embarked).toBe(true);
     expect(v.pos).toEqual(spots[0]);
     expect(v.movesLeft).toBe(0);
-    expect(st.mana.p1).toBe(mana - EMBARK_COST);
+    expect(st.mana.p1).toBe(0);
     expect(unitDef(v).domain).toBe('naval');
     // Not from someone else's bridge.
     const s2: OwState = JSON.parse(JSON.stringify(s));
     s2.buildings[bridge.id]!.owner = 'p2';
     expect(canEmbark(s2, u.id)).toBe('stand on one of your bridges to embark');
-    // Not without the mana.
+    // Other factions pay EMBARK_COST, and can't without the mana.
     const s3: OwState = JSON.parse(JSON.stringify(s));
+    s3.factions = { ...s3.factions, p1: 'concord' };
+    expect(embarkCost(s3, 'p1')).toBe(EMBARK_COST);
+    expect(embarkCost(s, 'p1')).toBe(0);
     s3.mana.p1 = EMBARK_COST - 0.5;
     expect(canEmbark(s3, u.id)).toMatch(/costs/);
+    s3.mana.p1 = 5;
+    expect(ok(s3, { type: 'embark', unitId: u.id, to: spots[0]! }).mana.p1).toBe(5 - EMBARK_COST);
   });
 
   it('Thornwild embarks from any shore; fliers and swimmers never embark', () => {

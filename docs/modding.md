@@ -109,6 +109,7 @@ Put a picture for any unit or building in the faction's `art/` folder, named aft
 | `buildings`   | Can be empty. A faction with no buildings needs units that `trains`, and can leave out `start.hall`.                                                   |
 | `claimsRifts` | Units claim rift sites by standing on them at the start of your turn. A claim lasts until an enemy ground unit ends a turn on it. It enables the Rite. |
 | `stride`      | Terrain the faction's units cross at full speed: `forest` (others pay double) and/or `beach`, the land within 40 of water (others pay half again).     |
+| `embarkCost`  | Mana for one land unit to embark (default 1; Cinder 0).                                                                                                |
 | `embark`      | Where its land units take to the water, for 1 mana: `bridge` (default: standing on one of its own bridges) or `anywhere` (any shore, like Thornwild).  |
 
 There's no Overworld income field: **all mana comes from Hell** (harvest and gate-overrun bursts).
