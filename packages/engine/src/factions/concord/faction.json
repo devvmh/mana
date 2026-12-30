@@ -61,7 +61,7 @@
       "radius": 11,
       "hp": 9,
       "move": 170,
-      "range": 240,
+      "range": 260,
       "attack": 4,
       "attackType": "ranged",
       "armor": "light",

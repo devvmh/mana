@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- Range: Longbow 260 (was 240), Pyromancer 200 (was 260; its shots splash). Bots don't rebuy a Builder while enemies are at their Hall, and a threatened Builder falls back to whichever of its Hall or Sovereign is farther from the danger.
 - Thralls embark free (others pay 1 mana); embarking still ends the move. New unit field `embarkCost`.
 - Imp 3 (was 4), Pyromancer 7 (was 8). Cinder starts with a second Brute and 8 Thralls (was 6); still worth 36.
 - Prices: Leviathan 10 (was 9), Gryphon 8 (was 6), Siren 3 (was 4), Thresher 2 (was 4). Skyhold starts with one Longbow fewer and 4 mana; Tidecourt starts with 4 mana. Every start is still worth 36.
