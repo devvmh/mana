@@ -18,7 +18,7 @@ import {
   afloatDef,
   embarkSpots,
   landSpots,
-  EMBARK_COST,
+  embarkCostOf,
   BRIDGE_HALF_WIDTH,
   planBridge,
   applyOwCommand,
@@ -313,7 +313,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const d = unitDef(u);
     if (u.embarked || d.air || (d.domain ?? 'ground') !== 'ground' || d.sovereign || u.movesLeft <= 0)
       return null;
-    if ((s.mana[me] ?? 0) < EMBARK_COST) return null;
+    if ((s.mana[me] ?? 0) < embarkCostOf(d)) return null;
     const straight = dist(u.pos, goal);
     const walk = goalDistance(s, u, goal)(u.pos);
     if (!(walk > straight * 1.6 && walk - straight > 250)) return null;
@@ -814,19 +814,22 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
         : 0;
     // Fighters that can only get there by boat: keep the mana for them to embark (a few at a time).
     const theirs = homes(s, me).theirs;
-    const sailors = units.filter((u) => {
-      const ud = unitDef(u);
-      return (
-        !u.embarked &&
-        !ud.builder &&
-        !ud.sovereign &&
-        !ud.air &&
-        ud.attack > 0 &&
-        !canReach(s, ud, u.pos, theirs, strikeRange(ud)) &&
-        sailReaches(s, me, ud, theirs)
-      );
-    }).length;
-    const sailReserve = Math.min(sailors, 3) * EMBARK_COST;
+    const sailors = units
+      .filter((u) => {
+        const ud = unitDef(u);
+        return (
+          !u.embarked &&
+          !ud.builder &&
+          !ud.sovereign &&
+          !ud.air &&
+          ud.attack > 0 &&
+          !canReach(s, ud, u.pos, theirs, strikeRange(ud)) &&
+          sailReaches(s, me, ud, theirs)
+        );
+      })
+      .map((u) => embarkCostOf(unitDef(u)))
+      .sort((a, b) => b - a);
+    const sailReserve = sailors.slice(0, 3).reduce((t, c) => t + c, 0);
     const reserve =
       (want && builders > 0 ? (BUILDING_DEFS[want]?.cost ?? 0) : 0) + riteReserve + saveFor + sailReserve;
     // Cut off and saved up enough for a unit that can get there? Train it now, before a cheaper one

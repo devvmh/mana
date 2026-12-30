@@ -140,6 +140,12 @@
             "minimum": 0,
             "maximum": 3
           },
+          "embarkCost": {
+            "description": "Mana for this unit to embark (default 1; Thralls embark free). It still ends its move.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
+          },
           "sovereign": {
             "default": false,
             "description": "Exactly one per faction. If it dies, you lose.",

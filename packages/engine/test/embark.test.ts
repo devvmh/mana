@@ -131,6 +131,21 @@ describe('embarking', () => {
     expect(canEmbark(s3, u.id)).toMatch(/costs/);
   });
 
+  it('Thralls embark free, but it still ends the move', () => {
+    const { s, deck } = pier();
+    const t = put(s, 'cin-thrall', 'p1', deck.x, deck.y);
+    s.mana.p1 = 0;
+    expect(canEmbark(s, t.id)).toBeNull();
+    const spot = embarkSpots(s, t.id)[0]!;
+    const st = ok(s, { type: 'embark', unitId: t.id, to: spot });
+    expect(st.units[t.id]!.embarked).toBe(true);
+    expect(st.units[t.id]!.movesLeft).toBe(0);
+    expect(st.mana.p1).toBe(0);
+    // A Brute on the same deck can't, with no mana.
+    const b = put(st, 'cin-brute', 'p1', deck.x, deck.y);
+    expect(canEmbark(st, b.id)).toMatch(/costs 1 mana/);
+  });
+
   it('Thornwild embarks from any shore; fliers and swimmers never embark', () => {
     const { s, bank } = river('thornwild');
     const wolf = put(s, 'thorn-wolfkin', 'p1', bank.x, bank.y);

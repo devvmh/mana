@@ -62,6 +62,8 @@ export type UnitDef = {
   vsAir?: number | undefined;
   /** Hits anything on the water (ships, sea beasts, embarked units) at this multiplier. */
   vsNaval?: number | undefined;
+  /** Mana for this unit to embark (default EMBARK_COST). */
+  embarkCost?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
   name: string;

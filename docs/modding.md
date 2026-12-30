@@ -52,6 +52,7 @@ Runtime loading of mod files, so you don't have to edit the registry, is planned
 | `bulky`                                           | `true` keeps the unit out of forests entirely.                                                                                                              |
 | `vsBuildings`                                     | Siege power: damage to buildings and bridges is multiplied by this (default 1). Skyhold's units have 1.5, its Builders 8, the Pyromancer 2.                 |
 | `vsAir`                                           | Flak: the unit can hit fliers at this multiplier whatever its attack type (the Leviathan has 0.8).                                                          |
+| `embarkCost`                                      | Mana for this unit to embark (default 1). Thralls embark free; it still ends the move.                                                                      |
 | `vsNaval`                                         | Hits anything on the water (ships, sea beasts, embarked units) at this multiplier whatever its attack type (the Thresher has 1.5).                          |
 | `sovereign`                                       | Exactly one per faction. If it falls, you lose.                                                                                                             |
 | `builder`                                         | Can raise buildings.                                                                                                                                        |

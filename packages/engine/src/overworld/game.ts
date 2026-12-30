@@ -49,6 +49,8 @@ export const unitDef = (u: Pick<OwUnit, 'defId'> & { embarked?: boolean | undefi
 
 /** Embarking: the mana it costs to take to the water, and how far a boat sails in a turn. */
 export const EMBARK_COST = 1;
+/** What it costs this unit to embark (1 mana; some cheap units, like Thralls, embark free). */
+export const embarkCostOf = (d: UnitDef): number => d.embarkCost ?? EMBARK_COST;
 export const EMBARK_MOVE = 200;
 /** How far (edge to edge) a unit may be from where it takes to the water, or comes ashore. */
 export const EMBARK_REACH = 24;
@@ -1553,7 +1555,7 @@ function launchBridges(s: OwState, u: OwUnit): { a: Vec; b: Vec }[] {
 
 /**
  * Why this unit can't embark (take to the water at `to`) now, or null if it can. Any land unit
- * can, for EMBARK_COST mana: standing on one of its own bridges (the boat sets off beside it), or
+ * can, for EMBARK_COST mana (or its own `embarkCost`): standing on one of its own bridges (the boat sets off beside it), or
  * (Thornwild) from any shore.
  * Leave `to` out to ask only whether it could embark somewhere from here.
  */
@@ -1564,7 +1566,8 @@ export function canEmbark(s: OwState, unitId: string, to?: Vec): string | null {
   const d = unitDef(u);
   if (d.air || (d.domain ?? 'ground') !== 'ground' || u.demon) return `${d.name} can't embark`;
   if (u.movesLeft <= 0) return 'no movement left';
-  if ((s.mana[u.owner] ?? 0) < EMBARK_COST) return `embarking costs ${EMBARK_COST} mana`;
+  const price = embarkCostOf(unitDef(u));
+  if ((s.mana[u.owner] ?? 0) < price) return `embarking costs ${price} mana`;
   const anywhere = factionOf(s.factions?.[u.owner]).embark === 'anywhere';
   const bridges = anywhere ? [] : launchBridges(s, u);
   if (!anywhere && !bridges.length) return 'stand on one of your bridges to embark';
@@ -1831,7 +1834,8 @@ export function applyOwCommand(
       const why = canEmbark(s, cmd.unitId, to);
       if (why) return fail(why);
       const u = s.units[cmd.unitId]!;
-      s.mana[u.owner] = Math.round(((s.mana[u.owner] ?? 0) - EMBARK_COST) * 100) / 100;
+      const price = embarkCostOf(unitDef(u));
+      s.mana[u.owner] = Math.round(((s.mana[u.owner] ?? 0) - price) * 100) / 100;
       // Taking to the water takes the rest of its move (it can still strike from the boat).
       delete u.order;
       delete u.queued;
@@ -1841,7 +1845,7 @@ export function applyOwCommand(
       u.movesLeft = 0;
       u.movedThisTurn = true;
       u.fortified = false;
-      events.push({ t: 'embarked', unitId: u.id, pos: to, cost: EMBARK_COST });
+      events.push({ t: 'embarked', unitId: u.id, pos: to, cost: price });
       break;
     }
     case 'land': {
