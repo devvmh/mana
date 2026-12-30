@@ -1,3 +1,4 @@
+import { idleMotion, keepSmooth } from '../frames.ts';
 import { animNow } from '../motion.ts';
 import {
   applyHellCommand,
@@ -30,7 +31,7 @@ import {
   wellIncome,
 } from '@mana/engine';
 import { $, toast } from '../ui.ts';
-import { onSettings, settings } from '../settings.ts';
+import { onSettings } from '../settings.ts';
 import { TUTOR_IMG } from '../tutorial.ts';
 import { playHellEvents } from '../sounds.ts';
 import { HellAnimator } from './anim.ts';
@@ -128,11 +129,12 @@ export class HellController {
     const frame = () => {
       requestAnimationFrame(frame);
       const busy = this.anim.busy();
+      if (busy) keepSmooth();
       if ((busy || was) && this.ui) this.renderer.render(this.state, this.ui);
       was = busy;
       // Heat and Sin stay alive between moves (held still with Reduce motion on).
       if (document.body.dataset.mode === 'hell')
-        this.renderer.ambient(this.state, settings().reduceMotion ? 0 : animNow());
+        this.renderer.ambient(this.state, idleMotion() ? animNow() : 0);
     };
     requestAnimationFrame(frame);
   }

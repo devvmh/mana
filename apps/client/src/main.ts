@@ -14,6 +14,7 @@ import {
 import { type GameSummary, playBot } from '@mana/shared';
 import { Application, Container, Point } from 'pixi.js';
 import { Camera, type CameraState } from './camera.ts';
+import { detectSoftwareGl, paceFrames } from './frames.ts';
 import { type DispatchResult, HellController, randomSeed } from './hell/controller.ts';
 import { HEX, HellRenderer } from './hell/render.ts';
 import { initMenu } from './menu.ts';
@@ -122,8 +123,39 @@ async function start(hook: ManaTestHook): Promise<void> {
     renderCodex(document.getElementById('codex')!);
     return;
   }
-  // The menu needs no sprites: wire it up before (and without) loading the art.
-  if (mode === 'menu') void initMenu();
+  let socket: ManaSocket | null = null;
+  /** The online match, told about drops and reconnects. */
+  let onLink: ((st: SocketStatus) => void) | null = null;
+  const onSocketStatus = (st: SocketStatus) => {
+    onLink?.(st);
+    hook.status.socket = st.connected ? 'ok' : 'error';
+    if (st.rttMs !== undefined) hook.status.rttMs = st.rttMs;
+    setStatus(
+      'status-socket',
+      hook.status.socket,
+      st.connected
+        ? `connected · ${st.rttMs ?? '?'} ms`
+        : `reconnecting…${st.queued ? ` (${st.queued} move${st.queued === 1 ? '' : 's'} to send)` : ''}`,
+    );
+  };
+
+  checkHealth()
+    .then((h) => {
+      hook.status.server = 'ok';
+      setStatus('status-server', 'ok', `ok · engine ${h.engineVersion}`);
+    })
+    .catch((err: unknown) => {
+      hook.status.server = 'error';
+      setStatus('status-server', 'error', String(err instanceof Error ? err.message : err));
+    });
+
+  // The menu needs no sprites and no board: wire it up, and skip the renderer altogether (it
+  // would cost seconds to start on a slow machine and keep redrawing an empty canvas).
+  if (mode === 'menu') {
+    void initMenu();
+    socket = new ManaSocket({ onStatus: onSocketStatus });
+    return;
+  }
   // Replays: which one? Without one (or if it can't be had), show the picker and stop there.
   let replay: MatchReplay | null = null;
   if (mode === 'replay') {
@@ -142,12 +174,15 @@ async function start(hook: ManaTestHook): Promise<void> {
   }
 
   const app = new Application();
-  await app.init({ resizeTo: window, background: '#120707', antialias: true, autoDensity: true });
+  // Without a GPU, antialiasing costs a fifth of every frame: do without it there.
+  const noGpu = detectSoftwareGl();
+  await app.init({ resizeTo: window, background: '#120707', antialias: !noGpu, autoDensity: true });
+  paceFrames(app.ticker, noGpu);
   stage.appendChild(app.canvas);
   // Fetch the art in the background; wait for it only just before the first board is drawn.
   // Online, the art waits until after the join step: its ~100 requests would queue the game
   // lookup behind them.
-  let artLoad: Promise<void> | null = mode === 'menu' || mode === 'online' ? null : loadArt();
+  let artLoad: Promise<void> | null = mode === 'online' ? null : loadArt();
   const art = () => (artLoad ??= loadArt());
   const world = new Container({ label: 'world' });
   app.stage.addChild(world);
@@ -181,7 +216,7 @@ async function start(hook: ManaTestHook): Promise<void> {
   });
 
   let seed = url.searchParams.get('seed');
-  if (!seed && mode !== 'menu' && mode !== 'online') {
+  if (!seed && mode !== 'online') {
     seed = randomSeed();
     url.searchParams.set('seed', seed);
     history.replaceState(null, '', url);
@@ -231,22 +266,6 @@ async function start(hook: ManaTestHook): Promise<void> {
       return { x: g.x, y: g.y };
     };
   }
-
-  let socket: ManaSocket | null = null;
-  /** The online match, told about drops and reconnects. */
-  let onLink: ((st: SocketStatus) => void) | null = null;
-  const onSocketStatus = (st: SocketStatus) => {
-    onLink?.(st);
-    hook.status.socket = st.connected ? 'ok' : 'error';
-    if (st.rttMs !== undefined) hook.status.rttMs = st.rttMs;
-    setStatus(
-      'status-socket',
-      hook.status.socket,
-      st.connected
-        ? `connected · ${st.rttMs ?? '?'} ms`
-        : `reconnecting…${st.queued ? ` (${st.queued} move${st.queued === 1 ? '' : 's'} to send)` : ''}`,
-    );
-  };
 
   if (mode === 'match' || mode === 'online' || mode === 'replay') {
     const owRenderer = new OwRenderer();
@@ -399,16 +418,6 @@ async function start(hook: ManaTestHook): Promise<void> {
     hook.spots = () => match.ow.greenSpots();
     hook.recording = () => match.recording();
   }
-
-  checkHealth()
-    .then((h) => {
-      hook.status.server = 'ok';
-      setStatus('status-server', 'ok', `ok · engine ${h.engineVersion}`);
-    })
-    .catch((err: unknown) => {
-      hook.status.server = 'error';
-      setStatus('status-server', 'error', String(err instanceof Error ? err.message : err));
-    });
 
   socket ??= new ManaSocket({ onStatus: onSocketStatus });
 }
