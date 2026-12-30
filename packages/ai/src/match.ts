@@ -593,17 +593,34 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
   function builderCommand(s: OwState, me: string, u: OwUnit): OwAction | null {
     // Builders are soft and precious: if an enemy could reach this one next turn, fall back to
     // the Sovereign (or the Hall) first.
-    const threat = Object.values(s.units).some(
+    const threats = Object.values(s.units).filter(
       (o) =>
         o.owner !== me &&
         !o.demon &&
+        unitDef(o).attack > 0 &&
         dist(o.pos, u.pos) < unitDef(o).move + unitDef(o).range + unitDef(o).radius + unitDef(u).radius + 20,
     );
-    if (threat && u.movesLeft > 0) {
+    if (threats.length && u.movesLeft > 0) {
+      // Fall back to the Hall or the Sovereign, whichever is farther from the danger (the
+      // Sovereign is often in the fight), and if both are in it, straight away from the enemy.
       const sov = Object.values(s.units).find((o) => o.owner === me && unitDef(o).sovereign);
       const hall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
-      const home = sov?.pos ?? hall?.pos;
-      if (home && dist(home, u.pos) > 60) return stepToward(s, u, home, 40);
+      const danger = (p: Vec) => Math.min(...threats.map((o) => dist(o.pos, p)));
+      const homes = [hall?.pos, sov?.pos]
+        .filter((p): p is Vec => !!p)
+        .sort((a, b) => danger(b) - danger(a) || a.x - b.x || a.y - b.y);
+      const home = homes[0];
+      if (home && danger(home) > danger(u.pos) && dist(home, u.pos) > 60) {
+        const step = stepToward(s, u, home, 40);
+        if (step) return step;
+      }
+      const near = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!;
+      const dx = u.pos.x - near.pos.x;
+      const dy = u.pos.y - near.pos.y;
+      const len = Math.hypot(dx, dy) || 1;
+      const away = { x: u.pos.x + (dx / len) * u.movesLeft, y: u.pos.y + (dy / len) * u.movesLeft };
+      const flee = stepToward(s, u, away, 0);
+      if (flee) return flee;
     }
     // Builders with siege power (Skyhold's) knock down enemy buildings within reach.
     if ((unitDef(u).vsBuildings ?? 1) >= 2) {
@@ -784,6 +801,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // (Once she's standing on the rift, keep saving: the one rift is never far from the enemy.)
     const onRift = !!mySov && heldRifts(s, me).some((r) => dist(r, mySov.pos) <= 100);
     const underThreat = !onRift && !!mySov && enemies.filter((o) => dist(o.pos, mySov.pos) < 600).length >= 2;
+    // Enemy fighters at our Hall: a new Builder would only walk out into them (and die), so wait.
+    const myHall = Object.values(s.buildings).find((b) => b.owner === me && buildingDef(b).role === 'hall');
+    const baseThreat =
+      !!myHall && enemies.some((o) => unitDef(o).attack > 0 && dist(o.pos, myHall.pos) < 500);
     const riteReserve =
       factionOf(s.factions?.[me]).claimsRifts &&
       !(s.rites ?? []).some((r) => r.owner === me) &&
@@ -851,7 +872,7 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       .filter((b) => b.owner === me && b.remaining === 0 && !b.trainedThisTurn)
       .flatMap((b) =>
         buildingDef(b)
-          .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 : true))
+          .trains.filter((id) => (UNIT_DEFS[id]?.builder ? builders === 0 && !baseThreat : true))
           .map((id) => ({ b, id, v: value(id) })),
       )
       .filter((c) => c.v !== -Infinity)
