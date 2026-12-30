@@ -190,6 +190,68 @@ The same 99 Chimeras again: mean **0.579**, and nothing flagged at |z| > 3:
 
 Starting mana's effect came out at −0.017 this time, so the conversion rate is shaky: ambush and the traits moved about halfway. No real price changes yet.
 
+## Every trait in the formula (29 December 2026)
+
+The formula now has a term for every trait a fighter can have, not only stats and combat keywords: **attack type** (magic, siege, anti-air; melee and ranged were already in), **water only** (ships, sea beasts), **amphibious**, and a unit's own multipliers (**vsAir** over its attack type's, **vsNaval**, ln **vsBuildings**). The Chimeras now draw all of them: a surface fighter is a ship 15% of the time and a swimmer 15% (ships launch from the Chimera's Bridge, or an Elder by the shore, and aren't in the starting army), and multipliers turn up now and then. Embarking from any shore is a drawn trait too. Carrying is gone from the game (no unit used it).
+
+Each Chimera's prices are also nudged together, up or down by up to 35% (`priceLevel`, the mean ln of price over formula). That measures directly what a price change is worth: **1.136 score per ln of price** (z −17.7), which replaces the starting-mana estimate the earlier conversions leaned on. Faction traits are turned into mana at 1.136 / 30 = **0.038 score per mana** (a 30-mana starting army).
+
+159 Chimeras (seed `terms`), mean 0.454. Effects with |z| ≥ 2: Dash −0.47 (z −4.2), water only −0.41 (−3.7), vsAir +0.23 (+3.0), embarking anywhere −0.12 (−2.9), Ambush −0.22 (−2.5).
+
+**Formula update.** Each effect turned into log price (effect / 1.136) and shrunk by z²/(z²+1), so weak readings move little; then re-anchored so the real units cost what they do now on average. A pure upside can't make a unit cheaper: Dash, Ambush and Camouflage go to 0 (they measured negative, which says the bots underuse them, not that they hurt), and vsNaval and vsBuildings stay 0. Biggest changes: water only **−0.335**, vsAir **+0.179** per point over the attack type's, magic **+0.099**, burn 0.10 → 0.24, swarm 0.16 → 0.03, amphibious +0.064. Faction traits in the generator: beach and forest stride 1 mana each (down from 2), Delvers that move 2: 3 (up from 2), a Chimera with buildings 1 mana cheaper, the rest 0 (embarking anywhere measured −3 but is a pure upside).
+
+Real units by formula, before → now (prices unchanged): Leviathan 20.2 → **15.4** (price 9), Gryphon 11.2 → 9.9 (6), Pyromancer 6.3 → 7.7 (8), Siren 2.5 → 2.8 (4), Thresher 3.0 → 2.1 (4), Wolfkin 1.9 → 1.4 (2). The Leviathan is still the furthest under its formula; how much a ship is worth depends heavily on the map's water, which the formula can only average.
+
+## Price changes after the formula update (29 December 2026)
+
+Leviathan 9 → **10**, Gryphon 6 → **8**, Siren 4 → **3**, Thresher 4 → **2** (Pyromancer stays 8, Wolfkin 2). Starts kept at 36: Skyhold drops a Longbow and starts with 4 mana (was 1); Tidecourt starts with 4 mana (was 3).
+
+Win %, 4 games per pairing per seat, normal bots; the pass before these changes (after the navy) in brackets:
+
+| Map            | Skyhold | Cinder  | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------- | --------- | --------- | ------------- |
+| River Crossing | 50 (28) | 28 (44) | 53 (41)   | 56 (63)   | 4 (8)         |
+| River Delta    | 28 (47) | 41 (50) | 72 (47)   | 56 (50)   | 1 (2)         |
+| Dry Highlands  | 31 (44) | 59 (59) | 38 (34)   | 69 (63)   | 1 (0)         |
+| Lake Heart     | 66 (69) | 13 (13) | 72 (63)   | 34 (47)   | 5 (3)         |
+| Deepwood       | 41 (50) | 34 (34) | 44 (25)   | 78 (81)   | 1 (3)         |
+| Twin Isles     | 38 (34) | 25 (31) | 59 (34)   | 56 (50)   | 7 (16)        |
+| **Average**    | 42 (45) | 33 (39) | 56 (41)   | 58 (59)   |               |
+
+## Cinder embarks for free (29 December 2026)
+
+Same pass as above with Cinder's `embarkCost` at 0. Five maps came out game-for-game identical (the bots never embark there: they walk round or cross bridges); only Twin Isles changed: Skyhold 38, **Cinder 38 (was 25)**, Tidecourt 50 (59), Thornwild 53 (56), 7 draws. Averages: Skyhold 42, Cinder **36** (33), Tidecourt 55 (56), Thornwild 58 (58). Cinder's Lake Heart weakness (13) isn't about the water crossing.
+
+## Cheaper Imps and Pyromancers (29 December 2026)
+
+Embarking back to 1 mana for everyone; Imp 4 → **3**, Pyromancer 8 → **7**; Cinder starts with a second Brute and 8 Thralls (was 6), still 36. Win %, 4 games per pairing per seat:
+
+| Map            | Skyhold | Cinder | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------ | --------- | --------- | ------------- |
+| River Crossing | 34      | 75     | 31        | 50        | 3             |
+| River Delta    | 19      | 63     | 63        | 44        | 4             |
+| Dry Highlands  | 19      | 72     | 38        | 66        | 2             |
+| Lake Heart     | 66      | 19     | 72        | 31        | 4             |
+| Deepwood       | 38      | 47     | 34        | 75        | 2             |
+| Twin Isles     | 34      | 34     | 59        | 53        | 6             |
+| **Average**    | 35      | 52     | 50        | 53        |               |
+
+Cinder goes from 33 to 52, mostly at Skyhold's expense (42 → 35). Lake Heart is still Cinder's worst map. Then Thralls embark free (`embarkCost` 0 on the unit; it still ends the move).
+
+With free Thralls, the same pass is game-for-game identical except on Twin Isles (Tidecourt 56, was 59; 7 draws, was 6): the bots hardly ever embark Thralls.
+
+**Draws.** Every win % in this file so far counts a draw as a loss for both sides, so a map's four numbers add up to less than 200. From now on the sim's table shows **score %** (a draw is half a win; they add up to 200). The free-Thrall pass scored that way:
+
+| Map            | Skyhold | Cinder | Tidecourt | Thornwild |
+| -------------- | ------- | ------ | --------- | --------- |
+| River Crossing | 34      | 78     | 38        | 50        |
+| River Delta    | 22      | 67     | 62        | 48        |
+| Dry Highlands  | 22      | 75     | 38        | 66        |
+| Lake Heart     | 66      | 27     | 75        | 33        |
+| Deepwood       | 38      | 50     | 36        | 77        |
+| Twin Isles     | 42      | 41     | 64        | 53        |
+| **Average**    | 37      | 56     | 52        | 55        |
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.

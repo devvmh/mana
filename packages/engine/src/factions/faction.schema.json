@@ -112,9 +112,7 @@
                 "heal",
                 "convert",
                 "forage",
-                "rite",
-                "carry",
-                "deck"
+                "rite"
               ]
             }
           },
@@ -130,13 +128,6 @@
             "minimum": 0,
             "maximum": 10
           },
-          "capacity": {
-            "default": 1,
-            "description": "Carriers (the carry keyword): how many units fit aboard.",
-            "type": "integer",
-            "minimum": 1,
-            "maximum": 6
-          },
           "vsAir": {
             "description": "Flak: hits fliers at this multiplier, whatever the attack type (default: the attack type's).",
             "type": "number",
@@ -148,6 +139,12 @@
             "type": "number",
             "minimum": 0,
             "maximum": 3
+          },
+          "embarkCost": {
+            "description": "Mana for this unit to embark (default 1; Thralls embark free). It still ends its move.",
+            "type": "number",
+            "minimum": 0,
+            "maximum": 10
           },
           "sovereign": {
             "default": false,

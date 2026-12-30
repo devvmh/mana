@@ -98,7 +98,7 @@
       "armor": "light",
       "domain": "amphibious",
       "keywords": ["convert", "stiff"],
-      "cost": 4,
+      "cost": 3,
       "blurb": "Sings a badly wounded enemy (40% HP or less, not a Sovereign) over to your side."
     },
     {
@@ -115,7 +115,7 @@
       "domain": "naval",
       "keywords": ["splash", "stiff"],
       "vsAir": 0.8,
-      "cost": 9,
+      "cost": 10,
       "blurb": "A war-beast of the deep. Water only: shells shores and buildings from the river."
     },
     {
@@ -226,7 +226,7 @@
       "tide-priest",
       "tide-siren"
     ],
-    "mana": 3,
+    "mana": 4,
     "home": "water",
     "hall": {
       "defId": "tide-hall",

@@ -111,7 +111,7 @@
       "armor": "heavy",
       "domain": "naval",
       "keywords": [],
-      "cost": 4,
+      "cost": 2,
       "blurb": "A great pike-shark of the rivers. Water only, and fast: savages anything on the water (half again the damage to ships, sea beasts and embarked units) and anything on the shore.",
       "vsNaval": 1.5
     }
