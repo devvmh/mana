@@ -218,6 +218,10 @@ Win %, 4 games per pairing per seat, normal bots; the pass before these changes 
 | Twin Isles     | 38 (34) | 25 (31) | 59 (34)   | 56 (50)   | 7 (16)        |
 | **Average**    | 42 (45) | 33 (39) | 56 (41)   | 58 (59)   |               |
 
+## Cinder embarks for free (29 December 2026)
+
+Same pass as above with Cinder's `embarkCost` at 0. Five maps came out game-for-game identical (the bots never embark there: they walk round or cross bridges); only Twin Isles changed: Skyhold 38, **Cinder 38 (was 25)**, Tidecourt 50 (59), Thornwild 53 (56), 7 draws. Averages: Skyhold 42, Cinder **36** (33), Tidecourt 55 (56), Thornwild 58 (58). Cinder's Lake Heart weakness (13) isn't about the water crossing.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
