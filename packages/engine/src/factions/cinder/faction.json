@@ -60,7 +60,7 @@
       "radius": 11,
       "hp": 8,
       "move": 160,
-      "range": 260,
+      "range": 200,
       "attack": 5,
       "attackType": "magic",
       "armor": "light",
