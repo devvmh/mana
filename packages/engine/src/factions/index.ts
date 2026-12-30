@@ -20,6 +20,7 @@ export const GENERIC_FACTION: FactionDef = {
   stride: [],
   forestGuard: 0,
   embark: 'bridge',
+  embarkCost: 1,
   pact: false,
   start: {
     mana: MATCH_START.mana,
