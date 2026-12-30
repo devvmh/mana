@@ -266,6 +266,24 @@ Score % (a draw is half a win), 4 games per pairing per seat; the free-Thrall pa
 | Twin Isles     | 44 (42) | 38 (41) | 67 (64)   | 52 (53)   | 12 (7)        |
 | **Average**    | 51 (37) | 37 (56) | 54 (52)   | 58 (55)   |               |
 
+## Bots chase only what they can hit (30 December 2026)
+
+Two bot fixes, no price changes. A unit defending its Sovereign now goes only after enemies it can hurt and reach: before, Cinder's Thralls on Lake Heart walked to the shore beside a Tide-Priest or Leviathan out on the water and stood there to be shelled, and the bot kept buying Thralls to replace them (50 by round 60 in one game). And a bot cut off from the enemy now saves for the best unit that can get there, not the best unit overall (which may be stuck at home too).
+
+Score %, 4 games per pairing per seat; the pass above in brackets:
+
+| Map            | Skyhold | Cinder  | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------- | --------- | --------- | ------------- |
+| River Crossing | 55 (52) | 53 (53) | 42 (42)   | 50 (53)   | 6 (5)         |
+| River Delta    | 41 (48) | 44 (44) | 61 (56)   | 55 (52)   | 4 (7)         |
+| Dry Highlands  | 47 (45) | 50 (47) | 34 (41)   | 69 (67)   | 0 (2)         |
+| Lake Heart     | 61 (61) | 28 (19) | 72 (80)   | 39 (41)   | 11 (7)        |
+| Deepwood       | 42 (56) | 17 (23) | 56 (39)   | 84 (81)   | 3 (3)         |
+| Twin Isles     | 41 (44) | 41 (38) | 69 (67)   | 50 (52)   | 7 (12)        |
+| **Average**    | 48 (51) | 39 (37) | 56 (54)   | 58 (58)   | 31 (36)       |
+
+Within the noise of 4 games a pairing, except Cinder on Lake Heart. The draws left on Lake Heart are mostly Cinder against Tidecourt: Tidecourt's Sovereign stays in its home pond, which only fliers, ships and ranged units near the shore can reach, and Tidecourt buys mostly Leviathans, which can't leave the lake. On Twin Isles the draws come from armies crossing a few boats at a time, 200 a turn.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.

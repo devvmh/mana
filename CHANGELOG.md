@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- Bots defend only against enemies they can hurt and reach (no more Thralls parked on the shore under a Leviathan's guns), and a bot cut off from the enemy saves for the best unit that can get there. Balance unchanged within the noise; 31 draws in 384 games (was 36).
 - **Lighter drawing.** The menu no longer starts the board renderer (it checks the server at once instead). The board draws at full rate only while something moves or the player is using it, at 30 frames a second while it only idles, and twice a second when nothing idles (Reduce motion). Without a GPU (software WebGL, as on CI) idle sway and antialiasing are off: each frame there costs ~100 ms of CPU. The online browser tests run 3–10× faster and no longer time out.
 - Range: Longbow 260 (was 240), Pyromancer 200 (was 260; its shots splash). Bots don't rebuy a Builder while enemies are at their Hall, and a threatened Builder falls back to whichever of its Hall or Sovereign is farther from the danger.
 - Thralls embark free (others pay 1 mana); embarking still ends the move. New unit field `embarkCost`.

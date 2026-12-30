@@ -240,6 +240,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return { mine: hall(true) ?? sov(true) ?? start, theirs: sov(false) ?? hall(false) ?? mirror };
   }
 
+  /** Can this unit hurt that one at all, and get somewhere to strike it from (on foot)? */
+  function canHit(s: OwState, u: OwUnit, o: OwUnit): boolean {
+    const d = unitDef(u);
+    const od = unitDef(o);
+    if (d.attack <= 0 || damageMult(d, od.armor) <= 0) return false;
+    return canReach(s, d, u.pos, o.pos, d.range + d.radius + od.radius);
+  }
+
   /** Can a unit of this kind, trained at home, strike the enemy's home (on foot, or by boat)? */
   const strikeRange = (d: UnitDef) => d.range + d.radius + 30;
   function defReaches(s: OwState, me: string, id: string): boolean {
@@ -823,12 +831,14 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
       (id) =>
         !UNIT_DEFS[id]?.builder && !(UNIT_DEFS[id]?.trains ?? []).length && (UNIT_DEFS[id]?.attack ?? 0) > 0,
     );
-    const best = [...new Set(offered)].sort((a, c) => value(c) - value(a))[0];
-    const bestCost = best ? trainPrice(best) : 0;
     const army = units.filter((u) => !unitDef(u).builder && !unitDef(u).sovereign).length;
-    // Cut off from the enemy, keep saving for a unit that can get there even while raided, once
-    // there are a few defenders: otherwise the mana all goes on more defenders.
-    const mustSave = isCutOff && !!best && defReaches(s, me, best) && army >= 4;
+    // Cut off from the enemy, keep saving for the best unit that can get there (a flier, a ship)
+    // even while raided, once there are a few defenders: otherwise the mana all goes on more
+    // defenders. (Not the best unit overall: that one may be stuck at home too.)
+    const ranked = [...new Set(offered)].sort((a, c) => value(c) - value(a));
+    const mustSave = isCutOff && army >= 4 && ranked.some((id) => defReaches(s, me, id));
+    const best = mustSave ? ranked.find((id) => defReaches(s, me, id)) : ranked[0];
+    const bestCost = best ? trainPrice(best) : 0;
     const saveFor =
       (saveUp || mustSave) && best && bestCost > (s.mana[me] ?? 0) && army >= 3 && (!underThreat || mustSave)
         ? bestCost
@@ -1013,7 +1023,9 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
           return { type: 'moveAttack', unitId: u.id, targetId: best.o.id };
       }
     }
-    const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450) : [];
+    // Enemies near our Sovereign that this unit can actually hurt: a priest out on the water is
+    // no threat a Thrall can answer, and chasing it only parks the Thrall on the shore to be shot.
+    const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450 && canHit(s, u, o)) : [];
     // Only units that can get at the enemy count toward an attack (on islands: fliers, ships,
     // swimmers). Cut off, a small strike force goes rather than waiting for a full army.
     const strikers = army.filter((o) => unitReaches(s, me, o));

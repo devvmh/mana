@@ -8,6 +8,8 @@ import {
   type MatchCommand,
   type MatchState,
   type OwUnit,
+  exactClearance,
+  UNIT_DEFS,
 } from '@mana/engine';
 import { describe, expect, it } from 'vitest';
 
@@ -84,5 +86,35 @@ describe('computer opponent', () => {
     s.ow.mana.p1 = 0;
     const { cmds } = play(s, 1);
     expect(cmds).toContain('scorch');
+  });
+
+  it("doesn't send melee after an enemy out on the water it can't hit", () => {
+    const s = newMatch({
+      seed: 'g',
+      factions: { p1: 'cinder', p2: 'tidecourt' },
+      map: OW_MAPS['lake-heart']!,
+    });
+    const find = (owner: string, defId: string) =>
+      Object.values(s.ow.units).find((u) => u.owner === owner && u.defId === defId)!;
+    const sov = find('p1', 'cin-sovereign');
+    const thrall = find('p1', 'cin-thrall');
+    const foeSov = find('p2', 'tide-sovereign');
+    // A Leviathan out on the lake, up and ahead of our Sovereign, too far from shore to hit back.
+    const at = { x: 420, y: 560 };
+    expect(exactClearance(s.ow.map, at, 'naval')).toBeGreaterThan(60);
+    sov.pos = { x: 130, y: 860 };
+    thrall.pos = { x: 170, y: 860 };
+    const lev = {
+      ...foeSov,
+      id: 'lev',
+      defId: 'tide-leviathan',
+      hp: UNIT_DEFS['tide-leviathan']!.hp,
+      pos: at,
+    };
+    only(s, [sov, thrall, foeSov, lev]);
+    s.ow.mana.p1 = 0;
+    const end = play(s, 1).s.ow.units[thrall.id]!.pos;
+    // It musters in front of its Sovereign rather than heading for the shore to be shelled.
+    expect(Math.abs(end.y - sov.pos.y)).toBeLessThan(60);
   });
 });
