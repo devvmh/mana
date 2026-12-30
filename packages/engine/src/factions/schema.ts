@@ -72,6 +72,12 @@ const UnitSchema = z.object({
     .describe(
       "Hits anything on the water (ships, sea beasts, embarked units) at this multiplier, whatever the attack type (default: the attack type's).",
     ),
+  embarkCost: z
+    .number()
+    .min(0)
+    .max(10)
+    .optional()
+    .describe('Mana for this unit to embark (default 1; Thralls embark free). It still ends its move.'),
   sovereign: z.boolean().default(false).describe('Exactly one per faction. If it dies, you lose.'),
   builder: z.boolean().default(false).describe('Can raise buildings.'),
   trains: z

@@ -49,6 +49,7 @@
       "armor": "light",
       "keywords": ["persist", "swarm"],
       "cost": 0.5,
+      "embarkCost": 0,
       "blurb": "Dirt cheap and dies to anything, but a horde does serious damage. Strikes back at it deal at most 1. Attacks again after a kill.",
       "batch": 2
     },

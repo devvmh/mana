@@ -222,6 +222,22 @@ Win %, 4 games per pairing per seat, normal bots; the pass before these changes 
 
 Same pass as above with Cinder's `embarkCost` at 0. Five maps came out game-for-game identical (the bots never embark there: they walk round or cross bridges); only Twin Isles changed: Skyhold 38, **Cinder 38 (was 25)**, Tidecourt 50 (59), Thornwild 53 (56), 7 draws. Averages: Skyhold 42, Cinder **36** (33), Tidecourt 55 (56), Thornwild 58 (58). Cinder's Lake Heart weakness (13) isn't about the water crossing.
 
+## Cheaper Imps and Pyromancers (29 December 2026)
+
+Embarking back to 1 mana for everyone; Imp 4 → **3**, Pyromancer 8 → **7**; Cinder starts with a second Brute and 8 Thralls (was 6), still 36. Win %, 4 games per pairing per seat:
+
+| Map            | Skyhold | Cinder | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------ | --------- | --------- | ------------- |
+| River Crossing | 34      | 75     | 31        | 50        | 3             |
+| River Delta    | 19      | 63     | 63        | 44        | 4             |
+| Dry Highlands  | 19      | 72     | 38        | 66        | 2             |
+| Lake Heart     | 66      | 19     | 72        | 31        | 4             |
+| Deepwood       | 38      | 47     | 34        | 75        | 2             |
+| Twin Isles     | 34      | 34     | 59        | 53        | 6             |
+| **Average**    | 35      | 52     | 50        | 53        |               |
+
+Cinder goes from 33 to 52, mostly at Skyhold's expense (42 → 35). Lake Heart is still Cinder's worst map. Then Thralls embark free (`embarkCost` 0 on the unit; it still ends the move).
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
