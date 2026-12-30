@@ -270,9 +270,10 @@ if (values.mode === 'match') {
     const totals = Object.fromEntries(PLAYABLE_FACTIONS.map((f) => [f, { wins: 0, games: 0 }]));
     for (const r of rows) {
       const n = Number(r['seat 1 wins']) + Number(r['seat 2 wins']) + Number(r.draws);
-      totals[r['seat 1']!]!.wins += Number(r['seat 1 wins']);
+      // A draw counts half a win for each side, so the four factions' scores add up to 200.
+      totals[r['seat 1']!]!.wins += Number(r['seat 1 wins']) + Number(r.draws) / 2;
       totals[r['seat 1']!]!.games += n;
-      totals[r['seat 2']!]!.wins += Number(r['seat 2 wins']);
+      totals[r['seat 2']!]!.wins += Number(r['seat 2 wins']) + Number(r.draws) / 2;
       totals[r['seat 2']!]!.games += n;
     }
     if (values.json) console.log(JSON.stringify({ rows, totals }, null, 2));
@@ -285,7 +286,7 @@ if (values.mode === 'match') {
         Object.fromEntries(
           Object.entries(totals).map(([f, t]) => [
             FACTIONS[f]?.name ?? f,
-            { 'win %': Math.round((t.wins / Math.max(1, t.games)) * 100), games: t.games },
+            { 'score %': Math.round((t.wins / Math.max(1, t.games)) * 100), games: t.games },
           ]),
         ),
       );
