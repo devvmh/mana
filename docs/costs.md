@@ -238,6 +238,8 @@ Embarking back to 1 mana for everyone; Imp 4 → **3**, Pyromancer 8 → **7**; 
 
 Cinder goes from 33 to 52, mostly at Skyhold's expense (42 → 35). Lake Heart is still Cinder's worst map. Then Thralls embark free (`embarkCost` 0 on the unit; it still ends the move).
 
+With free Thralls, the same pass is game-for-game identical except on Twin Isles (Tidecourt 56, was 59; 7 draws, was 6): the bots hardly ever embark Thralls.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
