@@ -284,6 +284,26 @@ Score %, 4 games per pairing per seat; the pass above in brackets:
 
 Within the noise of 4 games a pairing, except Cinder on Lake Heart. The draws left on Lake Heart are mostly Cinder against Tidecourt: Tidecourt's Sovereign stays in its home pond, which only fliers, ships and ranged units near the shore can reach, and Tidecourt buys mostly Leviathans, which can't leave the lake. On Twin Isles the draws come from armies crossing a few boats at a time, 200 a turn.
 
+## Is splash underpriced? (30 December 2026)
+
+The last Chimera check flagged **splash +0.56 (z 3.9)** and **water only −0.31 (z −2.9)**. Taken at face value they would put the Pyromancer's formula price at 9.3 (now 5.9, price 7) and the Leviathan's at 18.8 (now 15.4, price 10).
+
+A direct test: the same six-map pass with splash taken off the Pyromancer and the Leviathan.
+
+| Map            | Cinder, splash → none | Tidecourt, splash → none |
+| -------------- | --------------------- | ------------------------ |
+| River Crossing | 53 → 44               | 42 → 42                  |
+| River Delta    | 44 → 44               | 61 → 63                  |
+| Dry Highlands  | 50 → 50               | 34 → 38                  |
+| Lake Heart     | 28 → 20               | 72 → 73                  |
+| Deepwood       | 17 → 20               | 56 → 50                  |
+| Twin Isles     | 41 → 44               | 69 → 64                  |
+| **Average**    | 39 → 37               | 56 → 55                  |
+
+Without splash, Cinder loses 2 points and Tidecourt 1: about half a mana of starting army, where the Chimera reading says over 3 mana per Pyromancer. So the real units' splash isn't underpriced, and the Chimera term is likely picking up something else (Chimera splash lands on any attack type, melee included). No price change. The water-only reading points the other way from the formula's Leviathan price (15.4 against a real 10 that holds its own), so it agrees with the games; a formula-only update could take it in.
+
+Also tried and dropped: bots crossing the water in groups of three. On Twin Isles it raised draws from 7 to 13 and cost Cinder 5 points: the groups wait on the shore while their mates are picked off.
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
