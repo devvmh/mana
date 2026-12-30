@@ -210,8 +210,8 @@ test("the opponent's moves stream in as they make them", async ({ browser }) => 
 
 test('peeking at Hell during their turn shows your own mana', async ({ browser }) => {
   test.setTimeout(60_000);
-  // Tidecourt starts with more mana than Ana's side, so the two treasuries differ.
-  const { bo } = await twoSeated(browser, 'tidecourt');
+  // Cinder starts with less mana (1) than Ana's Skyhold (4), so the two treasuries differ.
+  const { bo } = await twoSeated(browser, 'cinder');
   const mana = await bo.evaluate(
     () => (window.__mana!.state() as { ow: { mana: Record<string, number> } }).ow.mana,
   );
