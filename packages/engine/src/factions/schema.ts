@@ -177,12 +177,6 @@ export const FactionSchema = z.object({
     .describe(
       'Where this faction’s land units can take to the water (embark, for a little mana): from one of its own bridges, or from any shore.',
     ),
-  embarkCost: z
-    .number()
-    .min(0)
-    .max(10)
-    .default(1)
-    .describe('Mana it costs one of its land units to embark (default 1).'),
   forestGuard: z
     .number()
     .int()
@@ -268,8 +262,6 @@ export type FactionDef = {
   forestGuard: number;
   /** Where its land units can embark: from its own bridges, or from any shore. */
   embark: 'bridge' | 'anywhere';
-  /** Mana to embark one land unit. */
-  embarkCost: number;
   /** Can perform the Pact of Embers (Cinder Throne). */
   pact: boolean;
   start: {
@@ -323,7 +315,6 @@ export function loadFaction(data: unknown): FactionDef {
     stride: f.stride,
     forestGuard: f.forestGuard,
     embark: f.embark,
-    embarkCost: f.embarkCost,
     pact: f.pact,
     start: f.start,
     hell: f.hell,

@@ -19,7 +19,7 @@ import {
   canLand,
   embarkSpots,
   landSpots,
-  embarkCost,
+  EMBARK_COST,
   forestGuardAt,
   friendsInFire,
   roundVec,
@@ -330,7 +330,7 @@ export class OwController {
         return `${name(e.trainerId)} calls up ${/^[aeiou]/i.test(called) ? 'an' : 'a'} ${called} (−${e.cost} mana).`;
       }
       case 'embarked':
-        return `${name(e.unitId)} takes to the water${e.cost ? ` (−${e.cost} mana)` : ''}.`;
+        return `${name(e.unitId)} takes to the water (−${e.cost} mana).`;
       case 'landed':
         return `${name(e.unitId)} comes ashore.`;
       case 'foraged':
@@ -846,7 +846,7 @@ export class OwController {
         !d.air && forestGuardAt(s, sel.owner, sel.pos) > 0
           ? ` · <span class="good" title="Thornwild in the woods: each hit does ${forestGuardAt(s, sel.owner, sel.pos)} less (never below 1)">woods −${forestGuardAt(s, sel.owner, sel.pos)} dmg</span>`
           : ''
-      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.shoring === 'embark' ? `Embark (${embarkCost(s, sel.owner) ? `${embarkCost(s, sel.owner)} mana` : 'free'}): tap a green spot on the water. Esc to cancel.` : this.shoring === 'land' ? 'Land: tap a green spot on the shore. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
+      }<br><span class="muted">${this.scorching ? 'Set fire: tap open ground inside the dashed ring. It burns your own ground units too. Esc to cancel.' : this.converting ? 'Convert: tap a badly wounded enemy in range. Esc to cancel.' : this.shoring === 'embark' ? `Embark (${EMBARK_COST} mana): tap a green spot on the water. Esc to cancel.` : this.shoring === 'land' ? 'Land: tap a green spot on the shore. Esc to cancel.' : this.placing ? `Placing ${BUILDING_DEFS[this.placing]?.name}: tap a green spot near the builder, or a gold one farther off to walk there and build on arrival. Esc to cancel.` : `${esc(d.blurb)}${kws ? ` ${kws}.` : ''}`} <a class="small-link" href="${import.meta.env.BASE_URL}?mode=codex#${d.id}" target="_blank" rel="noopener">Encyclopedia</a></span>`;
       if ((d.trains ?? []).length > 0) {
         buttons += (d.trains ?? [])
           .map((id) => {
@@ -868,7 +868,7 @@ export class OwController {
         const spots = why ? [] : embarkSpots(s, sel.id);
         // Shown (greyed out, with the reason) for any unit that could embark somewhere.
         if (!why || !/can't embark|not your unit|already afloat/.test(why))
-          buttons += `<button type="button" data-act="embark" aria-pressed="${this.shoring === 'embark'}" ${spots.length ? `title="Take to the water in a boat: sail, fight from the water and land on any shore (ends its move; it can still attack)"` : `disabled title="${why ?? 'No open water within reach'}"`}>Embark <span class="cost">${embarkCost(s, sel.owner)}</span></button>`;
+          buttons += `<button type="button" data-act="embark" aria-pressed="${this.shoring === 'embark'}" ${spots.length ? `title="Take to the water in a boat: sail, fight from the water and land on any shore (ends its move; it can still attack)"` : `disabled title="${why ?? 'No open water within reach'}"`}>Embark <span class="cost">${EMBARK_COST}</span></button>`;
       }
       if (sel.queued) {
         const q = sel.queued;

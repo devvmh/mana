@@ -359,13 +359,6 @@
       "type": "string",
       "enum": ["bridge", "anywhere"]
     },
-    "embarkCost": {
-      "default": 1,
-      "description": "Mana it costs one of its land units to embark (default 1).",
-      "type": "number",
-      "minimum": 0,
-      "maximum": 10
-    },
     "forestGuard": {
       "default": 0,
       "description": "Flat damage taken off each hit on this faction’s ground units while they stand in a forest (never below 1).",
