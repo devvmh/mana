@@ -252,6 +252,20 @@ With free Thralls, the same pass is game-for-game identical except on Twin Isles
 | Twin Isles     | 42      | 41     | 64        | 53        |
 | **Average**    | 37      | 56     | 52        | 55        |
 
+## Longbow 260, Pyromancer 200, Builders kept alive (29 December 2026)
+
+Score % (a draw is half a win), 4 games per pairing per seat; the free-Thrall pass in brackets:
+
+| Map            | Skyhold | Cinder  | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------- | --------- | --------- | ------------- |
+| River Crossing | 52 (34) | 53 (78) | 42 (38)   | 53 (50)   | 5 (3)         |
+| River Delta    | 48 (22) | 44 (67) | 56 (62)   | 52 (48)   | 7 (4)         |
+| Dry Highlands  | 45 (22) | 47 (75) | 41 (38)   | 67 (66)   | 2 (2)         |
+| Lake Heart     | 61 (66) | 19 (27) | 80 (75)   | 41 (33)   | 7 (4)         |
+| Deepwood       | 56 (38) | 23 (50) | 39 (36)   | 81 (77)   | 3 (2)         |
+| Twin Isles     | 44 (42) | 38 (41) | 67 (64)   | 52 (53)   | 12 (7)        |
+| **Average**    | 51 (37) | 37 (56) | 54 (52)   | 58 (55)   |               |
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.
