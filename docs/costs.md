@@ -202,6 +202,22 @@ Each Chimera's prices are also nudged together, up or down by up to 35% (`priceL
 
 Real units by formula, before → now (prices unchanged): Leviathan 20.2 → **15.4** (price 9), Gryphon 11.2 → 9.9 (6), Pyromancer 6.3 → 7.7 (8), Siren 2.5 → 2.8 (4), Thresher 3.0 → 2.1 (4), Wolfkin 1.9 → 1.4 (2). The Leviathan is still the furthest under its formula; how much a ship is worth depends heavily on the map's water, which the formula can only average.
 
+## Price changes after the formula update (29 December 2026)
+
+Leviathan 9 → **10**, Gryphon 6 → **8**, Siren 4 → **3**, Thresher 4 → **2** (Pyromancer stays 8, Wolfkin 2). Starts kept at 36: Skyhold drops a Longbow and starts with 4 mana (was 1); Tidecourt starts with 4 mana (was 3).
+
+Win %, 4 games per pairing per seat, normal bots; the pass before these changes (after the navy) in brackets:
+
+| Map            | Skyhold | Cinder  | Tidecourt | Thornwild | Draws (of 64) |
+| -------------- | ------- | ------- | --------- | --------- | ------------- |
+| River Crossing | 50 (28) | 28 (44) | 53 (41)   | 56 (63)   | 4 (8)         |
+| River Delta    | 28 (47) | 41 (50) | 72 (47)   | 56 (50)   | 1 (2)         |
+| Dry Highlands  | 31 (44) | 59 (59) | 38 (34)   | 69 (63)   | 1 (0)         |
+| Lake Heart     | 66 (69) | 13 (13) | 72 (63)   | 34 (47)   | 5 (3)         |
+| Deepwood       | 41 (50) | 34 (34) | 44 (25)   | 78 (81)   | 1 (3)         |
+| Twin Isles     | 38 (34) | 25 (31) | 59 (34)   | 56 (50)   | 7 (16)        |
+| **Average**    | 42 (45) | 33 (39) | 56 (41)   | 58 (59)   |               |
+
 ## Exceptions
 
 Units and factions priced outside the formula on purpose. See the balance SOP.

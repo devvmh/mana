@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- Prices: Leviathan 10 (was 9), Gryphon 8 (was 6), Siren 3 (was 4), Thresher 2 (was 4). Skyhold starts with one Longbow fewer and 4 mana; Tidecourt starts with 4 mana. Every start is still worth 36.
 - The cost formula prices every trait: attack type, water only, amphibious, and units' own multipliers against fliers, ships and buildings. Chimeras now include ships and swimmers, with prices nudged to measure what a mana is worth. No real prices changed.
 - Carrying is gone: the `carry` and `deck` keywords, `capacity`, and the Board and Unload commands. No unit used them since land units embark instead.
 - **The navy: any land unit can embark.** For 1 mana, a land unit takes to the water in its faction's boat, standing on one of its own bridges, the boat setting off beside it (Thornwild: from any shore). Afloat it sails at 200 behind a heavy hull, keeps its weapon and range, and leaves Fortify, Camouflage and calling-up on land; it lands on any shore (ending its move; it can still attack). Galleys and Rafts are gone (bridges no longer launch boats), and the Thresher carries no one now (new saddle-less art) but hits anything on the water at ×1.5. New boat art for embarked units. The bots embark when walking is the long way round, keep mana for it, build a pier when cut off, and land near their goal. Chimeras embark too (no more Raft).

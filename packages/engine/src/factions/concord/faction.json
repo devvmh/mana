@@ -100,7 +100,7 @@
       "air": true,
       "keywords": ["dash", "escape"],
       "vsBuildings": 1.5,
-      "cost": 6,
+      "cost": 8,
       "blurb": "The Concord’s pride: fast fliers that strike and keep moving, and rule the sky: half as much damage again against other fliers."
     }
   ],
@@ -196,16 +196,8 @@
     }
   ],
   "start": {
-    "battle": [
-      "sky-gryphon",
-      "sky-longbow",
-      "sky-longbow",
-      "sky-longbow",
-      "sky-spearman",
-      "sky-spearman",
-      "sky-spearman"
-    ],
-    "mana": 1,
+    "battle": ["sky-gryphon", "sky-longbow", "sky-longbow", "sky-spearman", "sky-spearman", "sky-spearman"],
+    "mana": 4,
     "hall": {
       "defId": "sky-hall",
       "dx": -150,
