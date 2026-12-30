@@ -25,6 +25,7 @@ import { MATCH_BOTS, type MatchBot } from '@mana/ai';
 import { type GameSummary, playBot } from '@mana/shared';
 import { type Container, Point } from 'pixi.js';
 import type { Camera, CameraState } from '../camera.ts';
+import { keepSmooth } from '../frames.ts';
 import { type DispatchResult, HellController } from '../hell/controller.ts';
 import type { HellRenderer } from '../hell/render.ts';
 import { OwController } from '../overworld/controller.ts';
@@ -644,6 +645,7 @@ export class MatchController {
       const c0 = { x: (sx - from.x) / from.scale, y: (sy - from.y) / from.scale };
       const c = { x: c0.x + (cx - c0.x) * e, y: c0.y + (cy - c0.y) * e };
       camera.restore({ x: sx - c.x * s, y: sy - c.y * s, scale: s });
+      keepSmooth();
       if (k < 1) requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);

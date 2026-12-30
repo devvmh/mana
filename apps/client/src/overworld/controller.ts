@@ -56,10 +56,11 @@ import {
   unitDef,
   type Vec,
 } from '@mana/engine';
+import { idleMotion, keepSmooth } from '../frames.ts';
 import type { DispatchResult } from '../hell/controller.ts';
 import { $, toast } from '../ui.ts';
 import { playOwEvents } from '../sounds.ts';
-import { onSettings, settings } from '../settings.ts';
+import { onSettings } from '../settings.ts';
 import { buildingCard, esc, KEYWORD_TEXT, terrainTraits, unitCard } from '../codex.ts';
 import {
   FEET,
@@ -161,9 +162,12 @@ export class OwController {
     const frame = () => {
       requestAnimationFrame(frame);
       if (document.body.dataset.mode !== 'skirmish') return;
-      if (this.anim.busy()) this.redraw();
+      if (this.anim.busy()) {
+        keepSmooth();
+        this.redraw();
+      }
       // Idle life (swaying, breathing) is off with "Reduce motion".
-      if (!settings().reduceMotion) this.renderer.idle(performance.now() / 1000);
+      if (idleMotion()) this.renderer.idle(performance.now() / 1000);
     };
     requestAnimationFrame(frame);
     window.addEventListener('pointermove', (e) => {
