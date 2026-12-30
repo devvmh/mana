@@ -65,7 +65,7 @@
       "armor": "light",
       "keywords": ["splash", "stiff", "burn"],
       "vsBuildings": 2,
-      "cost": 8,
+      "cost": 7,
       "blurb": "Hurls fire that splashes and leaves the ground burning for two turns."
     },
     {
@@ -81,7 +81,7 @@
       "armor": "air",
       "air": true,
       "keywords": ["ambush"],
-      "cost": 4,
+      "cost": 3,
       "blurb": "Fast, fragile flier. Its attacks never draw retaliation."
     },
     {
@@ -195,10 +195,13 @@
   "start": {
     "battle": [
       "cin-brute",
+      "cin-brute",
       "cin-imp",
       "cin-imp",
       "cin-pyromancer",
       "cin-pyromancer",
+      "cin-thrall",
+      "cin-thrall",
       "cin-thrall",
       "cin-thrall",
       "cin-thrall",

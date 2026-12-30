@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- Imp 3 (was 4), Pyromancer 7 (was 8). Cinder starts with a second Brute and 8 Thralls (was 6); still worth 36.
 - Prices: Leviathan 10 (was 9), Gryphon 8 (was 6), Siren 3 (was 4), Thresher 2 (was 4). Skyhold starts with one Longbow fewer and 4 mana; Tidecourt starts with 4 mana. Every start is still worth 36.
 - The cost formula prices every trait: attack type, water only, amphibious, and units' own multipliers against fliers, ships and buildings. Chimeras now include ships and swimmers, with prices nudged to measure what a mana is worth. No real prices changed.
 - Carrying is gone: the `carry` and `deck` keywords, `capacity`, and the Board and Unload commands. No unit used them since land units embark instead.
