@@ -140,6 +140,12 @@
             "minimum": 0,
             "maximum": 3
           },
+          "landSpeed": {
+            "description": "Speed multiplier out of the water, on top of the ground it crosses: the Leviathan crawls ashore at 1/4.",
+            "type": "number",
+            "minimum": 0.05,
+            "maximum": 1
+          },
           "embarkCost": {
             "description": "Mana for this unit to embark (default 1; Thralls embark free). It still ends its move.",
             "type": "number",

@@ -139,6 +139,8 @@ export function terrainTraits(d: UnitDef): string[] {
   if (d.stride?.includes('forest')) out.push('Woodland stride: full speed in forests (others pay double)');
   if (d.stride?.includes('beach')) out.push('Shore stride: full speed on beaches (others pay half again)');
   if (d.stride?.includes('water') && d.domain !== 'ground') out.push('Swift swimmer: double speed in water');
+  if (d.landSpeed !== undefined && d.landSpeed < 1)
+    out.push(`Sea beast: crawls at ×${+d.landSpeed.toFixed(2)} speed out of the water`);
   return out;
 }
 

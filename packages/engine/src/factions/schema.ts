@@ -72,6 +72,14 @@ const UnitSchema = z.object({
     .describe(
       "Hits anything on the water (ships, sea beasts, embarked units) at this multiplier, whatever the attack type (default: the attack type's).",
     ),
+  landSpeed: z
+    .number()
+    .min(0.05)
+    .max(1)
+    .optional()
+    .describe(
+      'Speed multiplier out of the water, on top of the ground it crosses: the Leviathan crawls ashore at 1/4.',
+    ),
   embarkCost: z
     .number()
     .min(0)
