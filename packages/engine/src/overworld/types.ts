@@ -179,6 +179,13 @@ export type OwUnit = {
   queued?: { defId: string; pos: Vec };
   /** When its standing order or job was given (from OwState.orders): orders walk first-given first. */
   orderedAt?: number | undefined;
+  /** Sent with others in one group order: the group walks at its slowest member's pace. */
+  group?: number | undefined;
+  /**
+   * A standing order across water for a land unit: walk to `stand`, take to the water at `launch`,
+   * sail to `landAt`, come ashore, then walk on to the order.
+   */
+  voyage?: { stand: Vec; launch: Vec; landAt: Vec } | undefined;
   /**
    * Overworld demons: whose turn it acts after (the player whose gate fell, or whose Pact ran
    * out), and the Hell lair it returns to if killed (only demons dragged out of Hell have one).
@@ -227,6 +234,11 @@ export type OwCommand =
   /** Set a standing move order (multi-turn), or replace one. */
   | { type: 'order'; unitId: string; to: Vec }
   | { type: 'cancelOrder'; unitId: string }
+  /**
+   * Send several units to one place together: each gets its own spot round `to` (the group's
+   * shape, closed up), and they walk at the slowest one's pace, now and on later turns.
+   */
+  | { type: 'groupOrder'; unitIds: string[]; to: Vec }
   /** Walk there over as many turns as it takes, then build (builders) or call up (Elders) defId. */
   | { type: 'queue'; unitId: string; defId: string; pos: Vec }
   /** Move to the cheapest spot in range of the target, then attack it (one click in the client). */

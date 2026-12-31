@@ -10,6 +10,8 @@ import {
   exactClearance,
   findPath,
   inForest,
+  canStand,
+  cellIndex,
   inWater,
   type MoveQuery,
   pathCost,
@@ -1189,16 +1191,27 @@ export function planRite(s: OwState, u: OwUnit): { ok: true; pos: Vec } | { ok: 
 /** The whole route for a standing order, ignoring this turn's movement budget (null if none). */
 export function orderRoute(s: OwState, u: OwUnit, to: Vec): PathResult | null {
   if (u.owner !== s.activePlayer) return null;
-  return findPath(s.map, moveQuery(s, u, 1e9), roundVec(to));
+  // Friends are walked through: only where it stops each turn has to be clear of them.
+  return findPath(s.map, { ...moveQuery(s, u, 1e9), occupants: [] }, roundVec(to));
 }
 
-/** How far along its order `u` gets this turn: the furthest legal stop on the route, or null. */
-export function orderStep(s: OwState, u: OwUnit): Vec | null {
-  if (!u.order || u.movesLeft <= 0) return null;
-  const route = orderRoute(s, u, u.order);
+/**
+ * How far toward `to` (its order, by default) `u` gets this turn: the furthest legal stop on the
+ * route, or null. `budget` caps the movement used (a group keeps to its slowest member's pace).
+ */
+export function orderStep(
+  s: OwState,
+  u: OwUnit,
+  to: Vec | undefined = u.order,
+  budget = u.movesLeft,
+): Vec | null {
+  if (!to || u.movesLeft <= 0 || budget <= 0) return null;
+  const route = orderRoute(s, u, to);
   if (!route) return null;
-  const field = unitCostField(s, u);
-  if (planMove(s, u, u.order, field)) return u.order;
+  const moves = Math.min(u.movesLeft, budget);
+  const paced = moves < u.movesLeft ? { ...u, movesLeft: moves } : u;
+  const field = unitCostField(s, paced);
+  if (planMove(s, paced, to, field)) return roundVec(to);
   // Walk the route up to the budget, then back off until the stop is legal (not on a friend).
   const ud = unitDef(u);
   const air = ud.air;
@@ -1209,22 +1222,219 @@ export function orderStep(s: OwState, u: OwUnit): Vec | null {
     const a = pts[i - 1]!;
     const b = pts[i]!;
     const seg = pathCost(s.map, [a, b], air, gaitOf(ud), ud.domain ?? 'ground');
-    if (spent + seg <= u.movesLeft - 1) {
+    if (spent + seg <= moves - 1) {
       spent += seg;
       stop = b;
       continue;
     }
-    const t = Math.max(0, (u.movesLeft - 1 - spent) / seg);
+    const t = Math.max(0, (moves - 1 - spent) / seg);
     stop = { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
     break;
   }
-  // Back off toward the unit in small steps until the stop is legal.
+  // Back off toward the unit in small steps until the stop is legal: at each, a free spot beside
+  // the route will do too (a column on one path would otherwise stop on each other's heels).
+  const r = ud.radius;
   for (let k = 0; k < 40; k++) {
     const p = roundVec(stop);
     if (dist(p, u.pos) < 1) return null;
-    if (planMove(s, u, p, field)) return p;
+    if (planMove(s, paced, p, field)) return p;
+    if (k % 3 === 0)
+      for (const ring of [2 * r + 2, 3 * r + 4])
+        for (let j = 0; j < 8; j++) {
+          const a = (j * Math.PI) / 4;
+          const q = roundVec({ x: p.x + ring * Math.cos(a), y: p.y + ring * Math.sin(a) });
+          if (dist(q, to) < dist(p, to) + ring * 0.5 && planMove(s, paced, q, field)) return q;
+        }
     const d = dist(stop, u.pos);
     stop = { x: stop.x + ((u.pos.x - stop.x) * 10) / d, y: stop.y + ((u.pos.y - stop.y) * 10) / d };
+  }
+  return null;
+}
+
+/** Drop a unit's standing order, with the group it walked in and any voyage it was on. */
+export function clearOrder(u: OwUnit): void {
+  delete u.order;
+  delete u.group;
+  delete u.voyage;
+}
+
+/** Movement cost over the map's terrain alone (no units) from `from`, for a unit of this def. */
+function terrainField(map: OwMap, d: UnitDef, from: Vec): CostField {
+  return costField(map, {
+    from,
+    radius: d.radius,
+    air: d.air,
+    domain: d.domain ?? 'ground',
+    gait: gaitOf(d),
+    budget: 1e9,
+    blockers: [],
+    occupants: [],
+  });
+}
+const fieldAt = (map: OwMap, f: CostField, p: Vec): number =>
+  f.cost[cellIndex(map, p, f.cols, f.rows)] ?? Infinity;
+const cellCentre = (f: CostField, i: number): Vec => ({
+  x: ((i % f.cols) + 0.5) * CELL,
+  y: (Math.floor(i / f.cols) + 0.5) * CELL,
+});
+
+/**
+ * How a land unit gets to `to` by water when it can't walk there: where to stand, where to take
+ * to the water (from one of its bridges, or any shore for some factions), and where to sail to
+ * come ashore within walking distance of `to`. Null if it can't (or needn't: it can fly, swim or
+ * sail already). An embarked unit plans just the sailing.
+ */
+export function voyageFor(s: OwState, u: OwUnit, to: Vec): NonNullable<OwUnit['voyage']> | null {
+  const land = UNIT_DEFS[u.defId];
+  if (!land || land.air || (land.domain ?? 'ground') !== 'ground' || u.demon) return null;
+  const boat = afloatDef(land);
+  const reach = 2 * land.radius + EMBARK_REACH - 4;
+  const ashore = terrainField(s.map, land, to);
+  // Where it could set out from, and roughly how many turns getting there and across would take.
+  const starts: { stand: Vec; launch: Vec; turns: number }[] = [];
+  if (u.embarked) starts.push({ stand: u.pos, launch: u.pos, turns: 0 });
+  else {
+    const walk = costField(s.map, moveQuery(s, u, 1e9));
+    const score = (stand: Vec, launch: Vec) =>
+      fieldAt(s.map, walk, stand) / land.move + dist(launch, to) / boat.move;
+    if (factionOf(s.factions?.[u.owner]).embark === 'anywhere') {
+      for (let i = 0; i < walk.cost.length; i++) {
+        if (!Number.isFinite(walk.cost[i]!)) continue;
+        const c = cellCentre(walk, i);
+        for (let k = 0; k < 8; k++) {
+          const a = (k * Math.PI) / 4;
+          const w = roundVec({
+            x: c.x + (2 * land.radius + 6) * Math.cos(a),
+            y: c.y + (2 * land.radius + 6) * Math.sin(a),
+          });
+          if (exactClearance(s.map, w, 'naval') >= land.radius)
+            starts.push({ stand: c, launch: w, turns: score(c, w) });
+        }
+      }
+    } else {
+      for (const b of Object.values(s.buildings)) {
+        if (b.owner !== u.owner || b.remaining > 0 || !b.span) continue;
+        const { a, b: e } = b.span;
+        const len = Math.max(1, dist(a, e));
+        const n = { x: -(e.y - a.y) / len, y: (e.x - a.x) / len };
+        const mid = roundVec({ x: (a.x + e.x) / 2, y: (a.y + e.y) / 2 });
+        if (!Number.isFinite(fieldAt(s.map, walk, mid))) continue;
+        const off = BRIDGE_HALF_WIDTH + land.radius + 6;
+        for (const k of [1, -1]) {
+          const w = roundVec({ x: mid.x + n.x * off * k, y: mid.y + n.y * off * k });
+          if (exactClearance(s.map, w, 'naval') >= land.radius)
+            starts.push({ stand: mid, launch: w, turns: score(mid, w) });
+        }
+      }
+    }
+  }
+  starts.sort((a, b) => a.turns - b.turns || a.launch.x - b.launch.x || a.launch.y - b.launch.y);
+  let best: { v: NonNullable<OwUnit['voyage']>; turns: number } | null = null;
+  const tried: Vec[] = [];
+  for (const st of starts) {
+    if (tried.length >= 3) break;
+    if (tried.some((p) => dist(p, st.launch) < 60)) continue;
+    tried.push(st.launch);
+    const sea = terrainField(s.map, boat, st.launch);
+    // Come ashore where the water is nearest (in turns) a spot it can walk to the goal from.
+    for (let i = 0; i < ashore.cost.length; i++) {
+      const walkOn = ashore.cost[i]!;
+      if (!Number.isFinite(walkOn)) continue;
+      const p = cellCentre(ashore, i);
+      const c0 = i % ashore.cols;
+      const r0 = Math.floor(i / ashore.cols);
+      for (let dr = -2; dr <= 2; dr++)
+        for (let dc = -2; dc <= 2; dc++) {
+          const c = c0 + dc;
+          const r = r0 + dr;
+          if (c < 0 || r < 0 || c >= sea.cols || r >= sea.rows) continue;
+          const sail = sea.cost[r * sea.cols + c]!;
+          if (!Number.isFinite(sail)) continue;
+          const w = cellCentre(sea, r * sea.cols + c);
+          if (dist(w, p) > reach) continue;
+          const turns = st.turns + sail / boat.move + walkOn / land.move;
+          if (!best || turns < best.turns)
+            best = { v: { stand: st.stand, launch: st.launch, landAt: w }, turns };
+        }
+    }
+  }
+  return best?.v ?? null;
+}
+
+/** Can `u` get to `to` at all: on foot (or wing, or keel), or by taking to the water? */
+export const canGetTo = (s: OwState, u: OwUnit, to: Vec): boolean =>
+  (!u.embarked && !!orderRoute(s, u, to)) || !!voyageFor(s, u, to);
+
+/**
+ * Spots for a group sent to `to`: the group's shape, closed up, with the front rank on `to`
+ * facing the way it's going. Each spot is moved to the nearest clear ground (or water) its unit
+ * can stand on, apart from the others' spots and from anyone not in the group.
+ */
+export function formationSpots(s: OwState, units: OwUnit[], to: Vec): Map<string, Vec> {
+  const out = new Map<string, Vec>();
+  if (!units.length) return out;
+  const mid = {
+    x: units.reduce((t, u) => t + u.pos.x, 0) / units.length,
+    y: units.reduce((t, u) => t + u.pos.y, 0) / units.length,
+  };
+  const len = dist(mid, to);
+  const dir = len > 1 ? { x: (to.x - mid.x) / len, y: (to.y - mid.y) / len } : { x: 1, y: 0 };
+  const side = { x: -dir.y, y: dir.x };
+  const gap = 2 * Math.max(...units.map((u) => unitDef(u).radius)) + 10;
+  const cols = Math.ceil(Math.sqrt(units.length));
+  const depth = (u: OwUnit) => (u.pos.x - mid.x) * dir.x + (u.pos.y - mid.y) * dir.y;
+  const lateral = (u: OwUnit) => (u.pos.x - mid.x) * side.x + (u.pos.y - mid.y) * side.y;
+  // Front to back, then left to right: whoever leads now leads at the end.
+  const ranked = [...units].sort((a, b) => depth(b) - depth(a) || a.id.localeCompare(b.id));
+  const ids = new Set(units.map((u) => u.id));
+  const taken: { pos: Vec; r: number }[] = [];
+  for (let row = 0; row * cols < ranked.length; row++) {
+    const rank = ranked
+      .slice(row * cols, row * cols + cols)
+      .sort((a, b) => lateral(a) - lateral(b) || a.id.localeCompare(b.id));
+    rank.forEach((u, j) => {
+      const off = (j - (rank.length - 1) / 2) * gap;
+      const want = { x: to.x + side.x * off - dir.x * row * gap, y: to.y + side.y * off - dir.y * row * gap };
+      const q = moveQuery(s, u, 0);
+      // Group-mates are moving away; the spots already handed out are what's taken.
+      q.occupants = [
+        ...q.occupants.filter((o) => !units.some((m) => ids.has(m.id) && m.pos === o.pos)),
+        ...taken,
+      ];
+      const r = unitDef(u).radius;
+      let spot: Vec | null = null;
+      for (let ring = 0; ring <= 200 && !spot; ring += 10) {
+        const n = ring === 0 ? 1 : Math.max(6, Math.round((2 * Math.PI * ring) / 12));
+        for (let k = 0; k < n && !spot; k++) {
+          const a = (k / n) * Math.PI * 2;
+          const p = roundVec({ x: want.x + ring * Math.cos(a), y: want.y + ring * Math.sin(a) });
+          if (canStand(s.map, q, p)) spot = p;
+        }
+      }
+      const at = spot ?? roundVec(want);
+      out.set(u.id, at);
+      taken.push({ pos: at, r });
+    });
+  }
+  return out;
+}
+
+/**
+ * A free spot near `p` where `u` can stand and that it can get to, for an order whose own spot a
+ * friend has settled on (or null).
+ */
+function freeSpotNear(s: OwState, u: OwUnit, p: Vec): Vec | null {
+  const q = moveQuery(s, u, 0);
+  const r = unitDef(u).radius;
+  for (let ring = r; ring <= 8 * r + 80; ring += Math.max(8, r)) {
+    const n = Math.max(8, Math.round((2 * Math.PI * ring) / 14));
+    const ring0 = Array.from({ length: n }, (_, k) =>
+      roundVec({
+        x: p.x + ring * Math.cos((k / n) * Math.PI * 2),
+        y: p.y + ring * Math.sin((k / n) * Math.PI * 2),
+      }),
+    ).sort((a, b) => dist(a, u.pos) - dist(b, u.pos));
+    for (const c of ring0) if (canStand(s.map, q, c) && canGetTo(s, u, c)) return c;
   }
   return null;
 }
@@ -1302,7 +1512,7 @@ export function demonsAct(s: OwState, pid: string, events: OwEvent[]): void {
       d.order = goal;
       const walked: OwEvent[] = [];
       walkOrder(s, d, walked);
-      delete d.order;
+      clearOrder(d);
       events.push(...walked.filter((e) => e.t === 'moved'));
     }
   } finally {
@@ -1328,25 +1538,77 @@ function biggestArmy(s: OwState, from: Vec): Vec | null {
   return roundVec(heart.pos);
 }
 
-export function runOrders(s: OwState, events: OwEvent[]): void {
-  // First given, first to walk, so a column ordered front to back doesn't jam itself; anyone
-  // still boxed in by a unit that hadn't moved yet tries once more after the rest have walked.
+/** How far ahead of its slowest member (by the way left to go) a group lets the others get. */
+const GROUP_SLACK = 100;
+/** Movement a unit needs left to try its order again in the same turn, after stopping short. */
+const RETRY_MOVES = 30;
+
+export function runOrders(s: OwState, events: OwEvent[], only?: ReadonlySet<string>): void {
+  // Whoever is nearest its goal walks first, so a column doesn't jam itself; then everyone still
+  // short of it (boxed in by a friend who hadn't moved yet) tries again, until nobody gets further.
+  const mine = Object.values(s.units).filter(
+    (u) => u.owner === s.activePlayer && (u.order || u.queued) && (!only || only.has(u.id)),
+  );
   const last = Number.MAX_SAFE_INTEGER;
-  const units = Object.values(s.units)
-    .filter((u) => u.owner === s.activePlayer && (u.order || u.queued))
-    .sort((a, b) => (a.orderedAt ?? last) - (b.orderedAt ?? last));
-  const blocked: OwUnit[] = [];
+  const units = mine.sort(
+    (a, b) =>
+      (a.order ? dist(a.pos, a.order) : 0) - (b.order ? dist(b.pos, b.order) : 0) ||
+      (a.orderedAt ?? last) - (b.orderedAt ?? last) ||
+      a.id.localeCompare(b.id),
+  );
+  // A group keeps together: this turn each member walks only as far as keeps it level with the
+  // one furthest behind (by the way left to go), so they close on their spots side by side and
+  // arrive together. (Members crossing water go at their own pace.)
+  const left = new Map<string, number>();
+  const behind = new Map<number, number>();
   for (const u of units) {
-    if (!s.units[u.id]) continue;
-    // (Under 2 movement left there's nowhere to go: e.g. orders already ran on entering Hell.)
-    if (u.order && u.movesLeft >= 2 && !walkOrder(s, u, events)) blocked.push(u);
-    if (u.queued && s.units[u.id]) runQueued(s, u, events);
+    if (u.group === undefined || !u.order || u.embarked) continue;
+    const route = orderRoute(s, u, u.order);
+    if (!route) continue;
+    left.set(u.id, route.cost);
+    behind.set(u.group, Math.max(behind.get(u.group) ?? 0, route.cost - u.movesLeft));
   }
-  for (const u of blocked) {
-    if (!s.units[u.id] || !u.order) continue;
-    if (!walkOrder(s, u, events)) events.push({ t: 'orderBlocked', unitId: u.id });
-    if (u.queued && s.units[u.id]) runQueued(s, u, events);
+  const pace = (u: OwUnit) => {
+    const l = left.get(u.id);
+    return l === undefined || u.group === undefined
+      ? Infinity
+      : l - Math.max(0, (behind.get(u.group) ?? 0) - GROUP_SLACK);
+  };
+  // In a group, whoever is furthest behind goes first: it walks through the others (friends don't
+  // block) and stops beyond them, rather than being boxed in by the ones waiting for it.
+  units.sort((a, b) =>
+    a.group !== undefined && a.group === b.group ? (left.get(b.id) ?? 0) - (left.get(a.id) ?? 0) : 0,
+  );
+  const spent = new Map<string, number>();
+  const walked = new Set<string>();
+  for (let pass = 0; pass < 4; pass++) {
+    let moved = false;
+    for (const u of units) {
+      if (!s.units[u.id]) continue;
+      // (Under 2 movement left there's nowhere to go: e.g. orders already ran on entering Hell.)
+      // Later passes: whoever hasn't got going yet, or was stopped well short by a friend who has
+      // since moved on (no second steps of a point or two).
+      if (u.order && u.movesLeft >= (walked.has(u.id) ? RETRY_MOVES : 2)) {
+        const cap = pace(u) - (spent.get(u.id) ?? 0);
+        // Waiting for the rest of its group isn't being blocked.
+        if (cap < 2) {
+          walked.add(u.id);
+          continue;
+        }
+        const before = u.movesLeft;
+        if (walkOrder(s, u, events, cap)) {
+          moved = true;
+          walked.add(u.id);
+          spent.set(u.id, (spent.get(u.id) ?? 0) + before - u.movesLeft);
+        }
+      }
+      if (pass === 0 && u.queued && s.units[u.id]) runQueued(s, u, events);
+    }
+    if (!moved) break;
   }
+  for (const u of units)
+    if (s.units[u.id] && u.order && !walked.has(u.id) && u.movesLeft >= 2)
+      events.push({ t: 'orderBlocked', unitId: u.id });
 }
 
 /** Fire damage for a ground unit, at most once a turn: walking through a fire, or ending the turn in one. */
@@ -1387,13 +1649,71 @@ function burnAlong(s: OwState, u: OwUnit, path: Vec[], events: OwEvent[]): void 
   burnUnit(s, u, [...fire], events);
 }
 
-/** One turn's walk along a standing order; false if there was no step to take. */
-function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]): boolean {
-  const to = orderStep(s, u);
-  if (!to) return false;
-  const plan = planMove(s, u, to)!;
+/**
+ * One turn's walk along a standing order, or its next stage across water (walk to the launch,
+ * take to the water, sail, come ashore); false if there was nothing to do. `cap`: the most
+ * movement to use (a group's pace).
+ */
+function walkOrder(s: OwState, u: OwUnit, events: OwEvent[], cap = Infinity): boolean {
   const order = u.order!;
-  u.pos = to;
+  // Its spot taken by a friend who has settled there (no order of its own): the nearest free one.
+  const r = unitDef(u).radius;
+  const squatter = Object.values(s.units).find(
+    (o) =>
+      o.id !== u.id &&
+      o.owner === u.owner &&
+      !o.order &&
+      unitDef(o).air === unitDef(u).air &&
+      dist(o.pos, order) < unitDef(o).radius + r,
+  );
+  if (squatter) {
+    const free = freeSpotNear(s, u, order);
+    if (!free) return false;
+    u.order = free;
+  }
+  if (!u.embarked && orderRoute(s, u, u.order!)) {
+    delete u.voyage;
+    return stepTo(s, u, u.order!, events, cap);
+  }
+  // Across the water.
+  const v = u.voyage ?? voyageFor(s, u, u.order!);
+  if (!v) return false;
+  u.voyage = v;
+  const reach = 2 * r + EMBARK_REACH;
+  if (u.embarked) {
+    const there = dist(u.pos, v.landAt) <= CELL * 1.5;
+    const sailed = there ? false : stepTo(s, u, v.landAt, events, cap);
+    if (sailed && dist(u.pos, v.landAt) > CELL * 1.5) return true;
+    // At the landing (or as near as the boat gets): ashore where the walk on is shortest.
+    const on = terrainField(s.map, UNIT_DEFS[u.defId]!, u.order!);
+    const spot = landSpots(s, u.id)
+      .map((p) => ({ p, c: fieldAt(s.map, on, p) }))
+      .filter((x) => Number.isFinite(x.c))
+      .sort((a, b) => a.c - b.c || a.p.x - b.p.x || a.p.y - b.p.y)[0];
+    if (!spot) return sailed;
+    comeAshore(s, u, spot.p, events);
+    delete u.voyage;
+    return true;
+  }
+  // On foot: at the launch, take to the water; otherwise walk there first.
+  const launch = embarkSpots(s, u.id)
+    .filter((p) => dist(p, v.launch) <= reach)
+    .sort((a, b) => dist(a, v.launch) - dist(b, v.launch) || a.x - b.x || a.y - b.y)[0];
+  if (launch && dist(u.pos, v.stand) <= reach + CELL) {
+    takeToWater(s, u, launch, events);
+    return true;
+  }
+  if (dist(u.pos, v.stand) < 1) return false; // there, but no room on the water (or no mana)
+  return stepTo(s, u, v.stand, events, cap);
+}
+
+/** Walk (or sail) as far toward `to` as this turn allows; false if there was no step to take. */
+function stepTo(s: OwState, u: OwUnit, to: Vec, events: OwEvent[], cap = Infinity): boolean {
+  const step = orderStep(s, u, to, cap);
+  if (!step) return false;
+  const plan = planMove(s, u, step)!;
+  const order = u.order!;
+  u.pos = step;
   delete u.revealed;
   u.movesLeft = Math.max(0, Math.round((u.movesLeft - plan.cost) * 100) / 100);
   u.movedThisTurn = true;
@@ -1401,11 +1721,35 @@ function walkOrder(s: OwState, u: OwUnit, events: OwEvent[]): boolean {
   events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
   burnAlong(s, u, plan.path, events);
   if (!s.units[u.id]) return true;
-  if (dist(to, order) < 1) {
-    delete u.order;
+  if (dist(step, order) < 1) {
+    clearOrder(u);
     events.push({ t: 'orderDone', unitId: u.id });
   }
   return true;
+}
+
+/** A land unit takes to the water at `to`, paying for it; it keeps any order (and its voyage). */
+function takeToWater(s: OwState, u: OwUnit, to: Vec, events: OwEvent[]): void {
+  const price = embarkCostOf(unitDef(u));
+  s.mana[u.owner] = Math.round(((s.mana[u.owner] ?? 0) - price) * 100) / 100;
+  // Taking to the water takes the rest of its move (it can still strike from the boat).
+  delete u.revealed;
+  u.embarked = true;
+  u.pos = to;
+  u.movesLeft = 0;
+  u.movedThisTurn = true;
+  u.fortified = false;
+  events.push({ t: 'embarked', unitId: u.id, pos: to, cost: price });
+}
+
+/** An embarked unit comes ashore at `to`; landing takes the rest of its move. */
+function comeAshore(s: OwState, u: OwUnit, to: Vec, events: OwEvent[]): void {
+  delete u.embarked;
+  u.pos = to;
+  u.movesLeft = 0;
+  u.movedThisTurn = true;
+  u.fortified = false;
+  events.push({ t: 'landed', unitId: u.id, pos: to });
 }
 
 /** Put up a building (the build command, or a queued build arriving). */
@@ -1516,14 +1860,14 @@ function runQueued(s: OwState, u: OwUnit, events: OwEvent[]) {
   const q = u.queued!;
   const drop = (reason: string) => {
     delete u.queued;
-    delete u.order;
+    clearOrder(u);
     events.push({ t: 'queueDropped', unitId: u.id, defId: q.defId, reason });
   };
   if (BUILDING_DEFS[q.defId]) {
     const plan = planBuild(s, u.id, q.defId, q.pos);
     if (plan.ok) {
       delete u.queued;
-      delete u.order;
+      clearOrder(u);
       startBuild(s, u, q.defId, plan, events);
       return;
     }
@@ -1704,7 +2048,7 @@ export function applyOwCommand(
       if (u.movesLeft <= 0) return fail('no movement left');
       const plan = planMove(s, u, roundVec(cmd.to));
       if (!plan) return fail('cannot reach there');
-      delete u.order; // moving by hand replaces any standing order (and any queued job)
+      clearOrder(u); // moving by hand replaces any standing order (and any queued job)
       delete u.queued;
       u.pos = roundVec(cmd.to);
       delete u.revealed;
@@ -1778,7 +2122,7 @@ export function applyOwCommand(
       u.queued = { defId: cmd.defId, pos: why.pos };
       u.orderedAt = s.orders = (s.orders ?? 0) + 1;
       if (dist(why.approach, u.pos) >= 1) u.order = why.approach;
-      else delete u.order;
+      else clearOrder(u);
       events.push({ t: 'queued', unitId: u.id, defId: cmd.defId, pos: why.pos });
       // Already close enough (and paid up)? Then it starts now.
       runQueued(s, u, events);
@@ -1838,18 +2182,9 @@ export function applyOwCommand(
       const why = canEmbark(s, cmd.unitId, to);
       if (why) return fail(why);
       const u = s.units[cmd.unitId]!;
-      const price = embarkCostOf(unitDef(u));
-      s.mana[u.owner] = Math.round(((s.mana[u.owner] ?? 0) - price) * 100) / 100;
-      // Taking to the water takes the rest of its move (it can still strike from the boat).
-      delete u.order;
+      clearOrder(u);
       delete u.queued;
-      delete u.revealed;
-      u.embarked = true;
-      u.pos = to;
-      u.movesLeft = 0;
-      u.movedThisTurn = true;
-      u.fortified = false;
-      events.push({ t: 'embarked', unitId: u.id, pos: to, cost: price });
+      takeToWater(s, u, to, events);
       break;
     }
     case 'land': {
@@ -1858,29 +2193,49 @@ export function applyOwCommand(
       if (why) return fail(why);
       const u = s.units[cmd.unitId]!;
       // Landing takes the rest of its move, but it can still strike from the beach.
-      delete u.order;
-      delete u.embarked;
-      u.pos = to;
-      u.movesLeft = 0;
-      u.movedThisTurn = true;
-      u.fortified = false;
-      events.push({ t: 'landed', unitId: u.id, pos: to });
+      clearOrder(u);
+      comeAshore(s, u, to, events);
       break;
     }
     case 'order': {
       const u = s.units[cmd.unitId];
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');
-      if (!orderRoute(s, u, cmd.to)) return fail('no way to get there');
+      if (!canGetTo(s, u, roundVec(cmd.to))) return fail('no way to get there');
+      clearOrder(u);
       u.order = roundVec(cmd.to);
       u.orderedAt = s.orders = (s.orders ?? 0) + 1;
       events.push({ t: 'orderSet', unitId: u.id, to: u.order });
+      break;
+    }
+    case 'groupOrder': {
+      const ids = [...new Set(cmd.unitIds)];
+      const units = ids.map((id) => s.units[id]).filter((u): u is OwUnit => !!u);
+      if (units.length !== ids.length || units.some((u) => u.owner !== s.activePlayer))
+        return fail('not your unit');
+      const spots = formationSpots(s, units, roundVec(cmd.to));
+      const group = (s.orders = (s.orders ?? 0) + 1);
+      const sent = new Set<string>();
+      for (const u of units) {
+        const to = spots.get(u.id)!;
+        if (!canGetTo(s, u, to)) continue;
+        clearOrder(u);
+        delete u.queued;
+        u.order = to;
+        u.group = group;
+        u.orderedAt = group;
+        sent.add(u.id);
+        events.push({ t: 'orderSet', unitId: u.id, to });
+      }
+      if (!sent.size) return fail('no way to get there');
+      // They set off now, together (and walk on at the end of each turn until they're there).
+      runOrders(s, events, sent);
       break;
     }
     case 'cancelOrder': {
       const u = s.units[cmd.unitId];
       if (!u || u.owner !== s.activePlayer) return fail('not your unit');
       if (!u.order && !u.queued) return fail('no order to cancel');
-      delete u.order;
+      clearOrder(u);
       delete u.queued;
       break;
     }

@@ -257,8 +257,10 @@ async function start(hook: ManaTestHook): Promise<void> {
       const l = renderer.root.toLocal(new Point(p.x, p.y));
       return { x: l.x, y: l.y };
     };
-    camera.onTap = (p, pointerType) => game.tap(toWorld(p), pointerType);
+    camera.onTap = (p, pointerType, shift) => game.tap(toWorld(p), pointerType, shift);
     camera.onHover = (p) => game.setHover(p ? toWorld(p) : null);
+    camera.onBox = (a, b, done) => game.box(toWorld(a), toWorld(b), done);
+    camera.boxing = (shift) => shift || game.multi;
     hook.state = () => game.state;
     hook.dispatch = (cmd) => game.dispatch(cmd as Parameters<OwController['dispatch']>[0]);
     hook.worldToScreen = (p) => {
@@ -390,9 +392,13 @@ async function start(hook: ManaTestHook): Promise<void> {
       const h = pixelToHex(world.toLocal(new Point(p.x, p.y)), HEX);
       return inMap(match.state.hell, h) ? h : null;
     };
-    camera.onTap = (p, pointerType) => {
+    camera.onBox = (a, b, done) => {
+      if (match.acting && match.view === 'overworld') match.ow.box(toWorld(a), toWorld(b), done);
+    };
+    camera.boxing = (shift) => match.view === 'overworld' && (shift || match.ow.multi);
+    camera.onTap = (p, pointerType, shift) => {
       if (!match.acting) return;
-      if (match.view === 'overworld') match.ow.tap(toWorld(p), pointerType);
+      if (match.view === 'overworld') match.ow.tap(toWorld(p), pointerType, shift);
       else {
         const h = toHex(p);
         if (h) match.hell.tap(h, pointerType);

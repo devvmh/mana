@@ -55,6 +55,7 @@ import {
   unitCostField,
   unitDef,
   type Vec,
+  formationSpots,
 } from '@mana/engine';
 import { idleMotion, keepSmooth } from '../frames.ts';
 import type { DispatchResult } from '../hell/controller.ts';
@@ -95,6 +96,14 @@ export class OwController {
   private readonly renderer: OwRenderer;
   private readonly host: OwHost | null;
   private selectedId: string | null = null;
+  /** More units selected with the first (Shift+click, a dragged box, or "Select several"). */
+  private group: string[] = [];
+  /** "Select several" (for touch): taps add units, and a drag draws a box instead of panning. */
+  multi = false;
+  /** The selection box being dragged, in world coordinates. */
+  private boxRect: { a: Vec; b: Vec } | null = null;
+  /** Hovering open ground with several units selected: the spot each would go to. */
+  private hoverSpots: Vec[] = [];
   private selectedBuildingId: string | null = null;
   private placing: string | null = null;
   /** Training a unit: chosen from a building or a mobile trainer, waiting for you to place it. */
@@ -250,6 +259,8 @@ export class OwController {
 
   private clearSelection() {
     this.selectedId = null;
+    this.group = [];
+    this.hoverSpots = [];
     this.inspectId = null;
     this.selectedBuildingId = null;
     this.training = null;
@@ -260,7 +271,8 @@ export class OwController {
     this.hoverPath = null;
   }
 
-  dispatch(cmd: OwCommand): DispatchResult {
+  /** `keepGroup`: one of several orders to a group, so leave the selection as it is. */
+  dispatch(cmd: OwCommand, keepGroup = false): DispatchResult {
     const before = this.state;
     const r = this.host ? this.host.apply(cmd) : applyOwCommand(before, cmd);
     if (!r.ok) {
@@ -280,11 +292,13 @@ export class OwController {
     this.pendingTouch = null;
     this.placing = null;
     const sel = this.selectedId ? this.state.units[this.selectedId] : undefined;
-    if (
-      cmd.type === 'endTurn' ||
-      !sel ||
-      (sel.movesLeft <= 0 && attackableTargets(this.state, sel).length === 0)
-    ) {
+    if (cmd.type === 'endTurn') this.clearSelection();
+    else if (keepGroup || this.group.length) {
+      // A group stays selected (less anyone lost), to be sent on again or told to strike.
+      const left = this.selection().map((u) => u.id);
+      this.selectedId = left[0] ?? null;
+      this.group = left.slice(1);
+    } else if (!sel || (sel.movesLeft <= 0 && attackableTargets(this.state, sel).length === 0)) {
       this.selectedId = null;
     }
     if (cmd.type === 'endTurn') this.selectedBuildingId = null;
@@ -297,7 +311,14 @@ export class OwController {
 
   private logEvents(events: OwEvent[], before: OwState) {
     playOwEvents(events, before);
+    // A group's orders make one line, not one per unit.
+    const set = events.filter((e) => e.t === 'orderSet');
+    if (set.length > 1) {
+      const who = PLAYER_NAMES[this.state.activePlayer] ?? this.state.activePlayer;
+      this.log.unshift(`${who} sends ${set.length} units together: they march at the end of each turn.`);
+    }
     for (const e of events) {
+      if (set.length > 1 && e.t === 'orderSet') continue;
       const line = this.describe(e, before);
       if (line) this.log.unshift(line);
     }
@@ -431,7 +452,7 @@ export class OwController {
     });
   }
 
-  tap(p: Vec, pointerType: string) {
+  tap(p: Vec, pointerType: string, shift = false) {
     const s = this.state;
     if (s.status !== 'playing') return;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
@@ -502,6 +523,16 @@ export class OwController {
     const enemy =
       (hit && hit.owner !== s.activePlayer ? hit.id : null) ??
       (hitB && hitB.owner !== s.activePlayer ? hitB.id : null);
+    // Shift+click (or "Select several"): add one of your units to the selection, or take it out.
+    if ((shift || this.multi) && hit && hit.owner === s.activePlayer) {
+      this.toggleSelected(hit.id);
+      return;
+    }
+    const many = this.selection();
+    if (many.length > 1 && (enemy || (!hit && !hitB))) {
+      this.tapGroup(many, p, enemy);
+      return;
+    }
     if (!sel && enemy) {
       // Nothing of yours selected: clicking an enemy shows its details (and its attack range).
       this.inspectId = enemy === this.inspectId ? null : enemy;
@@ -533,7 +564,8 @@ export class OwController {
     }
     if (hit && hit.owner === s.activePlayer) {
       this.inspectId = null;
-      this.selectedId = hit.id === this.selectedId ? null : hit.id;
+      this.selectedId = hit.id === this.selectedId && !this.group.length ? null : hit.id;
+      this.group = [];
       this.training = null;
       this.scorching = false;
       this.shoring = null;
@@ -594,6 +626,17 @@ export class OwController {
           : null;
     this.hoverTargetId = enemyId;
     this.hoverInfoId = hit?.id ?? hitB?.id ?? null;
+    // Several selected: over open ground, show where each would go.
+    const many = this.selection();
+    if (many.length > 1) {
+      this.hoverSpots = p && !hit && !hitB ? this.spotsFor(many, p) : [];
+      this.hoverApproach = null;
+      this.hoverOrder = null;
+      this.hoverPath = null;
+      this.update();
+      return;
+    }
+    this.hoverSpots = [];
     // An enemy out of reach of a strike: preview the approach (move, then strike in one click).
     this.hoverApproach = sel && enemyId ? this.approachFor(sel, enemyId) : null;
     const inReach = (q: Vec) =>
@@ -610,6 +653,17 @@ export class OwController {
           : null;
     this.update();
   }
+
+  /** Where a group sent to `to` would stand (cached per state version, group and target cell). */
+  private spotsFor(units: OwUnit[], to: Vec): Vec[] {
+    const key = `${this.state.version}:${units.map((u) => u.id).join(',')}:${Math.round(to.x / 10)},${Math.round(to.y / 10)}`;
+    if (this.spotsCache?.key !== key) {
+      const spots = formationSpots(this.state, units, roundVec(to));
+      this.spotsCache = { key, spots: units.map((u) => spots.get(u.id)!).filter(Boolean) };
+    }
+    return this.spotsCache.spots;
+  }
+  private spotsCache: { key: string; spots: Vec[] } | null = null;
 
   /** A standing order's whole route (cached per state version, unit and target cell). */
   private routeFor(u: OwUnit, to: Vec): PathResult | null {
@@ -704,9 +758,92 @@ export class OwController {
     if (ready.length === 0) return;
     const i = ready.findIndex((u) => u.id === this.selectedId);
     this.selectedId = ready[(i + 1) % ready.length]?.id ?? null;
+    this.group = [];
     this.selectedBuildingId = null;
     this.placing = null;
     this.update();
+  }
+
+  /** Every selected unit of the active player's: the first one, then the rest of the group. */
+  private selection(): OwUnit[] {
+    const s = this.state;
+    return [this.selectedId, ...this.group]
+      .map((id) => (id ? s.units[id] : undefined))
+      .filter((u): u is OwUnit => !!u && u.owner === s.activePlayer);
+  }
+
+  /** Add one of your units to the selection, or take it out. */
+  private toggleSelected(id: string) {
+    const ids = this.selection().map((u) => u.id);
+    const next = ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id];
+    this.selectedId = next[0] ?? null;
+    this.group = next.slice(1);
+    this.selectedBuildingId = null;
+    this.inspectId = null;
+    this.placing = null;
+    this.training = null;
+    this.update();
+  }
+
+  /** A selection box dragged from `a` to `b` (world coordinates); `done` when it's let go. */
+  box(a: Vec, b: Vec, done: boolean) {
+    if (!done) {
+      this.boxRect = { a, b };
+      this.redraw();
+      return;
+    }
+    this.boxRect = null;
+    const x0 = Math.min(a.x, b.x);
+    const x1 = Math.max(a.x, b.x);
+    const y0 = Math.min(a.y, b.y);
+    const y1 = Math.max(a.y, b.y);
+    if (x1 - x0 < 4 && y1 - y0 < 4) {
+      this.update();
+      return;
+    }
+    const s = this.state;
+    const inside = Object.values(s.units)
+      .filter(
+        (u) =>
+          u.owner === s.activePlayer &&
+          u.pos.x >= x0 - unitDef(u).radius &&
+          u.pos.x <= x1 + unitDef(u).radius &&
+          u.pos.y >= y0 - unitDef(u).radius &&
+          u.pos.y <= y1 + unitDef(u).radius,
+      )
+      .sort((p, q) => dist(p.pos, a) - dist(q.pos, a) || p.id.localeCompare(q.id));
+    this.selectedId = inside[0]?.id ?? null;
+    this.group = inside.slice(1).map((u) => u.id);
+    this.selectedBuildingId = null;
+    this.inspectId = null;
+    this.placing = null;
+    this.training = null;
+    this.update();
+  }
+
+  /** Several units selected, and a tap: send them to open ground together, or at an enemy. */
+  private tapGroup(units: OwUnit[], p: Vec, enemy: string | null): boolean {
+    if (enemy) {
+      // Everyone that can get at it strikes (in range already, or stepping up to it).
+      let struck = 0;
+      for (const u of units) {
+        const now = this.state.units[u.id];
+        if (!now || now.hasAttacked || !(this.state.units[enemy] ?? this.state.buildings[enemy])) continue;
+        const inRange = attackableTargets(this.state, now).some((t) => t.id === enemy);
+        const cmd: OwCommand | null = inRange
+          ? { type: 'attack', unitId: now.id, targetId: enemy }
+          : this.approachFor(now, enemy)
+            ? { type: 'moveAttack', unitId: now.id, targetId: enemy }
+            : null;
+        if (cmd && this.dispatch(cmd, true).ok) struck++;
+      }
+      if (!struck) toast('None of them can get at that this turn.');
+      this.update();
+      return true;
+    }
+    const r = this.dispatch({ type: 'groupOrder', unitIds: units.map((u) => u.id), to: roundVec(p) }, true);
+    if (!r.ok) toast("They can't get there.");
+    return true;
   }
 
   cancel() {
@@ -715,6 +852,7 @@ export class OwController {
     else if (this.scorching) this.scorching = false;
     else if (this.shoring) this.shoring = null;
     else if (this.placing) this.placing = null;
+    else if (this.group.length) this.group = [];
     else this.clearSelection();
     this.update();
   }
@@ -754,6 +892,9 @@ export class OwController {
     const f = sel && !this.placing ? this.fieldFor(sel) : null;
     this.renderer.render(s, {
       selectedId: this.selectedId,
+      groupIds: this.group,
+      groupSpots: this.hoverSpots,
+      selectBox: this.boxRect,
       selectedBuildingId: this.selectedBuildingId,
       ghost: this.ghost(sel),
       placeUnit: this.placeUnitUi(),
@@ -829,6 +970,7 @@ export class OwController {
     const count = (p: string) => Object.values(s.units).filter((u) => u.owner === p).length;
     $('ow-armies').textContent = s.playerOrder.map((p) => `${PLAYER_NAMES[p] ?? p} ${count(p)}`).join(' · ');
     $<HTMLButtonElement>('ow-threats').setAttribute('aria-pressed', String(this.showThreats));
+    $<HTMLButtonElement>('ow-multi').setAttribute('aria-pressed', String(this.multi));
     const end = $<HTMLButtonElement>('ow-end');
     end.disabled = s.status !== 'playing';
     end.textContent = this.host?.endLabel ?? 'End turn';
@@ -839,7 +981,15 @@ export class OwController {
     let buttons = '';
     const inspected = this.inspectId ? this.cardFor(this.inspectId) : null;
     if (this.inspectId && !inspected) this.inspectId = null;
-    if (inspected && !sel && !b) {
+    const many = this.selection();
+    if (many.length > 1) {
+      const kinds = new Map<string, number>();
+      for (const u of many) kinds.set(unitDef(u).name, (kinds.get(unitDef(u).name) ?? 0) + 1);
+      const list = [...kinds].map(([n, k]) => (k > 1 ? `${k} ${n}` : n)).join(', ');
+      info.innerHTML = `<b>${many.length} units</b> · ${esc(list)}<br><span class="muted">Tap open ground to send them together (they keep their shape and walk at the slowest one's pace, taking to the water if they must), or an enemy for all who can reach it to strike. Esc to drop the extras.</span>`;
+      if (many.some((u) => u.order || u.queued))
+        buttons += `<button type="button" data-act="cancel-orders" title="Stop them all walking to their flags">Cancel orders</button>`;
+    } else if (inspected && !sel && !b) {
       info.innerHTML = inspected;
     } else if (sel) {
       const d = unitDef(sel);
@@ -961,6 +1111,10 @@ export class OwController {
     $('ow-end').addEventListener('click', () => this.dispatch({ type: 'endTurn' }));
     $('ow-threats').addEventListener('click', () => this.toggleThreats());
     $('ow-next').addEventListener('click', () => this.selectNext());
+    $('ow-multi').addEventListener('click', () => {
+      this.multi = !this.multi;
+      this.update();
+    });
     // Hovering a train button shows that unit's stats.
     $('ow-actions').addEventListener('pointerover', (e) => {
       const btn = (e.target as HTMLElement).closest('button');
@@ -983,6 +1137,9 @@ export class OwController {
       if (btn.dataset.act === 'heal' && sel) this.dispatch({ type: 'heal', unitId: sel.id });
       if (btn.dataset.act === 'forage' && sel) this.dispatch({ type: 'forage', unitId: sel.id });
       if (btn.dataset.act === 'cancel-order' && sel) this.dispatch({ type: 'cancelOrder', unitId: sel.id });
+      if (btn.dataset.act === 'cancel-orders')
+        for (const u of this.selection())
+          if (u.order || u.queued) this.dispatch({ type: 'cancelOrder', unitId: u.id }, true);
       if (btn.dataset.act === 'rite' && sel) this.dispatch({ type: 'rite', unitId: sel.id });
       if (btn.dataset.act === 'pact') this.host?.pact?.run();
       if (btn.dataset.call && sel) this.train(btn.dataset.call, 'unit');
