@@ -235,9 +235,9 @@ async function start(hook: ManaTestHook): Promise<void> {
       const h = pixelToHex(world.toLocal(new Point(p.x, p.y)), HEX);
       return inMap(game.state, h) ? h : null;
     };
-    camera.onTap = (p, pointerType) => {
+    camera.onTap = (p, pointerType, _shift, button) => {
       const h = toHex(p);
-      if (h) game.tap(h, pointerType);
+      if (h && button !== 2) game.tap(h, pointerType);
       else game.cancel();
     };
     camera.onHover = (p) => game.setHover(p ? toHex(p) : null);
@@ -257,10 +257,10 @@ async function start(hook: ManaTestHook): Promise<void> {
       const l = renderer.root.toLocal(new Point(p.x, p.y));
       return { x: l.x, y: l.y };
     };
-    camera.onTap = (p, pointerType, shift) => game.tap(toWorld(p), pointerType, shift);
+    camera.onTap = (p, pointerType, shift, button) => game.tap(toWorld(p), pointerType, shift, button);
     camera.onHover = (p) => game.setHover(p ? toWorld(p) : null);
     camera.onBox = (a, b, done) => game.box(toWorld(a), toWorld(b), done);
-    camera.boxing = (shift) => shift || game.multi;
+    camera.boxing = (press) => boxMode(press, game.multi);
     hook.state = () => game.state;
     hook.dispatch = (cmd) => game.dispatch(cmd as Parameters<OwController['dispatch']>[0]);
     hook.worldToScreen = (p) => {
@@ -395,10 +395,11 @@ async function start(hook: ManaTestHook): Promise<void> {
     camera.onBox = (a, b, done) => {
       if (match.acting && match.view === 'overworld') match.ow.box(toWorld(a), toWorld(b), done);
     };
-    camera.boxing = (shift) => match.view === 'overworld' && (shift || match.ow.multi);
-    camera.onTap = (p, pointerType, shift) => {
+    camera.boxing = (press) => (match.view === 'overworld' ? boxMode(press, match.ow.multi) : 'no');
+    camera.onTap = (p, pointerType, shift, button) => {
       if (!match.acting) return;
-      if (match.view === 'overworld') match.ow.tap(toWorld(p), pointerType, shift);
+      if (match.view === 'overworld') match.ow.tap(toWorld(p), pointerType, shift, button);
+      else if (button === 2) match.hell.cancel();
       else {
         const h = toHex(p);
         if (h) match.hell.tap(h, pointerType);
@@ -455,3 +456,15 @@ start(hook).then(resolveReady, (err: unknown) => {
   console.error(err);
   rejectReady(err);
 });
+
+/**
+ * Overworld presses: a left mouse drag draws a selection box (right or middle drag pans); a touch
+ * drag pans, unless held still first or "Select several" is on, when it boxes.
+ */
+function boxMode(
+  press: { pointerType: string; button: number; shift: boolean },
+  multi: boolean,
+): 'yes' | 'no' | 'hold' {
+  if (press.pointerType === 'mouse') return press.button === 0 ? 'yes' : 'no';
+  return press.shift || multi ? 'yes' : 'hold';
+}

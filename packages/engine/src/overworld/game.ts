@@ -267,13 +267,28 @@ export function newMatchOverworld(opts: {
     // ...then its skirmish army, in ranks of five in front. Army, mana, Builder and Hall come to 36
     // for every side (the Hall at its rebuild price; having no buildings, like Thornwild, counts as one).
     const army = faction.start.battle ?? [];
+    // A screen that leads the list and needs more than one rank (Cinder's Thralls) fills its ranks
+    // evenly and alone, so nothing behind it stands level with it.
+    let lead = 0;
+    while (lead < army.length && army[lead] === army[0]) lead++;
+    const screenRanks = lead > 5 ? Math.ceil(lead / 5) : 0;
+    const screenWidth = screenRanks ? Math.ceil(lead / screenRanks) : 5;
+    const slot = (i: number): { rank: number; col: number; inRank: number } => {
+      if (i < lead && screenRanks) {
+        const rank = Math.floor(i / screenWidth);
+        return { rank, col: i % screenWidth, inRank: Math.min(screenWidth, lead - rank * screenWidth) };
+      }
+      const j = screenRanks ? i - lead : i;
+      const rank = Math.floor(j / 5);
+      const rest = army.length - (screenRanks ? lead : 0);
+      return { rank: rank + screenRanks, col: j % 5, inRank: Math.min(5, rest - rank * 5) };
+    };
     army.forEach((id, i) => {
-      const rank = Math.floor(i / 5);
-      const inRank = Math.min(5, army.length - rank * 5);
+      const { rank, col, inRank } = slot(i);
       const hides = UNIT_DEFS[id]!.keywords.includes('camouflage');
       put(
         id,
-        at(70 - rank * 45, ((i % 5) - (inRank - 1) / 2) * 45),
+        at(70 - rank * 45, (col - (inRank - 1) / 2) * 45),
         hides
           ? (ambushStart(s, start, id, `${opts.seed}:ambush:${ambushes++}`) ?? forestStart(s, start, id))
           : null,
@@ -2097,9 +2112,10 @@ export function applyOwCommand(
       const u = addUnit(s, b.owner, cmd.defId, spot, true);
       events.push({ t: 'trained', unitId: u.id, defId: cmd.defId, buildingId: b.id, cost: d.cost });
       let cost = d.cost;
-      // A batch (Thralls come in pairs): the rest step out beside the first, room allowing.
+      // A batch (Thralls come in pairs): the rest stand beside the first (where it was put, if a
+      // spot was picked), else by the trainer, room allowing.
       for (let i = 1; i < (d.batch ?? 1); i++) {
-        const next = trainSpot(s, b, cmd.defId);
+        const next = (cmd.pos ? spotNear(s, spot, d.radius, cmd.defId) : null) ?? trainSpot(s, b, cmd.defId);
         if (!next) break;
         const more = addUnit(s, b.owner, cmd.defId, next, true);
         events.push({ t: 'trained', unitId: more.id, defId: cmd.defId, buildingId: b.id, cost: d.cost });

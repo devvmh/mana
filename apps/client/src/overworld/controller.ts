@@ -452,10 +452,22 @@ export class OwController {
     });
   }
 
-  tap(p: Vec, pointerType: string, shift = false) {
+  /**
+   * A tap or click. With a mouse, a left-click (`button` 0) picks and a right-click (2) gives the
+   * order: move, march or strike; a right-click also backs out of a pick-a-spot mode. A touch or
+   * pen does both with one tap.
+   */
+  tap(p: Vec, pointerType: string, shift = false, button = 0) {
     const s = this.state;
     if (s.status !== 'playing') return;
     const sel = this.selectedId ? s.units[this.selectedId] : undefined;
+    const mouse = pointerType === 'mouse';
+    const pick = !mouse || button !== 2;
+    const order = !mouse || button === 2;
+    if (!pick && (this.training || this.placing || this.shoring || this.scorching || this.converting)) {
+      this.cancel();
+      return;
+    }
     if (this.training) {
       const t = this.trainPlace(p);
       if (t && !t.why) this.commitTrain(p);
@@ -524,23 +536,27 @@ export class OwController {
       (hit && hit.owner !== s.activePlayer ? hit.id : null) ??
       (hitB && hitB.owner !== s.activePlayer ? hitB.id : null);
     // Shift+click (or "Select several"): add one of your units to the selection, or take it out.
-    if ((shift || this.multi) && hit && hit.owner === s.activePlayer) {
+    if (pick && (shift || this.multi) && hit && hit.owner === s.activePlayer) {
       this.toggleSelected(hit.id);
       return;
     }
     const many = this.selection();
-    if (many.length > 1 && (enemy || (!hit && !hitB))) {
+    if (order && many.length > 1 && (enemy || mouse || (!hit && !hitB))) {
       this.tapGroup(many, p, enemy);
       return;
     }
-    if (!sel && enemy) {
-      // Nothing of yours selected: clicking an enemy shows its details (and its attack range).
+    if (enemy && (mouse ? pick : !sel)) {
+      // Nothing of yours selected (or a left-click): clicking an enemy shows its details.
+      if (mouse) {
+        this.selectedId = null;
+        this.group = [];
+      }
       this.inspectId = enemy === this.inspectId ? null : enemy;
       this.selectedBuildingId = null;
       this.update();
       return;
     }
-    if (sel && enemy) {
+    if (sel && enemy && order) {
       if (attackableTargets(s, sel).some((t) => t.id === enemy)) {
         this.warnFriendlyFire(s, sel, (s.units[enemy] ?? s.buildings[enemy])?.pos);
         this.dispatch({ type: 'attack', unitId: sel.id, targetId: enemy });
@@ -562,9 +578,9 @@ export class OwController {
         );
       return;
     }
-    if (hit && hit.owner === s.activePlayer) {
+    if (pick && hit && hit.owner === s.activePlayer) {
       this.inspectId = null;
-      this.selectedId = hit.id === this.selectedId && !this.group.length ? null : hit.id;
+      this.selectedId = hit.id === this.selectedId && !this.group.length && !mouse ? null : hit.id;
       this.group = [];
       this.training = null;
       this.scorching = false;
@@ -574,7 +590,7 @@ export class OwController {
       this.update();
       return;
     }
-    if (hitB && hitB.owner === s.activePlayer) {
+    if (pick && hitB && hitB.owner === s.activePlayer) {
       this.inspectId = null;
       this.selectedBuildingId = hitB.id === this.selectedBuildingId ? null : hitB.id;
       this.training = null;
@@ -582,7 +598,15 @@ export class OwController {
       this.update();
       return;
     }
-    if (sel && !hit && !hitB) {
+    if (mouse && !order) {
+      // A left-click on open ground drops the selection.
+      this.clearSelection();
+      this.inspectId = null;
+      this.update();
+      return;
+    }
+    if (mouse && !sel) return; // a right-click with nothing selected
+    if (sel && (mouse || (!hit && !hitB))) {
       const plan = planMove(s, sel, p, this.fieldFor(sel)?.field);
       if (plan) {
         if (pointerType === 'touch' && (!this.pendingTouch || dist(this.pendingTouch, p) > 20)) {
@@ -986,7 +1010,7 @@ export class OwController {
       const kinds = new Map<string, number>();
       for (const u of many) kinds.set(unitDef(u).name, (kinds.get(unitDef(u).name) ?? 0) + 1);
       const list = [...kinds].map(([n, k]) => (k > 1 ? `${k} ${n}` : n)).join(', ');
-      info.innerHTML = `<b>${many.length} units</b> · ${esc(list)}<br><span class="muted">Tap open ground to send them together (they keep their shape and walk at the slowest one's pace, taking to the water if they must), or an enemy for all who can reach it to strike. Esc to drop the extras.</span>`;
+      info.innerHTML = `<b>${many.length} units</b> · ${esc(list)}<br><span class="muted">Right-click (or tap) open ground to send them together (they keep their shape and walk at the slowest one's pace, taking to the water if they must), or an enemy for all who can reach it to strike. Esc to drop the extras.</span>`;
       if (many.some((u) => u.order || u.queued))
         buttons += `<button type="button" data-act="cancel-orders" title="Stop them all walking to their flags">Cancel orders</button>`;
     } else if (inspected && !sel && !b) {
@@ -1085,7 +1109,7 @@ export class OwController {
     } else {
       info.textContent = this.host
         ? `${player}: move and fight, build with your Builder, train at buildings. Then go to Hell to gather mana.`
-        : `${player}: tap one of your units. Blue outline = how far it can go, dashed gold ring = attack range.`;
+        : `${player}: click one of your units, then right-click where it goes (on touch, tap both). Blue outline = how far it can go, dashed gold ring = attack range.`;
     }
     if (actions.dataset.html !== buttons) {
       actions.innerHTML = buttons;

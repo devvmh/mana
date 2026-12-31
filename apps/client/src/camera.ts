@@ -6,6 +6,8 @@ const MIN_SCALE = 0.25;
 const MAX_SCALE = 4;
 /** Pointer travel (px) before a press counts as a drag rather than a tap. */
 const TAP_SLOP = 6;
+/** Hold a touch this long (ms) without moving and the drag that follows draws a selection box. */
+const HOLD_MS = 400;
 const clampScale = (s: number) => Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
 
 type Pt = { x: number; y: number };
@@ -15,14 +17,18 @@ type Pt = { x: number; y: number };
  * Uses DOM pointer events on the canvas so mouse, pen and touch share one path.
  */
 export class Camera {
-  onTap: ((p: Pt, pointerType: string, shift: boolean) => void) | null = null;
+  /** A press let go without dragging. `button`: 0 left (or any touch), 2 right; middle is ignored. */
+  onTap: ((p: Pt, pointerType: string, shift: boolean, button: number) => void) | null = null;
   onHover: ((p: Pt | null) => void) | null = null;
   /**
-   * Box select: a drag that `boxing` allows (given whether Shift is held) draws a box instead of
-   * panning. Called as it's dragged, and with `done` when it's let go.
+   * Box select: a drag that `boxing` allows draws a box instead of panning. Called as it's
+   * dragged, and with `done` when it's let go. `boxing` says whether a press boxes (`'yes'`),
+   * pans (`'no'`), or (touch) boxes only after being held still a moment (`'hold'`).
    */
   onBox: ((a: Pt, b: Pt, done: boolean) => void) | null = null;
-  boxing: ((shift: boolean) => boolean) | null = null;
+  boxing: ((press: { pointerType: string; button: number; shift: boolean }) => 'yes' | 'no' | 'hold') | null =
+    null;
+  private holdTimer: ReturnType<typeof setTimeout> | null = null;
 
   private readonly world: Container;
   private readonly el: HTMLElement;
@@ -33,6 +39,7 @@ export class Camera {
   /** This press draws a selection box rather than panning. */
   private box = false;
   private shift = false;
+  private button = 0;
 
   constructor(world: Container, el: HTMLElement) {
     this.world = world;
@@ -43,6 +50,13 @@ export class Camera {
     el.addEventListener('pointercancel', this.onCancel);
     el.addEventListener('pointerleave', () => this.onHover?.(null));
     el.addEventListener('wheel', this.onWheel, { passive: false });
+    // Right-drag pans where a left-drag boxes, so no menu on the board.
+    el.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
+
+  private stopHold() {
+    if (this.holdTimer) clearTimeout(this.holdTimer);
+    this.holdTimer = null;
   }
 
   get state(): CameraState {
@@ -83,14 +97,29 @@ export class Camera {
 
   private onDown = (e: PointerEvent) => {
     this.el.setPointerCapture(e.pointerId);
+    if (e.button === 1) e.preventDefault(); // no autoscroll on a middle-drag
     const p = this.local(e);
     this.pointers.set(e.pointerId, p);
     if (this.pointers.size === 1) {
       this.downAt = p;
       this.dragging = false;
       this.shift = e.shiftKey;
-      this.box = !!this.onBox && !!this.boxing?.(e.shiftKey);
+      this.button = e.button;
+      const mode = this.onBox
+        ? (this.boxing?.({ pointerType: e.pointerType, button: e.button, shift: e.shiftKey }) ?? 'no')
+        : 'no';
+      this.box = mode === 'yes';
+      this.stopHold();
+      if (mode === 'hold')
+        this.holdTimer = setTimeout(() => {
+          this.holdTimer = null;
+          if (this.pointers.size !== 1 || this.dragging || !this.downAt) return;
+          this.box = true;
+          this.onBox?.(this.downAt, this.downAt, false);
+          navigator.vibrate?.(15);
+        }, HOLD_MS);
     } else {
+      this.stopHold();
       this.downAt = null; // multi-touch is never a tap
       this.dragging = true;
       if (this.box) this.onBox?.(p, p, true);
@@ -113,6 +142,7 @@ export class Camera {
         Math.hypot(cur.x - this.downAt.x, cur.y - this.downAt.y) > TAP_SLOP
       ) {
         this.dragging = true;
+        this.stopHold();
         if (this.box) this.onBox?.(this.downAt, cur, false);
         else this.panBy(cur.x - this.downAt.x, cur.y - this.downAt.y);
       } else if (this.dragging && this.box && this.downAt) {
@@ -134,12 +164,16 @@ export class Camera {
   };
 
   private onUp = (e: PointerEvent) => {
+    this.stopHold();
+    // A held touch let go without moving: drop the box it started and treat it as a tap.
+    if (this.box && !this.dragging && this.downAt) this.onBox?.(this.downAt, this.downAt, true);
     const wasTap = this.pointers.size === 1 && !this.dragging && this.downAt !== null;
     const boxed = this.pointers.size === 1 && this.dragging && this.box && this.downAt !== null;
     const from = this.downAt;
     this.pointers.delete(e.pointerId);
     this.pinchDistance = this.pointers.size === 2 ? this.currentPinchDistance() : 0;
-    if (wasTap) this.onTap?.(this.local(e), e.pointerType, this.shift || e.shiftKey);
+    if (wasTap && this.button !== 1)
+      this.onTap?.(this.local(e), e.pointerType, this.shift || e.shiftKey, this.button === 2 ? 2 : 0);
     if (boxed && from) this.onBox?.(from, this.local(e), true);
     if (this.pointers.size === 0) {
       this.downAt = null;
@@ -149,6 +183,7 @@ export class Camera {
   };
 
   private onCancel = (e: PointerEvent) => {
+    this.stopHold();
     this.pointers.delete(e.pointerId);
     if (this.box && this.downAt) this.onBox?.(this.downAt, this.downAt, true);
     this.box = false;
