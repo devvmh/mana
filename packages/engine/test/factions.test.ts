@@ -503,4 +503,34 @@ describe('even prices', () => {
     expect(Object.values(r.state.ow.units).filter((u) => u.defId === 'cin-thrall').length).toBe(before + 2);
     expect(r.state.ow.mana.p1).toBe(19);
   });
+
+  it('Thralls trained to a picked spot both stand there, not one by the Forge', async () => {
+    const { newMatch, applyMatchCommand, FACTIONS, placeProblem, UNIT_DEFS } =
+      await import('../src/index.ts');
+    const m = newMatch({ seed: 'thr', factions: { p1: 'cinder', p2: 'concord' } });
+    m.ow.mana.p1 = 20;
+    const forgeDef = Object.values(FACTIONS.cinder!.buildings).find((b) => b.role === 'barracks')!;
+    const hall = Object.values(m.ow.buildings).find((b) => b.owner === 'p1')!;
+    const forge = { ...hall, id: 'forge-t', defId: forgeDef.id, remaining: 0, trainedThisTurn: false };
+    forge.pos = { x: hall.pos.x + 80, y: hall.pos.y };
+    m.ow.buildings[forge.id] = forge;
+    const r0 = UNIT_DEFS['cin-thrall']!.radius;
+    // The far end of the trainer's reach, on whichever side has room.
+    const reach = forgeDef.radius + r0 + 80;
+    const pos = Array.from({ length: 16 }, (_, i) => ({
+      x: Math.round(forge.pos.x + reach * Math.cos((i * Math.PI) / 8)),
+      y: Math.round(forge.pos.y + reach * Math.sin((i * Math.PI) / 8)),
+    })).find((p) => !placeProblem(m.ow, forge.pos, forgeDef.radius, 'cin-thrall', p))!;
+    expect(pos).toBeTruthy();
+    const before = new Set(Object.keys(m.ow.units));
+    const r = applyMatchCommand(m, {
+      type: 'ow',
+      cmd: { type: 'train', buildingId: forge.id, defId: 'cin-thrall', pos },
+    });
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const fresh = Object.values(r.state.ow.units).filter((u) => !before.has(u.id));
+    expect(fresh).toHaveLength(2);
+    for (const u of fresh) expect(Math.hypot(u.pos.x - pos.x, u.pos.y - pos.y)).toBeLessThan(r0 * 2 + 20);
+  });
 });

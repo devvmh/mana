@@ -156,7 +156,7 @@ export function overworldTutorial(start: MatchState): Tutorial<MatchState> {
       },
       {
         title: 'Strike first',
-        text: "An enemy soldier waits ahead of your army, in reach of your <b>Spearman</b> and your <b>Longbow</b>. Tap either one, then tap the enemy: it walks up and attacks. Moving and attacking both use up a unit's turn.",
+        text: "An enemy soldier waits ahead of your army, in reach of your <b>Spearman</b> and your <b>Longbow</b>. Click either one, then right-click the enemy (on touch, tap both): it walks up and attacks. Moving and attacking both use up a unit's turn.",
         done: (s) => foeHp(s) < foe0,
       },
       {

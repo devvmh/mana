@@ -195,20 +195,20 @@
   "pact": true,
   "start": {
     "battle": [
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
+      "cin-thrall",
       "cin-brute",
       "cin-brute",
       "cin-imp",
       "cin-imp",
       "cin-pyromancer",
-      "cin-pyromancer",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall",
-      "cin-thrall"
+      "cin-pyromancer"
     ],
     "mana": 1,
     "hall": {
