@@ -10,6 +10,7 @@ import {
   exactClearance,
   findPath,
   inForest,
+  inWater,
   type MoveQuery,
   pathCost,
   type PathResult,
@@ -532,7 +533,8 @@ export function targetOf(s: OwState, id: string): Target | null {
       building: false,
       guard: d.air ? 0 : forestGuardAt(s, u.owner, u.pos),
       flammable: d.keywords.includes('flammable'),
-      naval: d.domain === 'naval',
+      // A sea beast that crawls ashore (the Leviathan) is a ship only while it's in the water.
+      naval: d.domain === 'naval' || (!!d.landSpeed && inWater(s.map, u.pos)),
     };
   }
   const b = s.buildings[id];
@@ -1057,7 +1059,9 @@ export function spotNear(s: OwState, center: Vec, inner: number, defId: string):
   const facing = b.pos.x < s.map.width / 2 ? 0 : Math.PI;
   // Ships look further out, for water deep enough to float in.
   const rings =
-    d.domain === 'naval' ? [0, 1, 2, 3, 4, 5].map((i) => r + i * (d.radius + 8)) : [r, r + d.radius * 2 + 6];
+    d.domain === 'naval' || d.landSpeed
+      ? [0, 1, 2, 3, 4, 5].map((i) => r + i * (d.radius + 8))
+      : [r, r + d.radius * 2 + 6];
   for (const ring of rings) {
     for (let i = 0; i < 18; i++) {
       // Alternate either side of "towards the enemy" so new troops step forward first.

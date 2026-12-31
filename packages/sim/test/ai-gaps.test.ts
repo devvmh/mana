@@ -114,7 +114,93 @@ describe('computer opponent', () => {
     only(s, [sov, thrall, foeSov, lev]);
     s.ow.mana.p1 = 0;
     const end = play(s, 1).s.ow.units[thrall.id]!.pos;
-    // It musters in front of its Sovereign rather than heading for the shore to be shelled.
-    expect(Math.abs(end.y - sov.pos.y)).toBeLessThan(60);
+    // It keeps back rather than heading for the shore to be shelled.
+    const from = (p: { x: number; y: number }) => Math.hypot(p.x - at.x, p.y - at.y);
+    expect(from(end)).toBeGreaterThanOrEqual(from(thrall.pos));
+  });
+
+  it("sails round its island for an enemy Sovereign in a pond it can't sail into", () => {
+    const s = newMatch({
+      seed: 'g',
+      factions: { p1: 'thornwild', p2: 'tidecourt' },
+      map: OW_MAPS['twin-isles']!,
+    });
+    const find = (owner: string, defId: string) =>
+      Object.values(s.ow.units).find((u) => u.owner === owner && u.defId === defId)!;
+    const sov = find('p1', 'thorn-sovereign');
+    const foeSov = find('p2', 'tide-sovereign');
+    // Two Threshers (water only) in the sea behind our island, late enough in the game to march.
+    const lev = (id: string, pos: { x: number; y: number }) => ({
+      ...sov,
+      id,
+      defId: 'thorn-thresher',
+      hp: UNIT_DEFS['thorn-thresher']!.hp,
+      pos,
+    });
+    const a = lev('lev-a', { x: 85, y: 457 });
+    const b = lev('lev-b', { x: 85, y: 543 });
+    only(s, [sov, foeSov, a, b]);
+    s.ow.turn = 30;
+    s.ow.mana.p1 = 0;
+    const after = play(s, 30).s.ow.units;
+    // The Sovereign stands in a home pond cut off from the sea, so there's no path to it: aim for
+    // the nearest water a ship can get to instead of sitting still.
+    for (const l of [a, b]) {
+      const end = after[l.id]!.pos;
+      expect(Math.hypot(end.x - l.pos.x, end.y - l.pos.y)).toBeGreaterThan(100);
+    }
+  });
+
+  it("doesn't buy ships when the enemy is inland, out of their reach", () => {
+    const s = newMatch({
+      seed: 'g',
+      factions: { p1: 'tidecourt', p2: 'cinder' },
+      map: OW_MAPS['lake-heart']!,
+    });
+    const hall = Object.values(s.ow.buildings).find((b) => b.owner === 'p1')!;
+    s.ow.buildings['harbor'] = { ...hall, id: 'harbor', defId: 'tide-harbor', pos: { x: 420, y: 560 } };
+    s.ow.buildings['temple'] = { ...hall, id: 'temple', defId: 'tide-temple', pos: { x: 200, y: 760 } };
+    // The Cinder Sovereign inland on the far shore, guarded by Thralls: nothing a ship can shell.
+    const foeSov = Object.values(s.ow.units).find((u) => u.owner === 'p2' && u.defId === 'cin-sovereign')!;
+    foeSov.pos = { x: 1560, y: 200 };
+    s.ow.mana.p1 = 10;
+    const before = Object.keys(s.ow.units).length;
+    const after = Object.values(play(s, 1).s.ow.units);
+    expect(after.length).toBeGreaterThan(before);
+    expect(after.filter((u) => u.owner === 'p1' && u.defId === 'tide-leviathan')).toHaveLength(0);
+  });
+
+  it('steps out of reach of a ship it cannot hit back, rather than wait to be shelled', () => {
+    const s = newMatch({
+      seed: 'g',
+      factions: { p1: 'cinder', p2: 'tidecourt' },
+      map: OW_MAPS['lake-heart']!,
+    });
+    const find = (owner: string, defId: string) =>
+      Object.values(s.ow.units).find((u) => u.owner === owner && u.defId === defId)!;
+    const sov = find('p1', 'cin-sovereign');
+    const thrall = find('p1', 'cin-thrall');
+    const foeSov = find('p2', 'tide-sovereign');
+    const at = { x: 420, y: 560 };
+    sov.pos = { x: 130, y: 760 };
+    // Already standing at the muster point in front of the Sovereign, within a Leviathan's reach.
+    thrall.pos = { x: 330, y: 760 };
+    const lev = {
+      ...foeSov,
+      id: 'lev',
+      defId: 'tide-leviathan',
+      hp: UNIT_DEFS['tide-leviathan']!.hp,
+      pos: at,
+    };
+    only(s, [sov, thrall, foeSov, lev]);
+    s.ow.mana.p1 = 0;
+    const d = UNIT_DEFS['tide-leviathan']!;
+    const reach = d.move + d.range + d.radius + UNIT_DEFS['cin-thrall']!.radius;
+    expect(Math.hypot(thrall.pos.x - at.x, thrall.pos.y - at.y)).toBeLessThan(reach);
+    const end = play(s, 1).s.ow.units[thrall.id]!.pos;
+    // Out of reach is more than one move away here: it backs off as far as it can.
+    expect(Math.hypot(end.x - at.x, end.y - at.y)).toBeGreaterThan(
+      Math.hypot(thrall.pos.x - at.x, thrall.pos.y - at.y) + 100,
+    );
   });
 });

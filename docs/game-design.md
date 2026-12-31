@@ -247,7 +247,7 @@ Each faction has an Overworld identity _and_ a Hell twist, so the asymmetry reac
 
 - **Fantasy:** a coral kingdom of tide-priests, leviathan-riders, and amphibious guards.
 - **Overworld:** dominant on water, with amphibious infantry that is strong near shorelines and weaker inland. Healers.
-- **Sample roster:** Sovereign (the Tide Queen, amphibious, Heal), Reef Guard (amphibious, Fortify), Harpooner (anti-air ranged), Tide-Priest (Heal, Stiff), Leviathan (naval siege, Splash), Mist Skiff (Carry), Siren (Convert).
+- **Sample roster:** Sovereign (the Tide Queen, amphibious, Heal), Reef Guard (amphibious, Fortify), Harpooner (anti-air ranged), Tide-Priest (Heal, Stiff), Leviathan (sea-beast siege: amphibious, crawls ashore at a quarter speed, Splash), Mist Skiff (Carry), Siren (Convert).
 - **Hell twist (_Cleansing_):** a Tidecourt unit next to a Husk can spend its action to **cleanse** it, removing it with no combat and no Heat. Their Delvers also wash away 1 extra Heat per demon phase from the hex they stand on, and make **no Sin** when they harvest (they drain 1 a turn from their well instead), so a peaceful Tidecourt never hatches Larvae.
 
 ### Cinder Throne: evil, fire

@@ -560,17 +560,37 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     return { x: axis(goal.x, from.x), y: axis(goal.y, from.y) };
   }
 
-  function stepToward(s: OwState, u: OwUnit, target: Vec, keepAway = 0): OwAction | null {
-    const goal = snapGoal(target, u.pos);
+  /** `danger`: how deep a spot is in enemy reach; getting out (or less far in) comes before the goal. */
+  function stepToward(
+    s: OwState,
+    u: OwUnit,
+    target: Vec,
+    keepAway = 0,
+    danger?: (p: Vec) => number,
+  ): OwAction | null {
+    // No way there at all (a Sovereign in a pond cut off from the sea, against a Leviathan)? Aim
+    // for the nearest spot it can get to instead: with no path, every step looked as good as
+    // staying put, and the ships sat at home all game.
+    let goal = snapGoal(target, u.pos);
+    let far = goalDistance(s, u, goal);
+    // (Ships and swimmers only: a land army with no road there embarks, see embarkFor.)
+    const wet = !u.embarked && (unitDef(u).domain ?? 'ground') !== 'ground';
+    if (wet && far(u.pos) >= 1e5) {
+      const near = nearestReachable(s, u, target);
+      if (near) {
+        goal = near;
+        far = goalDistance(s, u, goal);
+      }
+    }
     const field = unitCostField(s, u);
-    const far = goalDistance(s, u, goal);
     // Ranged units keep at range, measured along the path, so they don't park across a lake from the enemy.
     // Factions the woods shield (Thornwild) like to stop under the trees: worth a short detour.
     const woods =
       !unitDef(u).air && factionOf(s.factions?.[u.owner]).forestGuard > 0
         ? (p: Vec) => (inForest(s.map, p) ? FOREST_PULL : 0)
         : () => 0;
-    const score = (p: Vec) => (keepAway > 0 ? Math.abs(far(p) - keepAway) : far(p)) - woods(p);
+    const score = (p: Vec) =>
+      (keepAway > 0 ? Math.abs(far(p) - keepAway) : far(p)) - woods(p) + (danger ? danger(p) * 20 : 0);
     const cands: { p: Vec; d: number }[] = [];
     for (let i = 0; i < field.cost.length; i++) {
       const c = field.cost[i]!;
@@ -586,11 +606,40 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const side = (p: Vec) => (p.x - u.pos.x) * cy - (p.y - u.pos.y) * cx;
     cands.sort((a, b) => a.d - b.d || fwd(b.p) - fwd(a.p) || side(a.p) - side(b.p));
     const here = score(u.pos);
-    for (const c of cands.slice(0, 8)) {
-      if (c.d >= here - 5) break;
+    // Cells the field reaches but too tight to stand in (a ship's cell at the shore) don't count
+    // toward the tries: otherwise a ship whose best cells all touched the shore never moved.
+    const d = unitDef(u);
+    const gait = gaitOf(d);
+    let tries = 0;
+    for (const c of cands) {
+      if (c.d >= here - 5 || tries >= 8) break;
+      if (!d.air && exactClearance(s.map, c.p, d.domain ?? 'ground', gait) < d.radius) continue;
+      tries++;
       if (planMove(s, u, c.p, field)) return { type: 'move', unitId: u.id, to: c.p };
     }
     return null;
+  }
+
+  /** The cell nearest `target` that this unit can get to from where it is (over static terrain). */
+  function nearestReachable(s: OwState, u: OwUnit, target: Vec): Vec | null {
+    const d = unitDef(u);
+    if (d.air) return null;
+    const start = standNear(s, d, u.pos);
+    if (!start) return null;
+    const f = fieldFrom(s, d, start);
+    const tie = mirrorTie(s, target);
+    let best: Vec | null = null;
+    let bestD = Infinity;
+    for (let i = 0; i < f.cost.length; i++) {
+      if (!Number.isFinite(f.cost[i]!)) continue;
+      const c = { x: ((i % f.cols) + 0.5) * CELL, y: (Math.floor(i / f.cols) + 0.5) * CELL };
+      const dd = Math.round(dist(c, target));
+      if (dd < bestD || (dd === bestD && best && tie(c, best) < 0)) {
+        best = c;
+        bestD = dd;
+      }
+    }
+    return best;
   }
 
   /** Is there room for a building of this radius here (ignoring the builder's reach)? */
@@ -777,26 +826,34 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const isCutOff = cutOff(s, me);
     // Counter-buy: weigh each option by how well it hurts the enemy's current army, per mana.
     const enemies = Object.values(s.units).filter((u) => u.owner !== me);
-    const armorMix = enemies.reduce<Record<string, number>>((m, u) => {
-      const a = unitDef(u).armor;
-      m[a] = (m[a] ?? 0) + 1;
-      return m;
-    }, {});
     const total = Math.max(1, enemies.length);
+    const home = homes(s, me).mine;
+    /** How well this kind hurts the enemy's army: only the enemies it could get at from home count. */
+    const vsArmyOf = (d: UnitDef) =>
+      enemies.reduce((t, o) => {
+        const od = unitDef(o);
+        const m = damageMult(d, od.armor as keyof (typeof DAMAGE_TABLE)['melee']);
+        if (m <= 0 || !canReach(s, d, home, o.pos, d.range + d.radius + od.radius)) return t;
+        return t + m / total;
+      }, 0);
+    const valued = new Map<string, number>();
     const value = (id: string) => {
+      let v = valued.get(id);
+      if (v === undefined) valued.set(id, (v = valueOf(id)));
+      return v;
+    };
+    const valueOf = (id: string) => {
       const d = UNIT_DEFS[id];
       if (!d) return -Infinity;
       if (d.builder) return 1000;
       // Food units (Tidecourt's Fishing Boats) stand in for granaries: as many as it wants granaries.
       if (d.foodBonus) return units.filter((u) => u.defId === id).length < wantGranaries ? 900 : -Infinity;
-      const vsArmy = Object.entries(armorMix).reduce(
-        (t, [armor, n]) => t + (damageMult(d, armor as keyof (typeof DAMAGE_TABLE)['melee']) * n) / total,
-        0,
-      );
+      const vsArmy = vsArmyOf(d);
       // Prefer strong units (cost) that can actually hurt what the enemy fields, and a mixed army:
       // each one of a kind we already have makes the next a little less tempting.
       const have = units.filter((u) => u.defId === id).length;
-      // Cut off from the enemy, units that can't get there only defend: worth a quarter.
+      // Cut off from the enemy, units that can't get there only defend: worth a quarter. (Not
+      // otherwise: Leviathans that can't shell a Sovereign inland still cover a landing.)
       const reach = !isCutOff || defReaches(s, me, id) ? 1 : 0.25;
       return ((prefer[id] ?? 1) * d.cost * (0.25 + vsArmy) * reach) / (1 + diversity * have);
     };
@@ -1040,6 +1097,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const late = s.turn >= lateRound && strikers.length >= 2;
     // Camouflaged in a forest: lie in ambush until the army marches or the enemy comes to us.
     if (camouflaged(s, u) && threats.length === 0 && army.length < attackAt && !ahead) return null;
+    // Not marching, and enemies that could shoot it next turn that it can't answer (a Leviathan off
+    // the shore, against Thralls)? Step out of their reach rather than stand there and be shot.
+    const marching = meReach && (enough || ahead || late);
+    const danger = tactics && threats.length === 0 && !marching ? unanswerable(s, u, enemies) : undefined;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
     else if (!meReach && (enough || ahead || late)) {
@@ -1089,7 +1150,26 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     // The long way round the water? Take to it (from our bridge, or any shore).
     const sail = embarkFor(s, me, u, goal);
     if (sail) return sail;
-    return stepToward(s, u, goal, keep);
+    return stepToward(s, u, goal, keep, danger);
+  }
+
+  /**
+   * How deep a spot lies inside the reach of enemies this unit can't hurt back (0: out of it), or
+   * undefined if there are none about. (Reach is over open ground, so it errs safe for ships.)
+   */
+  function unanswerable(s: OwState, u: OwUnit, enemies: OwUnit[]): ((p: Vec) => number) | undefined {
+    const d = unitDef(u);
+    const reachOf = (o: OwUnit) => unitDef(o).move + unitDef(o).range + unitDef(o).radius + d.radius + 10;
+    const foes = enemies.filter(
+      (o) =>
+        !unitDef(o).sovereign &&
+        unitDef(o).attack > 0 &&
+        damageMult(unitDef(o), d.armor) > 0 &&
+        dist(o.pos, u.pos) < reachOf(o) + u.movesLeft &&
+        !canHit(s, u, o),
+    );
+    if (!foes.length) return undefined;
+    return (p) => Math.max(0, ...foes.map((o) => reachOf(o) - dist(o.pos, p)));
   }
 
   /**

@@ -393,7 +393,8 @@ export const FORMULA_FEATURES = [
   'magic',
   'siege',
   'antiair',
-  // Water only (ships, sea beasts), and land-and-water (swimmers).
+  // Water only (ships, sea beasts), and land-and-water (swimmers). A swimmer that crawls ashore
+  // (land speed s) counts 1 − s water only and s land-and-water.
   'naval',
   'amphibious',
   // Its own multipliers: against fliers (flak) and anything on the water, over what its attack
@@ -403,7 +404,7 @@ export const FORMULA_FEATURES = [
   'ln vsBuildings',
 ] as const;
 type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'> &
-  Partial<Pick<UnitDef, 'attackType' | 'domain' | 'vsAir' | 'vsNaval' | 'vsBuildings'>>;
+  Partial<Pick<UnitDef, 'attackType' | 'domain' | 'vsAir' | 'vsNaval' | 'vsBuildings' | 'landSpeed'>>;
 export function features(d: Stats): number[] {
   const type = d.attackType ?? 'melee';
   return [
@@ -419,8 +420,9 @@ export function features(d: Stats): number[] {
     type === 'magic' ? 1 : 0,
     type === 'siege' ? 1 : 0,
     type === 'antiair' ? 1 : 0,
-    d.domain === 'naval' ? 1 : 0,
-    d.domain === 'amphibious' ? 1 : 0,
+    // A sea beast that crawls ashore (land speed under 1) is part ship, part swimmer.
+    d.domain === 'naval' ? 1 : d.domain === 'amphibious' ? 1 - (d.landSpeed ?? 1) : 0,
+    d.domain === 'amphibious' ? (d.landSpeed ?? 1) : 0,
     d.vsAir !== undefined ? d.vsAir - DAMAGE_TABLE[type].air : 0,
     d.vsNaval !== undefined ? d.vsNaval - 1 : 0,
     Math.log(d.vsBuildings ?? 1),

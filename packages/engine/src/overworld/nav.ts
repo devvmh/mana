@@ -19,17 +19,19 @@ const SWIM_COST = 0.5;
  * forests and half again on beaches; a faction's stride crosses that terrain at full speed, and a
  * bulky unit can't enter forests at all.
  */
-export type Gait = { stride: readonly Stride[]; bulky: boolean; wade?: boolean };
+export type Gait = { stride: readonly Stride[]; bulky: boolean; wade?: boolean; landSpeed?: number };
 /** No gait: buildings and placement checks (no wading). */
 export const FREE_GAIT: Gait = { stride: [], bulky: false };
 /** How far a land unit may stand out into the water: right down the beach, feet wet. */
 export const WADE = 6;
-export const gaitOf = (d: Pick<UnitDef, 'stride' | 'bulky'>): Gait => ({
+export const gaitOf = (d: Pick<UnitDef, 'stride' | 'bulky' | 'landSpeed'>): Gait => ({
   stride: d.stride ?? [],
   bulky: !!d.bulky,
   wade: true,
+  ...(d.landSpeed ? { landSpeed: d.landSpeed } : {}),
 });
-const gaitKey = (g: Gait) => `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}${g.wade ? '~' : ''}`;
+const gaitKey = (g: Gait) =>
+  `${[...g.stride].sort().join('+')}${g.bulky ? '!' : ''}${g.wade ? '~' : ''}${g.landSpeed ? `/${g.landSpeed}` : ''}`;
 
 /** What cuts holes in each kind: islands in water, clearings in forest. */
 const CARVED_BY = { water: 'land', forest: 'clearing' } as const;
@@ -66,10 +68,12 @@ export function onBeach(map: OwMap, p: Vec): boolean {
 
 /** The movement cost multiplier at a point for this gait. */
 export function terrainMult(map: OwMap, p: Vec, g: Gait): number {
-  if (g.stride.includes('water') && inWater(map, p)) return SWIM_COST;
-  if (inForest(map, p)) return g.stride.includes('forest') ? 1 : FOREST_COST;
-  if (!g.stride.includes('beach') && onBeach(map, p)) return BEACH_COST;
-  return 1;
+  if (inWater(map, p)) return g.stride.includes('water') ? SWIM_COST : 1;
+  // A sea beast ashore (the Leviathan) crawls: its land speed scales whatever the ground costs.
+  const crawl = g.landSpeed ? 1 / g.landSpeed : 1;
+  if (inForest(map, p)) return (g.stride.includes('forest') ? 1 : FOREST_COST) * crawl;
+  if (!g.stride.includes('beach') && onBeach(map, p)) return BEACH_COST * crawl;
+  return crawl;
 }
 
 export type NavField = {
@@ -212,7 +216,7 @@ export function pathCost(
   path: Vec[],
   air: boolean,
   gait: Gait = FREE_GAIT,
-  domain: Domain = 'ground',
+  _domain: Domain = 'ground',
 ): number {
   let cost = 0;
   for (let i = 1; i < path.length; i++) {
@@ -226,10 +230,9 @@ export function pathCost(
     const steps = Math.max(1, Math.ceil(len / 5));
     for (let k = 0; k < steps; k++) {
       const t = (k + 0.5) / steps;
-      const m =
-        domain === 'naval'
-          ? 1
-          : terrainMult(map, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, gait);
+      // Ships pay what the nav field charges them too: double speed afloat with a water stride
+      // (Tidecourt's), and a ship never stands on a beach or in a forest to pay for one.
+      const m = terrainMult(map, { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t }, gait);
       cost += (len / steps) * m;
     }
   }

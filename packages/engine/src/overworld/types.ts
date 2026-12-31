@@ -66,6 +66,8 @@ export type UnitDef = {
   embarkCost?: number | undefined;
   /** Terrain this unit crosses at full speed (from its faction). */
   stride?: Stride[];
+  /** Speed multiplier out of the water (the Leviathan's 1/4: a crawl ashore). */
+  landSpeed?: number | undefined;
   name: string;
   /** One-letter glyph for placeholder art. */
   glyph: string;
