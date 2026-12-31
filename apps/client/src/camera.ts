@@ -15,8 +15,14 @@ type Pt = { x: number; y: number };
  * Uses DOM pointer events on the canvas so mouse, pen and touch share one path.
  */
 export class Camera {
-  onTap: ((p: Pt, pointerType: string) => void) | null = null;
+  onTap: ((p: Pt, pointerType: string, shift: boolean) => void) | null = null;
   onHover: ((p: Pt | null) => void) | null = null;
+  /**
+   * Box select: a drag that `boxing` allows (given whether Shift is held) draws a box instead of
+   * panning. Called as it's dragged, and with `done` when it's let go.
+   */
+  onBox: ((a: Pt, b: Pt, done: boolean) => void) | null = null;
+  boxing: ((shift: boolean) => boolean) | null = null;
 
   private readonly world: Container;
   private readonly el: HTMLElement;
@@ -24,6 +30,9 @@ export class Camera {
   private pinchDistance = 0;
   private downAt: Pt | null = null;
   private dragging = false;
+  /** This press draws a selection box rather than panning. */
+  private box = false;
+  private shift = false;
 
   constructor(world: Container, el: HTMLElement) {
     this.world = world;
@@ -79,9 +88,13 @@ export class Camera {
     if (this.pointers.size === 1) {
       this.downAt = p;
       this.dragging = false;
+      this.shift = e.shiftKey;
+      this.box = !!this.onBox && !!this.boxing?.(e.shiftKey);
     } else {
       this.downAt = null; // multi-touch is never a tap
       this.dragging = true;
+      if (this.box) this.onBox?.(p, p, true);
+      this.box = false;
     }
     if (this.pointers.size === 2) this.pinchDistance = this.currentPinchDistance();
   };
@@ -100,7 +113,10 @@ export class Camera {
         Math.hypot(cur.x - this.downAt.x, cur.y - this.downAt.y) > TAP_SLOP
       ) {
         this.dragging = true;
-        this.panBy(cur.x - this.downAt.x, cur.y - this.downAt.y);
+        if (this.box) this.onBox?.(this.downAt, cur, false);
+        else this.panBy(cur.x - this.downAt.x, cur.y - this.downAt.y);
+      } else if (this.dragging && this.box && this.downAt) {
+        this.onBox?.(this.downAt, cur, false);
       } else if (this.dragging) {
         this.panBy(cur.x - prev.x, cur.y - prev.y);
       }
@@ -119,17 +135,23 @@ export class Camera {
 
   private onUp = (e: PointerEvent) => {
     const wasTap = this.pointers.size === 1 && !this.dragging && this.downAt !== null;
+    const boxed = this.pointers.size === 1 && this.dragging && this.box && this.downAt !== null;
+    const from = this.downAt;
     this.pointers.delete(e.pointerId);
     this.pinchDistance = this.pointers.size === 2 ? this.currentPinchDistance() : 0;
-    if (wasTap) this.onTap?.(this.local(e), e.pointerType);
+    if (wasTap) this.onTap?.(this.local(e), e.pointerType, this.shift || e.shiftKey);
+    if (boxed && from) this.onBox?.(from, this.local(e), true);
     if (this.pointers.size === 0) {
       this.downAt = null;
       this.dragging = false;
+      this.box = false;
     }
   };
 
   private onCancel = (e: PointerEvent) => {
     this.pointers.delete(e.pointerId);
+    if (this.box && this.downAt) this.onBox?.(this.downAt, this.downAt, true);
+    this.box = false;
     this.downAt = null;
     this.dragging = this.pointers.size > 0;
   };

@@ -79,7 +79,8 @@ A player's turn = collect income → Overworld phase → Hell phase
 ### Operational loops (moment to moment)
 
 - **Overworld:** select unit → see move and attack rings → hover a destination to preview threats (enemy rings that would cover you), damage, and retaliation → commit → watch the result.
-- **Overworld, multi-turn moves:** click beyond a unit's reach to give it a standing order (a dashed route to a flag). Unless cancelled, it walks on at the end of each of your Overworld phases until it arrives.
+- **Overworld, multi-turn moves:** click beyond a unit's reach to give it a standing order (a dashed route to a flag). Unless cancelled, it walks on at the end of each of your Overworld phases until it arrives. A land unit whose flag is across water walks to where it can embark (its own bridge, or any shore for Thornwild), sails, lands and walks on. Units walk through friends but never stop on one: whoever is nearest its flag walks first, the rest find room beside the route, and a flag a friend has settled on moves to the nearest free spot.
+- **Overworld, groups:** select several units (Shift+click, a Shift+drag box, or "Select several" on touch) and tap ground to send them together (the `groupOrder` command). Each gets its own spot round the flag, in the group's shape closed up, front rank on the flag. They set off at once and keep together: nobody gets more than 100 ahead of the one furthest behind. Tap an enemy and everyone who can reach it strikes.
 - **Hell:** select Delver → hover a hex to preview _how that move changes demon intent_ (intent arrows update live) → commit → repeat → end turn → watch the demons move.
 
 Both follow Koster's look → hypothesise → poke → observe → update.

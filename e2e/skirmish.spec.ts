@@ -147,3 +147,56 @@ test('click beyond reach to give a multi-turn order; it walks at the end of the 
   const after = (await state(page)).units[u.id]!;
   expect(Math.hypot(after.pos.x - u.pos.x, after.pos.y - u.pos.y)).toBeGreaterThan(u.movesLeft * 0.5);
 });
+
+test('select several (Shift+click, or a Shift+drag box) and send them off together', async ({ page }) => {
+  await open(page);
+  const s = await state(page);
+  const army = Object.values(s.units)
+    .filter((u) => u.owner === 'p1' && u.defId !== 'sovereign' && u.defId !== 'builder')
+    .sort((a, b) => a.pos.x - b.pos.x || a.pos.y - b.pos.y)
+    .slice(0, 3);
+  // Click one, Shift+click two more.
+  let at = await screen(page, army[0]!.pos);
+  await page.mouse.click(at.x, at.y);
+  for (const u of army.slice(1)) {
+    at = await screen(page, u.pos);
+    await page.keyboard.down('Shift');
+    await page.mouse.click(at.x, at.y);
+    await page.keyboard.up('Shift');
+  }
+  await expect(page.locator('#ow-selection')).toContainText('3 units');
+  // Shift+click takes one back out.
+  at = await screen(page, army[2]!.pos);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(at.x, at.y);
+  await page.keyboard.up('Shift');
+  await expect(page.locator('#ow-selection')).toContainText('2 units');
+
+  // A Shift+drag box round all three selects them.
+  const xs = army.map((u) => u.pos.x);
+  const ys = army.map((u) => u.pos.y);
+  const a = await screen(page, { x: Math.min(...xs) - 25, y: Math.min(...ys) - 25 });
+  const b = await screen(page, { x: Math.max(...xs) + 25, y: Math.max(...ys) + 25 });
+  await page.keyboard.down('Shift');
+  await page.mouse.move(a.x, a.y);
+  await page.mouse.down();
+  await page.mouse.move((a.x + b.x) / 2, (a.y + b.y) / 2, { steps: 4 });
+  await page.mouse.move(b.x, b.y, { steps: 4 });
+  await page.mouse.up();
+  await page.keyboard.up('Shift');
+  const picked = await page.locator('#ow-selection').textContent();
+  expect(Number(/(\d+) units/.exec(picked ?? '')?.[1])).toBeGreaterThanOrEqual(3);
+
+  // Click open ground: each sets off for its own spot round the flag (none on another).
+  const cx = xs.reduce((t, x) => t + x, 0) / xs.length;
+  const cy = ys.reduce((t, y) => t + y, 0) / ys.length;
+  const to = { x: cx + 400, y: cy };
+  at = await screen(page, to);
+  await page.mouse.click(at.x, at.y);
+  const after = await state(page);
+  const moved = army.map((u) => after.units[u.id]!);
+  for (const u of moved) expect(u.pos.x).toBeGreaterThan(s.units[u.id]!.pos.x + 20);
+  for (const p of moved)
+    for (const q of moved)
+      if (p.id < q.id) expect(Math.hypot(p.pos.x - q.pos.x, p.pos.y - q.pos.y)).toBeGreaterThan(10);
+});

@@ -103,6 +103,11 @@
             damage.
           </li>
           <li>
+            Several at once: <kbd>Shift</kbd>+click units, or <kbd>Shift</kbd>+drag a box round them (on
+            touch, <b>Select several</b>). Tap ground to send them together: they keep their shape, walk at
+            the slowest one's pace and take to the water if they must.
+          </li>
+          <li>
             Keys: <kbd>Tab</kbd> next unit, <kbd>T</kbd> enemy threat zones, <kbd>Enter</kbd> end turn,
             <kbd>Esc</kbd> deselect.
           </li>
@@ -273,6 +278,14 @@
       </dl>
       <div class="actions">
         <button id="ow-next" type="button">Next unit</button>
+        <button
+          id="ow-multi"
+          type="button"
+          aria-pressed="false"
+          title="Select several units: tap them, or drag a box round them (Shift+click and Shift+drag do the same)"
+        >
+          Select several
+        </button>
         <button id="ow-threats" type="button" aria-pressed="false">Threats</button>
         <button id="ow-end" type="button" class="primary">End turn</button>
       </div>

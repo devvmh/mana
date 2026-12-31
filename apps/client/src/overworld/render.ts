@@ -49,6 +49,12 @@ const C = {
 
 export type OwRenderUi = {
   selectedId: string | null;
+  /** The rest of a multiple selection (ringed like the first). */
+  groupIds?: string[];
+  /** Hovering open ground with several selected: where each would stand. */
+  groupSpots?: Vec[];
+  /** A selection box being dragged. */
+  selectBox?: { a: Vec; b: Vec } | null;
   selectedBuildingId: string | null;
   /** Placing a building: its def and whether the hovered spot is legal (and where it would snap). */
   /** `queue`: out of reach this turn, but the builder can walk there and build on arrival. */
@@ -203,7 +209,23 @@ export class OwRenderer {
       for (const z of threatZones(seenBy(s, ui.viewer ?? null), s.activePlayer))
         this.overlay.circle(z.pos.x, z.pos.y, z.r).fill({ color: C.threat, alpha: 0.05 });
     }
-    const sel = ui.selectedId ? s.units[ui.selectedId] : undefined;
+    if (ui.selectBox) {
+      const { a, b } = ui.selectBox;
+      this.overlay
+        .rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y))
+        .fill({ color: 0xffffff, alpha: 0.08 })
+        .stroke({ width: 1.5, color: 0xffffff, alpha: 0.8 });
+    }
+    if (ui.groupSpots?.length) {
+      const color = PLAYER_COLORS[s.activePlayer] ?? 0xffffff;
+      for (const p of ui.groupSpots)
+        this.overlay
+          .circle(p.x, p.y, 9)
+          .fill({ color, alpha: 0.3 })
+          .stroke({ width: 1.5, color: 0xffffff, alpha: 0.7 });
+    }
+    const many = (ui.groupIds?.length ?? 0) > 0;
+    const sel = ui.selectedId && !many ? s.units[ui.selectedId] : undefined;
     if (sel) {
       for (const [a, b] of ui.outline) this.overlay.moveTo(a.x, a.y).lineTo(b.x, b.y);
       this.overlay.stroke({ width: 2.5, color: C.reach, alpha: 0.9 });
@@ -883,7 +905,8 @@ export class OwRenderer {
     const body = tex ? 0x231c19 : color;
     const edge = tex ? { width: 3, color } : { width: 2, color: 0x000000 };
     if (d.air) g.ellipse(x + 6, y + 10, d.radius * 0.9, d.radius * 0.5).fill({ color: 0x000000, alpha: 0.3 });
-    if (u.id === ui.selectedId) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: 0xffffff });
+    if (u.id === ui.selectedId || ui.groupIds?.includes(u.id))
+      g.circle(x, y, d.radius + 5).stroke({ width: 3, color: 0xffffff });
     else if (mine && !spent)
       g.circle(x, y, d.radius + 3).stroke({ width: 1.5, color: 0xffffff, alpha: 0.45 });
     if (ui.attackable.includes(u.id)) g.circle(x, y, d.radius + 5).stroke({ width: 3, color: C.bad });
