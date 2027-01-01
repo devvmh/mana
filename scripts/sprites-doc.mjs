@@ -28,6 +28,8 @@ const LOOK = {
   'cin-imp': 'Small red winged devil with bone horns, barbed tail and a wicked grin. Flier: hovering.',
   'cin-brute':
     'Hulking body of black rock with lava seams, enormous stone fists, tiny glowing eyes. Wider than tall.',
+  'cin-salamander':
+    'Long, low fire-lizard of dark red scales with glowing orange seams and spots, yellow eyes, wisps of steam rising off its back. Wider than tall.',
   // Tidecourt
   'tide-sovereign':
     'Queen in teal and pearl with flowing sea-green hair, a pearl crown and a golden trident. Calm, glowing faintly.',
@@ -65,6 +67,7 @@ const BUILD_LOOK = {
   riftAnchor:
     'an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye',
   bridge: 'a fragile span over water',
+  crust: "a Salamander's wake: lava crust over water that lasts 3 turns",
 };
 const FACTION_STYLE = {
   concord: 'white stone, sky-blue roofs and cloth, polished steel, gold trim. Noble, clean, airy.',
@@ -124,11 +127,13 @@ for (const fid of PLAYABLE_FACTIONS) {
         b.onWater ? 'stands on open water' : b.coastal ? 'on the shore' : '',
         b.role === 'bridge'
           ? 'drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite'
-          : '',
+          : b.role === 'crust'
+            ? 'drawn as a round-ended strip over water; needs a tileable crust texture in three cooling stages, not a sprite (see [the Salamander spec](art/salamander.md))'
+            : '',
       ]
         .filter(Boolean)
         .join('; ');
-      buildings += `| \`${b.id}\` | ${b.name} | ${b.role} | ${notes} | ${b.role === 'bridge' ? '—' : status(b.id)} |\n`;
+      buildings += `| \`${b.id}\` | ${b.name} | ${b.role} | ${notes} | ${b.role === 'bridge' || b.role === 'crust' ? '—' : status(b.id)} |\n`;
     }
   }
 }
@@ -229,6 +234,7 @@ These are tileable textures that fill polygons, not sprites, all 256 × 256 and 
 - **Rift site:** purple swirl decal with a glow loop.
 - **Burning ground:** a 4-frame fire loop.
 - **Bridge:** plank deck and rails.
+- **Lava crust:** cooled black rock with glowing cracks, in three cooling stages (see [the Salamander spec](art/salamander.md)).
 
 ## Effects and projectiles
 

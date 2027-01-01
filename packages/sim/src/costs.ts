@@ -402,9 +402,13 @@ export const FORMULA_FEATURES = [
   'vsAir',
   'vsNaval',
   'ln vsBuildings',
+  // Lays a walkable lava crust over the water it crosses (Salamander).
+  'crust',
 ] as const;
 type Stats = Pick<UnitDef, 'hp' | 'attack' | 'move' | 'range' | 'air' | 'armor' | 'keywords'> &
-  Partial<Pick<UnitDef, 'attackType' | 'domain' | 'vsAir' | 'vsNaval' | 'vsBuildings' | 'landSpeed'>>;
+  Partial<
+    Pick<UnitDef, 'attackType' | 'domain' | 'vsAir' | 'vsNaval' | 'vsBuildings' | 'landSpeed' | 'crust'>
+  >;
 export function features(d: Stats): number[] {
   const type = d.attackType ?? 'melee';
   return [
@@ -426,6 +430,7 @@ export function features(d: Stats): number[] {
     d.vsAir !== undefined ? d.vsAir - DAMAGE_TABLE[type].air : 0,
     d.vsNaval !== undefined ? d.vsNaval - 1 : 0,
     Math.log(d.vsBuildings ?? 1),
+    d.crust ? 1 : 0,
   ];
 }
 

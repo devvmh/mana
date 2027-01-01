@@ -1085,7 +1085,17 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const threats = mySov ? enemies.filter((o) => dist(o.pos, mySov.pos) < 450 && canHit(s, u, o)) : [];
     // Only units that can get at the enemy count toward an attack (on islands: fliers, ships,
     // swimmers). Cut off, a small strike force goes rather than waiting for a full army.
-    const strikers = army.filter((o) => unitReaches(s, me, o));
+    // Lava crust: where the army can't walk (or sail) to the enemy, one Salamander leads and the
+    // ground troops cross the water behind it, on the crust it leaves (3 turns, so they keep close).
+    const theirs = homes(s, me).theirs;
+    const leader = army
+      .filter((o) => unitDef(o).crust && unitReaches(s, me, o))
+      .sort((a, b) => dist(a.pos, theirs) - dist(b.pos, theirs) || a.id.localeCompare(b.id))[0];
+    const walks = (o: OwUnit) =>
+      !unitDef(o).air && !unitDef(o).crust && !o.embarked && (unitDef(o).domain ?? 'ground') === 'ground';
+    const followers = leader ? army.filter((o) => walks(o) && !unitReaches(s, me, o)) : [];
+    const follows = followers.some((o) => o.id === u.id);
+    const strikers = army.filter((o) => unitReaches(s, me, o) || followers.includes(o));
     const meReach = strikers.some((o) => o.id === u.id);
     const isCutOff = cutOff(s, me);
     const enough = strikers.length >= (isCutOff ? Math.min(attackAt, 3) : attackAt);
@@ -1103,7 +1113,22 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     const danger = tactics && threats.length === 0 && !marching ? unanswerable(s, u, enemies) : undefined;
     let goal: Vec | undefined;
     if (threats.length > 0) goal = threats.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0]!.pos;
-    else if (!meReach && (enough || ahead || late)) {
+    else if (leader && follows && (enough || ahead || late)) {
+      // Follow the Salamander: over its crust if the way is open, else to the shore nearest it.
+      const open = canReach(s, d, u.pos, leader.pos, d.radius + unitDef(leader).radius + 40);
+      goal = open ? leader.pos : (nearestReachable(s, u, leader.pos) ?? undefined);
+    } else if (leader && u.id === leader.id && followers.length > 0 && (enough || ahead || late)) {
+      // Lead, but no faster than the army behind: wait for it (or go back to it if it's far behind).
+      const behind = [...followers].sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos));
+      const close = behind.filter((o) => dist(o.pos, u.pos) < 260).length;
+      if (close < Math.min(3, followers.length)) {
+        if (dist(behind[0]!.pos, u.pos) < 400) return null;
+        goal = behind[0]!.pos;
+      } else {
+        const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
+        goal = (near.sort((a, b) => dist(a.pos, u.pos) - dist(b.pos, u.pos))[0] ?? enemySov)?.pos;
+      }
+    } else if (!meReach && (enough || ahead || late)) {
       // Can't get there itself (no way to sail either): guard home.
     } else if (enough || ahead || late) {
       const near = enemies.filter((o) => dist(o.pos, u.pos) < d.move + d.range + 150 && !unitDef(o).air);
@@ -1222,7 +1247,10 @@ export function greedyMatchBot(opts: MatchBotOptions = {}): MatchBot {
     if (rebuild) return { type: 'ow', cmd: rebuild };
     const train = trainCommand(ow, me);
     if (train) return { type: 'ow', cmd: train };
-    const mine = Object.values(ow.units).filter((u) => u.owner === me && !done.has(u.id));
+    // Salamanders first, so the crust is down before the troops following them move.
+    const mine = Object.values(ow.units)
+      .filter((u) => u.owner === me && !done.has(u.id))
+      .sort((a, b) => Number(!!unitDef(b).crust) - Number(!!unitDef(a).crust));
     const army = Object.values(ow.units).filter(
       (u) =>
         u.owner === me &&

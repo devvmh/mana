@@ -14,6 +14,7 @@ import {
   type Vec,
   buildingDef,
   BRIDGE_HALF_WIDTH,
+  CRUST_HALF_WIDTH,
   BUILDING_DEFS,
   type OwBuilding,
   previewAttack,
@@ -626,6 +627,10 @@ export class OwRenderer {
     const { x, y } = b.pos;
     const building = b.remaining > 0;
     if (!b.span) this.teamMark(x + r * 0.8, y - r * 0.8, b.owner);
+    if (b.span && d.role === 'crust') {
+      this.crust(g, b, ui);
+      return;
+    }
     if (b.span) {
       // Bridges: a plank deck from bank to bank, owner-coloured rails.
       if (b.id === ui.selectedBuildingId) this.deck(g, b.span, 0xffffff, 0, 6);
@@ -700,13 +705,19 @@ export class OwRenderer {
    * A painted bridge deck: the faction's texture laid across the deck's width (rails on both
    * edges) and repeated along its length, with a thin owner-coloured edge.
    */
-  private paintedDeck(g: Graphics, span: { a: Vec; b: Vec }, tex: Texture, alpha: number, rail: number) {
+  private paintedDeck(
+    g: Graphics,
+    span: { a: Vec; b: Vec },
+    tex: Texture,
+    alpha: number,
+    rail: number | undefined,
+    hw = BRIDGE_HALF_WIDTH,
+  ) {
     const dx = span.b.x - span.a.x;
     const dy = span.b.y - span.a.y;
     const len = Math.hypot(dx, dy) || 1;
     const t = { x: dx / len, y: dy / len };
     const n = { x: -t.y, y: t.x };
-    const hw = BRIDGE_HALF_WIDTH;
     const k = (hw * 2) / tex.width;
     const corner = { x: span.a.x - n.x * hw, y: span.a.y - n.y * hw };
     // Texture space -> world: u (texture x) runs across the deck, v (texture y) along it.
@@ -721,9 +732,63 @@ export class OwRenderer {
       span.a.x - n.x * hw,
       span.a.y - n.y * hw,
     ];
-    g.poly(pts)
-      .fill({ texture: tex, textureSpace: 'global', matrix: m, alpha })
-      .stroke({ width: 2, color: rail, alpha: 0.8 });
+    g.poly(pts).fill({ texture: tex, textureSpace: 'global', matrix: m, alpha });
+    if (rail !== undefined) g.stroke({ width: 2, color: rail, alpha: 0.8 });
+  }
+
+  /** A lava crust over the water: painted in three cooling stages, or drawn as rock and embers without art. */
+  private crust(g: Graphics, b: OwBuilding, ui: OwRenderUi) {
+    const { a, b: e } = b.span!;
+    const hw = CRUST_HALF_WIDTH;
+    const life = Math.max(0, Math.min(1, (b.expires ?? 3) / 3));
+    if (b.id === ui.selectedBuildingId || ui.attackable.includes(b.id))
+      g.moveTo(a.x, a.y)
+        .lineTo(e.x, e.y)
+        .stroke({ width: hw * 2 + 8, color: ui.attackable.includes(b.id) ? C.bad : 0xffffff, cap: 'round' });
+    // Painted: cin-crust-1 on the turn it's laid, -2 the next, -3 the last. Each piece runs a
+    // little past its ends so the pieces of a winding wake overlap instead of leaving gaps.
+    const stage = Math.max(1, Math.min(3, 4 - (b.expires ?? 3)));
+    const tex = artTexture(`cin-crust-${stage}`);
+    const dx = e.x - a.x;
+    const dy = e.y - a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    if (tex) {
+      const over = hw * 0.4;
+      const ux = (dx / len) * over;
+      const uy = (dy / len) * over;
+      this.paintedDeck(
+        g,
+        { a: { x: a.x - ux, y: a.y - uy }, b: { x: e.x + ux, y: e.y + uy } },
+        tex,
+        1,
+        undefined,
+        hw,
+      );
+    } else {
+      g.moveTo(a.x, a.y)
+        .lineTo(e.x, e.y)
+        .stroke({ width: hw * 2, color: 0x2a211e, alpha: 0.55 + 0.4 * life, cap: 'round' });
+      g.moveTo(a.x, a.y)
+        .lineTo(e.x, e.y)
+        .stroke({ width: hw * 1.2, color: 0x3d2f2a, alpha: 0.9, cap: 'round' });
+      // Cracks: a zigzag of embers along the middle, dimmer as it cools.
+      const nx = -dy / len;
+      const ny = dx / len;
+      const n = Math.max(2, Math.round(len / 10));
+      g.moveTo(a.x, a.y);
+      for (let i = 1; i <= n; i++) {
+        const t = i / n;
+        const off = (i % 2 ? 1 : -1) * hw * 0.35;
+        g.lineTo(a.x + dx * t + nx * off, a.y + dy * t + ny * off);
+      }
+      g.stroke({ width: 2, color: 0xff7a2a, alpha: 0.35 + 0.6 * life });
+    }
+    const d = buildingDef(b);
+    if (b.hp < d.hp) {
+      const { x, y } = b.pos;
+      g.rect(x - 10, y - 3, 20, 3).fill({ color: 0x000000, alpha: 0.6 });
+      g.rect(x - 10, y - 3, (20 * Math.max(0, b.hp)) / d.hp, 3).fill({ color: C.bad });
+    }
   }
 
   /** A bridge deck as a rotated rectangle. `grow` widens it for selection outlines. */

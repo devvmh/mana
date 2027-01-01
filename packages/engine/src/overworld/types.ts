@@ -95,12 +95,14 @@ export type UnitDef = {
   cost: number;
   /** Trained this many at a time, for cost × batch. */
   batch?: number | undefined;
+  /** Water it crosses hardens into a lava crust (a walkable deck) lasting this many of its owner's turns. */
+  crust?: number | undefined;
   blurb: string;
 };
 
 /** What a building is for, so bots and UI can treat factions alike. */
 export type BuildingRole =
-  'hall' | 'barracks' | 'aerie' | 'granary' | 'riftStone' | 'riftAnchor' | 'harbor' | 'bridge';
+  'hall' | 'barracks' | 'aerie' | 'granary' | 'riftStone' | 'riftAnchor' | 'harbor' | 'bridge' | 'crust';
 
 export type BuildingDef = {
   id: string;
@@ -152,6 +154,8 @@ export type OwBuilding = {
   trainedThisTurn: boolean;
   /** Bridges only: the deck's two ends. */
   span?: { a: Vec; b: Vec };
+  /** A lava crust: the owner's turns before it sinks (it goes at the start of the last). */
+  expires?: number;
 };
 
 export type OwUnit = {
@@ -293,6 +297,8 @@ export type OwEvent =
   | { t: 'buildStarted'; buildingId: string; defId: string; owner: string; cost: number }
   | { t: 'buildingFinished'; buildingId: string; defId: string; owner: string }
   | { t: 'buildingDestroyed'; buildingId: string; defId: string; owner: string }
+  /** A lava crust cooled and sank (a buildingDestroyed follows). */
+  | { t: 'crustSank'; buildingId: string }
   | { t: 'trained'; unitId: string; defId: string; buildingId: string; cost: number }
   | { t: 'income'; player: string; amount: number }
   | { t: 'burnStarted'; burnId: string; pos: Vec; owner: string }

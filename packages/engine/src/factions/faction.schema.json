@@ -140,6 +140,12 @@
             "minimum": 0,
             "maximum": 3
           },
+          "crust": {
+            "description": "Water it crosses hardens into a lava crust anyone can walk, lasting this many of its owner's turns (or until broken). Needs a building with role 'crust'.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 10
+          },
           "landSpeed": {
             "description": "Speed multiplier out of the water, on top of the ground it crosses: the Leviathan crawls ashore at 1/4.",
             "type": "number",
@@ -243,7 +249,17 @@
           },
           "role": {
             "type": "string",
-            "enum": ["hall", "barracks", "aerie", "granary", "riftStone", "riftAnchor", "harbor", "bridge"],
+            "enum": [
+              "hall",
+              "barracks",
+              "aerie",
+              "granary",
+              "riftStone",
+              "riftAnchor",
+              "harbor",
+              "bridge",
+              "crust"
+            ],
             "description": "What the building is for. Bots plan by role, so give each role at most one building."
           },
           "radius": {

@@ -837,7 +837,7 @@ function removeTarget(s: OwState, id: string, events: OwEvent[]) {
       // Anyone on the deck who can't swim goes into the river.
       for (const u of Object.values(s.units)) {
         const d = unitDef(u);
-        if (d.air || d.domain === 'amphibious' || d.domain === 'naval') continue;
+        if (d.air || d.domain === 'amphibious' || d.domain === 'naval' || u.embarked) continue;
         if (exactClearance(s.map, u.pos) < 0) {
           events.push({ t: 'drowned', unitId: u.id });
           removeTarget(s, u.id, events);
@@ -1647,6 +1647,69 @@ export function firesAt(s: Pick<OwState, 'burns' | 'map'>, p: Vec, r = 0): NonNu
   return near.length && burnable(s.map, p) ? near : [];
 }
 
+/** A lava crust's half width: a little narrower than a built bridge. */
+export const CRUST_HALF_WIDTH = 20;
+/** The longest single piece of crust (a long swim leaves a chain of them). */
+const CRUST_PIECE = 40;
+
+/**
+ * A Salamander's wake: the open water along its path hardens into lava crust, pieces of deck
+ * anyone can walk (ships can't pass) that sink after a few of its owner's turns or when broken.
+ * Only on water: on land (or a deck already there) it leaves nothing.
+ */
+function crustAlong(s: OwState, u: OwUnit, path: Vec[], events: OwEvent[]): void {
+  const d = unitDef(u);
+  if (!d.crust) return;
+  const def = Object.values(BUILDING_DEFS).find((b) => b.faction === d.faction && b.role === 'crust');
+  if (!def) return;
+  const pts = path.length ? path : [u.pos];
+  const steps: Vec[] = [pts[0]!];
+  for (let i = 1; i < pts.length; i++) {
+    const a = pts[i - 1]!;
+    const b = pts[i]!;
+    const n = Math.max(1, Math.ceil(dist(a, b) / 8));
+    for (let k = 1; k <= n; k++)
+      steps.push({ x: a.x + ((b.x - a.x) * k) / n, y: a.y + ((b.y - a.y) * k) / n });
+  }
+  // Runs of open water along the path, each cut into pieces of at most CRUST_PIECE.
+  const lay = (a: Vec, b: Vec) => {
+    const mid = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    const c = addBuilding(s, u.owner, def.id, mid, 0);
+    c.span = { a: roundVec(a), b: roundVec(b) };
+    c.expires = d.crust ?? 3;
+    s.map.bridges = [
+      ...(s.map.bridges ?? []),
+      { id: c.id, a: c.span.a, b: c.span.b, halfWidth: CRUST_HALF_WIDTH },
+    ];
+    events.push({ t: 'buildingFinished', buildingId: c.id, defId: def.id, owner: u.owner });
+  };
+  // A deck only bears weight between its ends, so a run reaches a little onto the dry ground at
+  // each end, as a bridge does from bank to bank.
+  const past = (a: Vec, b: Vec, by: number): Vec => {
+    const l = dist(a, b) || 1;
+    return { x: b.x + ((b.x - a.x) / l) * by, y: b.y + ((b.y - a.y) / l) * by };
+  };
+  const ONTO_LAND = 14;
+  let from: Vec | null = null;
+  let last: Vec | null = null;
+  // Open water as it was before this walk (a piece just laid mustn't split the run).
+  const wets = steps.map((p) => inWater(s.map, p));
+  for (const [i, p] of steps.entries()) {
+    const wet = wets[i]!;
+    if (wet && !from) from = last ? past(p, last, ONTO_LAND) : p;
+    if (wet && from && dist(from, p) >= CRUST_PIECE) {
+      lay(from, p);
+      from = p;
+    }
+    if (!wet && from && last) {
+      lay(from, past(last, p, ONTO_LAND));
+      from = null;
+    }
+    last = p;
+  }
+  if (from && last) lay(from, dist(from, last) < 1 ? { x: last.x + 1, y: last.y } : last);
+}
+
 /** Walking through fire burns too (friend's or foe's): any burning ground the path crosses. */
 function burnAlong(s: OwState, u: OwUnit, path: Vec[], events: OwEvent[]): void {
   const r = unitDef(u).radius;
@@ -1734,6 +1797,7 @@ function stepTo(s: OwState, u: OwUnit, to: Vec, events: OwEvent[], cap = Infinit
   u.movedThisTurn = true;
   u.fortified = false;
   events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+  crustAlong(s, u, plan.path, events);
   burnAlong(s, u, plan.path, events);
   if (!s.units[u.id]) return true;
   if (dist(step, order) < 1) {
@@ -2071,6 +2135,7 @@ export function applyOwCommand(
       u.movedThisTurn = true;
       u.fortified = false;
       events.push({ t: 'moved', unitId: u.id, path: plan.path.map(roundVec), cost: plan.cost });
+      crustAlong(s, u, plan.path, events);
       burnAlong(s, u, plan.path, events);
       break;
     }
@@ -2321,6 +2386,15 @@ export function applyOwCommand(
       }
       for (const b of Object.values(s.buildings)) {
         if (b.owner !== pid) continue;
+        // Lava crust cools and sinks: gone at the start of its last turn.
+        if (b.expires !== undefined) {
+          b.expires--;
+          if (b.expires <= 0 && s.buildings[b.id]) {
+            events.push({ t: 'crustSank', buildingId: b.id });
+            removeTarget(s, b.id, events);
+          }
+          continue;
+        }
         b.trainedThisTurn = false;
         if (b.remaining > 0) {
           b.remaining--;

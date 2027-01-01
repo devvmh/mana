@@ -72,6 +72,15 @@ const UnitSchema = z.object({
     .describe(
       "Hits anything on the water (ships, sea beasts, embarked units) at this multiplier, whatever the attack type (default: the attack type's).",
     ),
+  crust: z
+    .number()
+    .int()
+    .min(1)
+    .max(10)
+    .optional()
+    .describe(
+      "Water it crosses hardens into a lava crust anyone can walk, lasting this many of its owner's turns (or until broken). Needs a building with role 'crust'.",
+    ),
   landSpeed: z
     .number()
     .min(0.05)
@@ -127,7 +136,7 @@ const BuildingSchema = z.object({
   name: z.string().min(1).max(40),
   glyph: z.string().min(1).max(2),
   role: z
-    .enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor', 'harbor', 'bridge'])
+    .enum(['hall', 'barracks', 'aerie', 'granary', 'riftStone', 'riftAnchor', 'harbor', 'bridge', 'crust'])
     .describe('What the building is for. Bots plan by role, so give each role at most one building.'),
   radius: z.number().min(8).max(60),
   hp: z.number().int().min(1).max(500),
