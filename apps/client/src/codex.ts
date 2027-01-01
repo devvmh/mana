@@ -132,6 +132,14 @@ export function terrainTraits(d: UnitDef): string[] {
         ? `Air superiority: ×${d.vsAir} damage against fliers`
         : `Flak: can hit fliers (×${d.vsAir} damage)`,
     );
+  if (d.vsNaval !== undefined && d.vsNaval !== 1)
+    out.push(
+      `Ship-breaker: ×${d.vsNaval} damage to anything on the water (ships, sea beasts, embarked units)`,
+    );
+  if (d.crust)
+    out.push(
+      `Lava crust: water it crosses hardens into a deck anyone can walk, for ${d.crust} turns or until broken`,
+    );
   if (d.air) return out;
   if (d.domain === 'naval')
     return d.stride?.includes('water') ? [...out, 'Swift swimmer: double speed in water'] : out;

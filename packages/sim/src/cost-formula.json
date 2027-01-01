@@ -31,13 +31,14 @@
     "amphibious",
     "vsAir",
     "vsNaval",
-    "ln vsBuildings"
+    "ln vsBuildings",
+    "crust"
   ],
   "beta": [
     -2.9651, 0.7061, 0.524, 0.1151, 1.4, 1.2132, 0.1804, -0.3102, 0, 0.0031, 0.1825, 0.1482, 0.0288, 0.1403,
-    0.0347, 0, 0, 0.2373, -0.0842, 0.2447, 0.2359, 0.099, -0.0027, 0, -0.3353, 0.0639, 0.1792, 0, 0
+    0.0347, 0, 0, 0.2373, -0.0842, 0.2447, 0.2359, 0.099, -0.0027, 0, -0.3353, 0.0639, 0.1792, 0, 0, 0.18
   ],
-  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant − ln 2). chimeraScale 1.05 on 2026-12-29 (composed Chimeras: 1.1 gave 0.455, 1.25 gave 0.305). On 2026-12-29, after the navy (99 Chimeras, mean 0.605): ranged −0.286, ambush −0.254, stiff −0.150 (score effects at 0.065 score per mana of a 30-mana army), re-anchored; chimeraScale back to 1; traits priced in mana (beach stride, forest stride, Delvers that move 2: 2 each). On 2026-12-29, every trait (159 Chimeras with ships, swimmers, damage multipliers and prices nudged ±35%, so a price change of 1 ln is worth 1.136 score): new terms for attack type, water only, amphibious, vsAir, vsNaval, vsBuildings; every effect shrunk by z²/(z²+1), no pure upside below 0 (Dash, Ambush, Camouflage, vsNaval measured negative: the bots underuse them); re-anchored; faction traits in mana at 0.038 score per mana (beach and forest stride 1, Delvers that move 2: 3, buildings −1, the rest 0).",
+  "note": "Skirmish fit (4,644 fights), then match-calibrated with Chimeras: range 1.40, burn 0.10, splash 0.15, stiff 0.30, escape 0. Anchored so real units average their current prices; generated units cost chimeraScale times the formula, which made 48 Chimeras average 0.495. Halved on 2026-12-29 with every Overworld price (constant − ln 2). chimeraScale 1.05 on 2026-12-29 (composed Chimeras: 1.1 gave 0.455, 1.25 gave 0.305). On 2026-12-29, after the navy (99 Chimeras, mean 0.605): ranged −0.286, ambush −0.254, stiff −0.150 (score effects at 0.065 score per mana of a 30-mana army), re-anchored; chimeraScale back to 1; traits priced in mana (beach stride, forest stride, Delvers that move 2: 2 each). On 2026-12-29, every trait (159 Chimeras with ships, swimmers, damage multipliers and prices nudged ±35%, so a price change of 1 ln is worth 1.136 score): new terms for attack type, water only, amphibious, vsAir, vsNaval, vsBuildings; every effect shrunk by z²/(z²+1), no pure upside below 0 (Dash, Ambush, Camouflage, vsNaval measured negative: the bots underuse them); re-anchored; faction traits in mana at 0.038 score per mana (beach and forest stride 1, Delvers that move 2: 3, buildings −1, the rest 0). On 2026-12-31: crust (the Salamander's lava wake) added at 0.18, an estimate (about the amphibious term), not yet fitted.",
   "chimeraScale": 1,
   "traits": {
     "strideBeach": 1,

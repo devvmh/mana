@@ -7,7 +7,7 @@ What art the game needs, and how to make it. The tables below are generated from
 - **Now:** every faction unit and building has a simple SVG placeholder in `factions/<faction>/art/<id>.svg`. A painted PNG in the same folder (`<id>.png`) replaces it, and the game draws it standing on an oval base like a miniature. All of them are animated in code (walk, lunge, projectiles, hit flash, death fade, idle bob; see `apps/client/src/overworld/anim.ts`).
 - **Goal:** painted sprites with frame animations, at the polish of classic 2D fantasy strategy games. It must be our own original art: don't copy or imitate any existing game's characters or sprites.
 
-Counts: 29 units, 20 buildings (incl. bridges), plus Hell pieces, terrain and effects below.
+Counts: 30 units, 21 buildings (incl. bridges), plus Hell pieces, terrain and effects below.
 
 ## Style guide
 
@@ -54,7 +54,7 @@ Until a unit has a sheet, the game uses its SVG and code animation. Partial shee
 3. **Key and align:** `python3 scripts/key-sprite.py IN.png packages/engine/src/factions/<faction>/art/<id>.png --size <size> [--flier]`. It keys out the magenta with a soft, despilled edge, trims, scales to the size class and puts the feet on the baseline. A unit's PNG shows up in game, the details card and the encyclopedia on the next build.
 4. **Pack** the frames into the sheet and JSON, and review them in the encyclopedia and in game.
 
-Cost: about 20 frames × 29 units ≈ 580 images for full animation, or 58 for the minimum (base and attack per unit, the rest animated in code). Free account quotas are far too small for this (Antigravity CLI allowed about 4 images a week). Use a Gemini API key or another paid image API.
+Cost: about 20 frames × 30 units ≈ 600 images for full animation, or 60 for the minimum (base and attack per unit, the rest animated in code). Free account quotas are far too small for this (Antigravity CLI allowed about 4 images a week). Use a Gemini API key or another paid image API.
 
 **Template prompt:**
 
@@ -84,15 +84,16 @@ Palette: white stone, sky-blue roofs and cloth, polished steel, gold trim. Noble
 
 Palette: black basalt and iron, ember orange and magma glow, blood-red banners, bone horns. Menacing.
 
-| id               | Name                           | Size         | Attack           | Look                                                                                                                 | Animations (frames)                                                                            | Now         |
-| ---------------- | ------------------------------ | ------------ | ---------------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | ----------- |
-| `cin-sovereign`  | Ash Tyrant (sovereign)         | large        | melee            | Huge figure in black plate with curling bone horns and a crown of embers, eyes glowing orange, red cape, greataxe.   | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted** |
-| `cin-builder`    | Cinderwright                   | small        | melee            | Hunched smith in a soot-black hood and leather apron, glowing tongs holding a hot ingot.                             | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · build (4, loop) | **painted** |
-| `cin-thrall`     | Cinder Thrall                  | small        | melee            | Ash-grey humanoid with glowing orange cracks in its skin, crude iron cleaver, hollow ember eyes.                     | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted** |
-| `cin-pyromancer` | Pyromancer                     | small        | magic, range 260 | Deep-red hooded robe, face in shadow but for a glowing mouth, a fireball cupped in one hand.                         | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | **painted** |
-| `cin-imp`        | Imp (flier)                    | small        | magic            | Small red winged devil with bone horns, barbed tail and a wicked grin. Flier: hovering.                              | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | **painted** |
-| `cin-brute`      | Magma Brute                    | medium-large | melee            | Hulking body of black rock with lava seams, enormous stone fists, tiny glowing eyes. Wider than tall.                | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted** |
-| `cin-boat`       | Boat (an embarked unit's hull) | large        | –                | Cinder's boat for embarked units: a raft of lashed timbers poled by thralls; the unit aboard stands on it (y = 168). | idle (4, loop) · move (6, loop)                                                                | **painted** |
+| id               | Name                           | Size         | Attack           | Look                                                                                                                                                                                          | Animations (frames)                                                                            | Now             |
+| ---------------- | ------------------------------ | ------------ | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------- |
+| `cin-sovereign`  | Ash Tyrant (sovereign)         | large        | melee            | Huge figure in black plate with curling bone horns and a crown of embers, eyes glowing orange, red cape, greataxe.                                                                            | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted**     |
+| `cin-builder`    | Cinderwright                   | small        | melee            | Hunched smith in a soot-black hood and leather apron, glowing tongs holding a hot ingot.                                                                                                      | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5) · build (4, loop) | **painted**     |
+| `cin-thrall`     | Cinder Thrall                  | small        | melee            | Ash-grey humanoid with glowing orange cracks in its skin, crude iron cleaver, hollow ember eyes.                                                                                              | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted**     |
+| `cin-pyromancer` | Pyromancer                     | small        | magic, range 260 | Deep-red hooded robe, face in shadow but for a glowing mouth, a fireball cupped in one hand.                                                                                                  | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | **painted**     |
+| `cin-imp`        | Imp (flier)                    | small        | magic            | Small red winged devil with bone horns, barbed tail and a wicked grin. Flier: hovering.                                                                                                       | idle (4, loop) · move (6, loop) · attack (5, release on 3) · hit (2) · death (5)               | **painted**     |
+| `cin-brute`      | Magma Brute                    | medium-large | melee            | Hulking body of black rock with lava seams, enormous stone fists, tiny glowing eyes. Wider than tall.                                                                                         | idle (4, loop) · move (6, loop) · attack (5, hit on 3) · hit (2) · death (5)                   | **painted**     |
+| `cin-salamander` | Salamander                     | medium       | melee            | Long, low fire-lizard of dark red scales with glowing orange seams and spots, yellow eyes, wisps of steam rising off its back. Wider than tall. See [the Salamander spec](art/salamander.md). | idle (4, loop) · move (6, loop) · swim (6, loop) · attack (5, hit on 3) · hit (2) · death (5)  | SVG placeholder |
+| `cin-boat`       | Boat (an embarked unit's hull) | large        | –                | Cinder's boat for embarked units: a raft of lashed timbers poled by thralls; the unit aboard stands on it (y = 168).                                                                          | idle (4, loop) · move (6, loop)                                                                | **painted**     |
 
 ### Tidecourt
 
@@ -139,15 +140,16 @@ Palette: bark brown, moss green, bone white, berry red, storm grey. Wild, overgr
 
 ### Cinder Throne
 
-| id               | Name        | Role       | Notes                                                                                                                 | Now         |
-| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------- |
-| `cin-hall`       | Ash Keep    | hall       | the faction seat: largest building, a keep or palace                                                                  | **painted** |
-| `cin-forge`      | Forge       | barracks   | where infantry trains                                                                                                 | **painted** |
-| `cin-impPit`     | Imp Pit     | aerie      | where fliers roost and train                                                                                          | **painted** |
-| `cin-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                        | **painted** |
-| `cin-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                             | **painted** |
-| `cin-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                        | **painted** |
-| `cin-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite | —           |
+| id               | Name        | Role       | Notes                                                                                                                                                                                                                       | Now         |
+| ---------------- | ----------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- |
+| `cin-hall`       | Ash Keep    | hall       | the faction seat: largest building, a keep or palace                                                                                                                                                                        | **painted** |
+| `cin-forge`      | Forge       | barracks   | where infantry trains                                                                                                                                                                                                       | **painted** |
+| `cin-impPit`     | Imp Pit     | aerie      | where fliers roost and train                                                                                                                                                                                                | **painted** |
+| `cin-granary`    | Granary     | granary    | food store (more Food in Hell)                                                                                                                                                                                              | **painted** |
+| `cin-riftStone`  | Rift Stone  | riftStone  | a standing stone raised on a purple rift site, faint glow                                                                                                                                                                   | **painted** |
+| `cin-riftAnchor` | Rift Anchor | riftAnchor | an upgraded rift stone that opens a second Hellgate: bigger, with a swirling purple portal eye                                                                                                                              | **painted** |
+| `cin-bridge`     | Bridge      | bridge     | a fragile span over water; drawn as a plank deck between banks; needs a tileable deck texture and rails, not a sprite                                                                                                       | —           |
+| `cin-crust`      | Lava Crust  | crust      | a Salamander's wake: lava crust over water that lasts 3 turns; drawn as a round-ended strip over water; needs a tileable crust texture in three cooling stages, not a sprite (see [the Salamander spec](art/salamander.md)) | —           |
 
 ### Tidecourt
 
@@ -188,6 +190,7 @@ These are tileable textures that fill polygons, not sprites, all 256 × 256 and 
 - **Rift site:** purple swirl decal with a glow loop.
 - **Burning ground:** a 4-frame fire loop.
 - **Bridge:** plank deck and rails.
+- **Lava crust:** cooled black rock with glowing cracks, in three cooling stages (see [the Salamander spec](art/salamander.md)).
 
 ## Effects and projectiles
 

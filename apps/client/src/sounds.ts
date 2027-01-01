@@ -1,4 +1,4 @@
-import { type HellEvent, type OwEvent, type OwState, UNIT_DEFS } from '@mana/engine';
+import { BUILDING_DEFS, type HellEvent, type OwEvent, type OwState, UNIT_DEFS } from '@mana/engine';
 import { playAll, type Sfx } from './audio.ts';
 
 /** The sound for an Overworld event (null for quiet bookkeeping). */
@@ -17,9 +17,9 @@ export function owSound(e: OwEvent, before: OwState): Sfx | null {
     case 'buildStarted':
       return 'build';
     case 'buildingFinished':
-      return 'built';
+      return BUILDING_DEFS[e.defId]?.role === 'crust' ? null : 'built';
     case 'buildingDestroyed':
-      return 'siege';
+      return BUILDING_DEFS[e.defId]?.role === 'crust' ? null : 'siege';
     case 'trained':
     case 'called':
       return 'train';

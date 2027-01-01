@@ -317,8 +317,19 @@ export class OwController {
       const who = PLAYER_NAMES[this.state.activePlayer] ?? this.state.activePlayer;
       this.log.unshift(`${who} sends ${set.length} units together: they march at the end of each turn.`);
     }
+    // Lava crust: one line when it forms (however many pieces), one when it sinks.
+    const isCrust = (defId: string) => BUILDING_DEFS[defId]?.role === 'crust';
+    const sank = new Set(events.flatMap((e) => (e.t === 'crustSank' ? [e.buildingId] : [])));
+    const formed = events.find((e) => e.t === 'buildingFinished' && isCrust(e.defId));
+    if (formed && formed.t === 'buildingFinished')
+      this.log.unshift(
+        `Lava crust hardens over the water behind ${PLAYER_NAMES[formed.owner] ?? formed.owner}'s Salamander.`,
+      );
+    if (sank.size) this.log.unshift('A lava crust cools and sinks.');
     for (const e of events) {
       if (set.length > 1 && e.t === 'orderSet') continue;
+      if (e.t === 'buildingFinished' && isCrust(e.defId)) continue;
+      if (e.t === 'buildingDestroyed' && sank.has(e.buildingId)) continue;
       const line = this.describe(e, before);
       if (line) this.log.unshift(line);
     }
