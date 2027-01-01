@@ -6,7 +6,7 @@ import { expect, type Page, test } from '@playwright/test';
  * turn it on and check every faction's pictures load: between them, all four factions.
  */
 
-type Faction = { units: { id: string }[]; buildings: { id: string }[] };
+type Faction = { units: { id: string }[]; buildings: { id: string; role?: string }[] };
 const faction = (id: string): Faction =>
   JSON.parse(
     readFileSync(new URL(`../packages/engine/src/factions/${id}/faction.json`, import.meta.url), 'utf8'),
@@ -41,7 +41,8 @@ function expected(id: string): string[] {
   const prefix = f.units[0]!.id.split('-')[0]!;
   return [
     ...f.units.map((u) => u.id),
-    ...f.buildings.map((b) => b.id),
+    // A lava crust is painted as three cooling stages (<id>-1, -2, -3), not one picture.
+    ...f.buildings.flatMap((b) => (b.role === 'crust' ? [1, 2, 3].map((n) => `${b.id}-${n}`) : [b.id])),
     `${prefix}-delver`,
     `${prefix}-warden`,
     `${prefix}-gate`,

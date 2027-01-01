@@ -2,6 +2,7 @@
 
 ## Unreleased (M8: AI opponent)
 
+- **Art:** the Salamander is painted, and the lava crust is textured in three cooling stages (glowing, dull red, sinking). The Salamander's full animation sheet (idle, move, attack, hit, death) is in `art/sheets/`, ready for when the game plays frame animations.
 - **Salamander** (Cinder, 3 mana, from the Forge): an amphibious fire-lizard, 15 HP, attack 6, heavy, that walks and swims at the same speed. **Lava crust:** open water it crosses hardens behind it into a deck anyone can walk (ships can't pass) that sinks after 3 of its owner's turns or when broken (3 HP), drowning whoever stands on it and can't swim. **Lava-steam:** ×1.5 against anything on the water. Cost formula: new `crust` term (0.18, an estimate until fitted); formula price 2.7. Art spec in `docs/art/salamander.md`. Fix: a bridge going down no longer drowns boats elsewhere on the water.
 - **Fix:** Thralls trained to a picked spot both stand there; the second one used to appear beside the Forge.
 - **Desktop controls:** left-click selects, right-click moves, marches or strikes (and backs out of placing a building or picking a spot); a left-drag draws a selection box, a right-drag or the arrow keys pan the Overworld. Touch is unchanged: tap to select, tap to act, press and hold then drag for a box.

@@ -14,7 +14,7 @@ All art must be original. Don't reference or imitate any existing game's creatur
 
 |            |                                                                                                                                                                                                                   |
 | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Id / file  | `cin-salamander` → `packages/engine/src/factions/cinder/art/cin-salamander.png` (+ `.json` sheet)                                                                                                                 |
+| Id / file  | `cin-salamander` → `packages/engine/src/factions/cinder/art/cin-salamander.png` (idle 1, the still) + `art/sheets/cin-salamander.png` and `.json` (the sheet)                                                     |
 | Size class | medium. It's wider than tall, so the width sets the scale: about 85% of the frame width, about 45% of its height.                                                                                                 |
 | Frame      | 256 × 256 PNG with alpha. Feet on the baseline, y = 224.                                                                                                                                                          |
 | Facing     | three-quarter view, facing right (the game mirrors it to face left)                                                                                                                                               |
@@ -46,7 +46,7 @@ Make each frame from the base with the frame edit prompt in [sprites.md](../spri
 ### Key, align, pack
 
 1. Key each frame: `python3 scripts/key-sprite.py IN.png packages/engine/src/factions/cinder/art/cin-salamander-<anim>-<n>.png --size medium`. Check that the steam wisps survive keying; if the despill eats them, key with a larger edge softness and lift them back in by hand.
-2. Pack into `cin-salamander.png` + `cin-salamander.json` (a Pixi spritesheet with `frames`, and `animations` named `idle`, `move`, `attack`, `hit`, `death`, plus `swim` once it's used).
+2. Save idle 1 as `cin-salamander.png` (the still the game draws today), and pack every frame into `sheets/cin-salamander.png` + `sheets/cin-salamander.json` (a Pixi spritesheet with `frames`, and `animations` named `idle`, `move`, `attack`, `hit`, `death`, plus `swim` once it's used).
 3. Review it in the encyclopedia and in game, on land and in the river. The placeholder `cin-salamander.svg` stays as the fallback.
 
 ## 2. Lava crust texture
@@ -78,4 +78,4 @@ For stage 1 (then edit it for stages 2 and 3, so the rock pattern stays the same
 1. Make it seamless top to bottom: offset it by half its height and paint out the seam.
 2. Add the alpha fade on the left and right edges, or ask for it on a magenta background and key it.
 3. Save as WebP (quality about 85).
-4. Wire-up (code, not art): the renderer draws the crust as flat colour today (`crust()` in `apps/client/src/overworld/render.ts`). Once these files exist, it should use a textured strip like `paintedDeck`, picking the stage from the crust's `expires`.
+4. The renderer (`crust()` in `apps/client/src/overworld/render.ts`) lays it as a textured strip like a bridge deck, picking the stage from the crust's `expires`. Without the files it falls back to flat rock and ember cracks.
